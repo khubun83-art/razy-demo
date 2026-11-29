@@ -33,12 +33,8 @@ if errorlevel 1 (
   goto failed
 )
 
-git remote get-url origin >nul 2>&1
-if errorlevel 1 (
-  git remote add origin https://github.com/khubun83-art/razy-demo.git
-) else (
-  git remote set-url origin https://github.com/khubun83-art/razy-demo.git
-)
+git remote remove origin >nul 2>&1
+git remote add origin https://github.com/khubun83-art/razy-demo.git
 if errorlevel 1 goto failed
 
 git branch -M main
