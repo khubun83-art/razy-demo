@@ -56,6 +56,27 @@ if %ERRORLEVEL%==1 (
   goto failed
 )
 
+echo Checking for commits already on GitHub...
+git fetch origin
+if errorlevel 1 goto failed
+
+git show-ref --verify --quiet refs/remotes/origin/main
+if errorlevel 1 goto push
+
+git merge-base HEAD origin/main >nul 2>&1
+if errorlevel 1 (
+  echo Combining the existing GitHub history with this project...
+  git merge --no-edit --allow-unrelated-histories origin/main
+) else (
+  git rebase origin/main
+)
+if errorlevel 1 (
+  echo Git could not combine the histories automatically.
+  echo Resolve the reported conflicts, then run this file again.
+  goto failed
+)
+
+:push
 echo Pushing project to GitHub. Sign in through Git Credential Manager if asked.
 git push -u origin main
 if errorlevel 1 goto failed
