@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../theme.dart';
@@ -136,33 +135,6 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> _signInFacebook() async {
-    setState(() => _busy = true);
-    try {
-      if (!await _ensureFirebase()) return;
-      final result = await FacebookAuth.instance.login(permissions: ['email']);
-      if (result.status != LoginStatus.success || result.accessToken == null) {
-        if (result.status != LoginStatus.cancelled) {
-          _showMessage('Facebook login ไม่สำเร็จ');
-        }
-        return;
-      }
-      final token = result.accessToken!;
-      final credential = token is LimitedToken
-          ? OAuthProvider('facebook.com')
-                .credential(idToken: token.tokenString, rawNonce: token.nonce)
-          : FacebookAuthProvider.credential(token.tokenString);
-      await FirebaseAuth.instance.signInWithCredential(credential);
-      _openHome();
-    } on FirebaseAuthException catch (error) {
-      _showMessage('Facebook login ไม่สำเร็จ (${error.code})');
-    } catch (error) {
-      _showMessage('Facebook login ไม่สำเร็จ: $error');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   InputDecoration _decoration(String hint, IconData icon, {Widget? suffix}) =>
       InputDecoration(
         hintText: hint,
@@ -283,12 +255,6 @@ class _LoginPageState extends State<LoginPage> {
                     onPressed: _busy ? null : _signInGoogle,
                     icon: const Text('G', style: TextStyle(fontSize: 18)),
                     label: const Text('Google'),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _signInFacebook,
-                    icon: const Icon(Icons.facebook),
-                    label: const Text('Facebook'),
                   ),
                   const SizedBox(height: 18),
                   Wrap(
