@@ -1,7 +1,9 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import 'pages/app_loading_page.dart';
 import 'pages/login_page.dart';
 import 'state/progress.dart';
 import 'theme.dart';
@@ -163,9 +165,21 @@ class WelcomePage extends StatelessWidget {
                   const Spacer(flex: 2),
                   PrimaryButton(
                     label: 'เริ่มเลย',
-                    onPressed: () => Navigator.of(context).push(
-                      SmoothPageRoute(LoginPage(firebaseReady: firebaseReady)),
-                    ),
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
+                      await firebaseReady;
+                      // A learner who is still signed in skips the login page.
+                      final signedIn =
+                          Firebase.apps.isNotEmpty &&
+                          FirebaseAuth.instance.currentUser != null;
+                      navigator.push(
+                        SmoothPageRoute(
+                          signedIn
+                              ? const AppLoadingPage()
+                              : LoginPage(firebaseReady: firebaseReady),
+                        ),
+                      );
+                    },
                   ),
                   if (constraints.maxHeight < 600) const SizedBox(height: 2),
                 ],

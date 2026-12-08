@@ -1,5 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../state/firestore_progress_store.dart';
 import '../state/progress.dart';
 import '../widgets/smooth_page_route.dart';
 import 'app_shell.dart';
@@ -24,23 +27,51 @@ class _AppLoadingPageState extends State<AppLoadingPage>
   @override
   void initState() {
     super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 1200), () {
-      if (!mounted) return;
-      final navigator = Navigator.of(context);
-      // Drop the welcome and login pages, so tabs have no back arrow.
-      void openApp() => navigator.pushAndRemoveUntil(
-        SmoothPageRoute(const AppShell()),
+    _open();
+  }
+
+  /// Loads the signed-in learner's progress. Returns false if that failed.
+  Future<bool> _loadProgress() async {
+    if (Firebase.apps.isEmpty) return true;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return true;
+    try {
+      await ProgressScope.read(context)
+          .useStore(FirestoreProgressStore(user.uid))
+          .timeout(const Duration(seconds: 10));
+      return true;
+    } catch (error) {
+      debugPrint('Could not load progress: $error');
+      return false;
+    }
+  }
+
+  Future<void> _open() async {
+    final pause = Future<void>.delayed(const Duration(milliseconds: 1200));
+    final loaded = await _loadProgress();
+    await pause;
+    if (!mounted) return;
+    if (!loaded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('โหลดความคืบหน้าไม่ได้ ครั้งนี้จะไม่ถูกบันทึก'),
+        ),
+      );
+    }
+    final navigator = Navigator.of(context);
+    // Drop the welcome and login pages, so tabs have no back arrow.
+    void openApp() => navigator.pushAndRemoveUntil(
+      SmoothPageRoute(const AppShell()),
+      (route) => false,
+    );
+    if (ProgressScope.read(context).placed) {
+      openApp();
+    } else {
+      navigator.pushAndRemoveUntil(
+        SmoothPageRoute(PlacementPage(onDone: openApp)),
         (route) => false,
       );
-      if (ProgressScope.read(context).placed) {
-        openApp();
-      } else {
-        navigator.pushAndRemoveUntil(
-          SmoothPageRoute(PlacementPage(onDone: openApp)),
-          (route) => false,
-        );
-      }
-    });
+    }
   }
 
   @override

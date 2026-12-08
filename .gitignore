@@ -69,3 +69,6 @@ key.properties
 
 # Flutter generated package metadata
 .flutter-plugins-dependencies
+
+# Firebase project config: each developer downloads their own from the console.
+/android/app/google-services.json

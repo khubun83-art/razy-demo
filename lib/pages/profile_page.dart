@@ -15,8 +15,7 @@ class ProfilePage extends StatelessWidget {
     final progress = ProgressScope.of(context);
     final navigator = Navigator.of(context);
     if (Firebase.apps.isNotEmpty) await FirebaseAuth.instance.signOut();
-    // Progress is not saved per account yet, so do not carry it over.
-    await progress.reset();
+    progress.signOut();
     navigator.pushAndRemoveUntil(
       // Firebase start-up has long finished by the time anyone signs out.
       SmoothPageRoute(WelcomePage(firebaseReady: Future<void>.value())),
@@ -61,10 +60,12 @@ class ProfilePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'โหมดเดโม: ความคืบหน้าจะหายเมื่อปิดแอปหรือออกจากระบบ',
+        Text(
+          email != null
+              ? 'บันทึกความคืบหน้าไว้กับบัญชีของคุณ'
+              : 'โหมดเดโม: ความคืบหน้าจะหายเมื่อปิดแอปหรือออกจากระบบ',
           textAlign: TextAlign.center,
-          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
         ),
         const SizedBox(height: 16),
         OutlinedButton.icon(

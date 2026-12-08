@@ -125,7 +125,7 @@ class LearnerProgress extends ChangeNotifier {
   static const xpPerLesson = 10;
   static const perfectBonus = 5;
 
-  final ProgressStore _store;
+  ProgressStore _store;
   final DateTime Function() _clock;
 
   int _xp = 0;
@@ -212,6 +212,23 @@ class LearnerProgress extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Switches to a signed-in learner's storage and loads it. If loading fails
+  /// the old store stays, so saved progress is never overwritten with nothing.
+  Future<void> useStore(ProgressStore store) async {
+    final data = await store.load();
+    _store = store;
+    _clearMemory();
+    if (data != null) _applyJson(data);
+    notifyListeners();
+  }
+
+  /// Forgets the learner on this device. Their saved progress is kept.
+  void signOut() {
+    _store = MemoryProgressStore();
+    _clearMemory();
+    notifyListeners();
+  }
+
   void selectCourse(String courseId) {
     if (_courseId == courseId) return;
     _courseId = courseId;
@@ -262,6 +279,12 @@ class LearnerProgress extends ChangeNotifier {
   }
 
   Future<void> reset() async {
+    _clearMemory();
+    await _store.clear();
+    notifyListeners();
+  }
+
+  void _clearMemory() {
     _xp = 0;
     _hearts = maxHearts;
     _streak = 0;
@@ -271,8 +294,6 @@ class LearnerProgress extends ChangeNotifier {
     _completed.clear();
     _startAt.clear();
     _read.clear();
-    await _store.clear();
-    notifyListeners();
   }
 
   void _changed() {

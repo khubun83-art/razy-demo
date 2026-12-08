@@ -6,6 +6,19 @@ import 'package:flutter_application_1/state/progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('signing out keeps the saved progress', () async {
+    final store = MemoryProgressStore();
+    final progress = LearnerProgress();
+    await progress.useStore(store);
+    progress.place('python', 2);
+
+    progress.signOut();
+    expect(progress.placed, isFalse);
+
+    await progress.useStore(store);
+    expect(progress.startAt('python'), 2);
+  });
+
   test('lessons unlock in order and award XP once in full', () {
     final p = LearnerProgress();
     final c = pythonCourse;
