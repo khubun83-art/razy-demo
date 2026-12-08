@@ -37,7 +37,7 @@ class _BuilderPageState extends State<BuilderPage> {
     IconData Function(T) icon,
   ) => showModalBottomSheet<T>(
     context: context,
-    backgroundColor: AppColors.surface,
+    backgroundColor: context.colors.surface,
     showDragHandle: true,
     builder: (context) => SafeArea(
       child: SingleChildScrollView(
@@ -84,9 +84,9 @@ class _BuilderPageState extends State<BuilderPage> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
     children: [
-      const Text(
+      Text(
         'เลือกเหตุการณ์ แล้วต่อบล็อกคำสั่งข้างใต้ กดลูกศรเพื่อสลับลำดับ',
-        style: TextStyle(color: AppColors.muted),
+        style: TextStyle(color: context.colors.muted),
       ),
       const SizedBox(height: 14),
       for (final trigger in _blocks) _buildStack(trigger),
@@ -186,49 +186,56 @@ class _Block extends StatelessWidget {
         BoxShadow(color: AppColors.darken(color), offset: const Offset(0, 4)),
       ],
     ),
-    child: Column(
-      children: [
-        Row(
+    child: Theme(
+      // Blocks are strong colours, so their contents stay light.
+      data: ThemeData(brightness: Brightness.dark, fontFamily: 'Mitr'),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.white),
+        child: Column(
           children: [
-            Icon(icon, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Text(label)),
-            if (onMoveUp != null)
-              IconButton(
-                tooltip: 'เลื่อนขึ้น',
-                onPressed: onMoveUp,
-                icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-              ),
-            IconButton(
-              tooltip: 'ลบบล็อก',
-              onPressed: onDelete,
-              icon: const Icon(Icons.close_rounded, size: 18),
+            Row(
+              children: [
+                Icon(icon, size: 20, color: Colors.white),
+                const SizedBox(width: 8),
+                Expanded(child: Text(label)),
+                if (onMoveUp != null)
+                  IconButton(
+                    tooltip: 'เลื่อนขึ้น',
+                    onPressed: onMoveUp,
+                    icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                  ),
+                IconButton(
+                  tooltip: 'ลบบล็อก',
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                ),
+              ],
             ),
-          ],
-        ),
-        if (field != null)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TextFormField(
-              initialValue: value,
-              onChanged: onChanged,
-              keyboardType: field == 'วินาที'
-                  ? TextInputType.number
-                  : TextInputType.text,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: Colors.black26,
-                labelText: field,
-                labelStyle: const TextStyle(color: Colors.white70),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
+            if (field != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: TextFormField(
+                  initialValue: value,
+                  onChanged: onChanged,
+                  keyboardType: field == 'วินาที'
+                      ? TextInputType.number
+                      : TextInputType.text,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: true,
+                    fillColor: Colors.black26,
+                    labelText: field,
+                    labelStyle: const TextStyle(color: Colors.white70),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-      ],
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -271,7 +278,7 @@ class _CodePageState extends State<CodePage> {
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
-                  decoration: cardDecoration(),
+                  decoration: cardDecoration(context),
                   child: SingleChildScrollView(
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -288,11 +295,11 @@ class _CodePageState extends State<CodePage> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'ตั้งค่า DISCORD_TOKEN เป็น environment variable ก่อนรัน '
                 'และเปิด Intents ใน Developer Portal',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.muted, fontSize: 12),
+                style: TextStyle(color: context.colors.muted, fontSize: 12),
               ),
               const SizedBox(height: 10),
               PrimaryButton(

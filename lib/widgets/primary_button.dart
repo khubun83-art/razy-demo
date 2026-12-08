@@ -40,7 +40,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             margin: EdgeInsets.only(top: _down ? 5 : 0, bottom: _down ? 0 : 5),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: enabled ? AppColors.purple : AppColors.surfaceHigh,
+              color: enabled ? AppColors.purple : context.colors.surfaceHigh,
               borderRadius: BorderRadius.circular(18),
               boxShadow: [
                 if (enabled && !_down)
@@ -53,7 +53,7 @@ class _PrimaryButtonState extends State<PrimaryButton> {
             child: Text(
               widget.label,
               style: TextStyle(
-                color: enabled ? Colors.white : AppColors.muted,
+                color: enabled ? Colors.white : context.colors.muted,
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
               ),

@@ -150,7 +150,7 @@ class _PlacementPageState extends State<PlacementPage> {
     return [
       Text(
         'เช็กความรู้ ข้อ ${_index + 1} / ${_questions!.length}',
-        style: const TextStyle(color: AppColors.muted),
+        style: TextStyle(color: context.colors.muted),
       ),
       const SizedBox(height: 8),
       _title(exercise.prompt),
@@ -158,7 +158,7 @@ class _PlacementPageState extends State<PlacementPage> {
         Container(
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(14),
-          decoration: cardDecoration(),
+          decoration: cardDecoration(context),
           child: Text(
             exercise.code!,
             style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
@@ -168,7 +168,10 @@ class _PlacementPageState extends State<PlacementPage> {
         Card(
           color: _selected == i ? AppColors.purpleDark : null,
           child: ListTile(
-            title: Text(options[i]),
+            title: Text(
+              options[i],
+              style: TextStyle(color: _selected == i ? Colors.white : null),
+            ),
             onTap: () => setState(() => _selected = i),
           ),
         ),

@@ -47,7 +47,10 @@ class _CourseChip extends StatelessWidget {
     child: AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: const EdgeInsets.all(12),
-      decoration: cardDecoration(border: selected ? course.color : null),
+      decoration: cardDecoration(
+        context,
+        border: selected ? course.color : null,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -71,13 +74,13 @@ class _CourseChip extends StatelessWidget {
               value: done / course.lessons.length,
               minHeight: 7,
               color: course.color,
-              backgroundColor: AppColors.surfaceHigh,
+              backgroundColor: context.colors.surfaceHigh,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             '$done / ${course.lessons.length} บท',
-            style: const TextStyle(color: AppColors.muted, fontSize: 11),
+            style: TextStyle(color: context.colors.muted, fontSize: 11),
           ),
         ],
       ),

@@ -17,7 +17,7 @@ class AppBottomNavigation extends StatelessWidget {
     selectedIndex: currentIndex,
     onDestinationSelected: onSelected,
     height: 72,
-    backgroundColor: AppColors.surface,
+    backgroundColor: context.colors.surface,
     indicatorColor: AppColors.purple,
     destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'หน้าหลัก'),

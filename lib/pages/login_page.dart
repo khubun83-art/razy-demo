@@ -168,7 +168,7 @@ class _LoginPageState extends State<LoginPage> {
         prefixIcon: Icon(icon, color: const Color(0xFF8490A3)),
         suffixIcon: suffix,
         filled: true,
-        fillColor: const Color(0xFF29364A),
+        fillColor: Theme.of(context).inputDecorationTheme.fillColor,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
@@ -190,10 +190,9 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.smart_toy_rounded,
-                    size: 54,
-                    color: Color(0xFFD8A4FF),
+                  Image.asset(
+                    'image/Friendly blue-purple robot on transparency.png',
+                    height: 96,
                   ),
                   const SizedBox(height: 14),
                   const Text(
@@ -205,7 +204,7 @@ class _LoginPageState extends State<LoginPage> {
                   const Text(
                     'เริ่มเรียน Python และ discord.py ไปด้วยกัน',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFFB7C1D1), fontSize: 13),
+                    style: TextStyle(color: Color(0xFF7C86A8), fontSize: 13),
                   ),
                   const SizedBox(height: 28),
                   TextFormField(
@@ -253,7 +252,7 @@ class _LoginPageState extends State<LoginPage> {
                       'บัญชีทดสอบ: learner หรือ learner@example.com\nรหัสผ่าน: BotStudy1',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Color(0xFFB7C1D1),
+                        color: Color(0xFF7C86A8),
                         fontSize: 12,
                         height: 1.5,
                       ),

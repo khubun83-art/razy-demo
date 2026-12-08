@@ -30,6 +30,7 @@ class RewardsPage extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: cardDecoration(
+                  context,
                   border: unlocked.contains(a.id) ? a.color : null,
                 ),
                 child: Column(
@@ -39,7 +40,7 @@ class RewardsPage extends StatelessWidget {
                       radius: 28,
                       backgroundColor: unlocked.contains(a.id)
                           ? a.color
-                          : AppColors.surfaceHigh,
+                          : context.colors.surfaceHigh,
                       child: Icon(
                         unlocked.contains(a.id) ? a.icon : Icons.lock_rounded,
                         color: Colors.white,
@@ -52,8 +53,8 @@ class RewardsPage extends StatelessWidget {
                       a.description,
                       textAlign: TextAlign.center,
                       maxLines: 2,
-                      style: const TextStyle(
-                        color: AppColors.muted,
+                      style: TextStyle(
+                        color: context.colors.muted,
                         fontSize: 11,
                       ),
                     ),

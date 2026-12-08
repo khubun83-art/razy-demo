@@ -136,6 +136,9 @@ class LearnerProgress extends ChangeNotifier {
   String _courseId = courses.first.id;
   final Map<String, Set<String>> _completed = {};
 
+  /// Lessons whose document has been read.
+  final Set<String> _read = {};
+
   /// Course id to the lesson index chosen by the placement check.
   final Map<String, int> _startAt = {};
 
@@ -181,6 +184,12 @@ class LearnerProgress extends ChangeNotifier {
         ? course.lessons.indexWhere(open, from)
         : -1;
     return next >= 0 ? next : course.lessons.indexWhere(open);
+  }
+
+  bool hasRead(String lessonId) => _read.contains(lessonId);
+
+  void markRead(String lessonId) {
+    if (_read.add(lessonId)) _changed();
   }
 
   void place(String courseId, int lessonIndex) {
@@ -261,6 +270,7 @@ class LearnerProgress extends ChangeNotifier {
     _courseId = courses.first.id;
     _completed.clear();
     _startAt.clear();
+    _read.clear();
     await _store.clear();
     notifyListeners();
   }
@@ -278,6 +288,7 @@ class LearnerProgress extends ChangeNotifier {
     'lastStudyDay': _lastStudyDay?.toIso8601String(),
     'courseId': _courseId,
     'startAt': Map<String, int>.of(_startAt),
+    'read': _read.toList(),
     'completed': {
       for (final entry in _completed.entries) entry.key: entry.value.toList(),
     },
@@ -292,6 +303,9 @@ class LearnerProgress extends ChangeNotifier {
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
     _startAt.clear();
+    _read
+      ..clear()
+      ..addAll([for (final id in data['read'] as List? ?? []) id as String]);
     final startAt = data['startAt'];
     if (startAt is Map) {
       for (final entry in startAt.entries) {

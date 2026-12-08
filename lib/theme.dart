@@ -1,19 +1,68 @@
 import 'package:flutter/material.dart';
 
-/// razybot palette: layered dark surfaces with neon accents.
+/// Surfaces and text that change with the phone's light or dark mode.
+class AppPalette {
+  const AppPalette._({
+    required this.background,
+    required this.surface,
+    required this.surfaceHigh,
+    required this.outline,
+    required this.muted,
+    required this.text,
+    required this.shadow,
+    required this.mountain,
+  });
+
+  final Color background;
+  final Color surface;
+  final Color surfaceHigh;
+  final Color outline;
+  final Color muted;
+  final Color text;
+  final Color shadow;
+  final Color mountain;
+
+  static const dark = AppPalette._(
+    background: Color(0xFF0E0F22),
+    surface: Color(0xFF191B36),
+    surfaceHigh: Color(0xFF25284A),
+    outline: Color(0xFF343860),
+    muted: Color(0xFF9CA3C7),
+    text: Colors.white,
+    shadow: Color(0x80000000),
+    mountain: Color(0xFF3B3F7A),
+  );
+
+  static const light = AppPalette._(
+    background: Color(0xFFF5F7FF),
+    surface: Colors.white,
+    surfaceHigh: Color(0xFFE4E8F5),
+    outline: Color(0xFFD3DAEE),
+    muted: Color(0xFF5F6B85),
+    text: Color(0xFF15213A),
+    shadow: Color(0x241E2A5A),
+    mountain: Color(0xFF9FB0EC),
+  );
+}
+
+extension AppPaletteContext on BuildContext {
+  AppPalette get colors => Theme.of(this).brightness == Brightness.dark
+      ? AppPalette.dark
+      : AppPalette.light;
+}
+
+/// Accents shared by both modes.
 abstract final class AppColors {
-  static const background = Color(0xFF0E0F22);
-  static const surface = Color(0xFF191B36);
-  static const surfaceHigh = Color(0xFF25284A);
-  static const outline = Color(0xFF343860);
-  static const muted = Color(0xFF9CA3C7);
   static const purple = Color(0xFF8B5CF6);
   static const purpleDark = Color(0xFF5B34B8);
-  static const cyan = Color(0xFF22D3EE);
+  static const cyan = Color(0xFF0EA5C9);
   static const green = Color(0xFF22C55E);
   static const orange = Color(0xFFFB923C);
   static const pink = Color(0xFFF43F5E);
   static const yellow = Color(0xFFFACC15);
+  static const codeBackground = Color(0xFF07081A);
+  static const codeText = Color(0xFFE6E8F5);
+  static const logo = 'image/Friendly blue-purple robot on transparency.png';
 
   static const brand = LinearGradient(
     begin: Alignment.topLeft,
@@ -24,8 +73,17 @@ abstract final class AppColors {
   static Color darken(Color color) => Color.lerp(color, Colors.black, .35)!;
 }
 
-BoxDecoration cardDecoration({Color? border}) => BoxDecoration(
-  color: AppColors.surface,
-  borderRadius: BorderRadius.circular(20),
-  border: Border.all(color: border ?? AppColors.outline, width: 1.5),
-);
+/// Floating card: a soft shadow instead of a border.
+BoxDecoration cardDecoration(BuildContext context, {Color? border}) =>
+    BoxDecoration(
+      color: context.colors.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: border ?? Colors.transparent, width: 2),
+      boxShadow: [
+        BoxShadow(
+          color: context.colors.shadow,
+          blurRadius: 16,
+          offset: const Offset(0, 7),
+        ),
+      ],
+    );

@@ -2,174 +2,257 @@ import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
 import '../pages/guide_page.dart';
+import '../pages/lesson_page.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 import 'smooth_page_route.dart';
 
-/// Winding path of lesson nodes. A lesson opens once the one before it is done.
+/// A trail over the mountains. Every lesson has two stops: read its document,
+/// then practise.
 class LessonPath extends StatelessWidget {
   const LessonPath({super.key, required this.course});
 
   final Course course;
 
-  static const _offsets = [0.0, 0.45, 0.0, -0.45];
+  static const _offsets = [0.0, 0.5, 0.75, 0.3, -0.3, -0.75, -0.5];
 
   @override
   Widget build(BuildContext context) {
     final progress = ProgressScope.of(context);
     final next = progress.nextLessonIndex(course);
-    return Column(
-      children: [
-        for (var i = 0; i < course.lessons.length; i++) ...[
-          if (i > 0)
-            _Connector(
-              from: _offsets[(i - 1) % _offsets.length],
-              to: _offsets[i % _offsets.length],
-              done: progress.isCompleted(course.id, course.lessons[i - 1].id),
+    final stops = <_Stop>[];
+    for (var i = 0; i < course.lessons.length; i++) {
+      final lesson = course.lessons[i];
+      final unlocked = progress.isUnlocked(course, i);
+      final done = progress.isCompleted(course.id, lesson.id);
+      final read =
+          done ||
+          progress.hasRead(lesson.id) ||
+          i < progress.startAt(course.id);
+      stops.add(
+        _Stop(
+          key: ValueKey('lesson-${lesson.id}'),
+          icon: Icons.menu_book_rounded,
+          title: lesson.title,
+          subtitle: 'อ่านก่อน',
+          done: done || progress.hasRead(lesson.id),
+          unlocked: unlocked,
+          current: i == next && !read,
+          locked: 'เรียนบทก่อนหน้าให้จบเพื่อปลดล็อก',
+          page: () => GuidePage(course: course, lesson: lesson),
+        ),
+      );
+      stops.add(
+        _Stop(
+          key: ValueKey('practice-${lesson.id}'),
+          icon: lesson.icon,
+          title: 'ฝึก: ${lesson.subtitle}',
+          subtitle: 'ทำแบบฝึก',
+          done: done,
+          unlocked: unlocked && read,
+          current: i == next && read,
+          locked: 'อ่านเอกสารของบทนี้ก่อน',
+          page: () => LessonPage(course: course, lesson: lesson),
+        ),
+      );
+    }
+
+    double offset(int i) => _offsets[i % _offsets.length];
+    return CustomPaint(
+      painter: _MountainPainter(context.colors.mountain),
+      child: Column(
+        children: [
+          for (var i = 0; i < stops.length; i++) ...[
+            if (i > 0)
+              _Connector(
+                from: offset(i - 1),
+                to: offset(i),
+                done: stops[i - 1].done,
+              ),
+            Align(
+              alignment: Alignment(offset(i), 0),
+              child: _Node(stop: stops[i], color: course.color),
             ),
-          Align(
-            alignment: Alignment(_offsets[i % _offsets.length], 0),
-            child: _Node(
-              lesson: course.lessons[i],
-              color: course.color,
-              done: progress.isCompleted(course.id, course.lessons[i].id),
-              unlocked: progress.isUnlocked(course, i),
-              current: i == next,
-              onTap: () {
-                if (!progress.isUnlocked(course, i)) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        content: Text('เรียนบทก่อนหน้าให้จบเพื่อปลดล็อก'),
-                      ),
-                    );
-                  return;
-                }
-                Navigator.of(context).push(
-                  SmoothPageRoute(
-                    GuidePage(course: course, lesson: course.lessons[i]),
-                  ),
-                );
-              },
-            ),
+          ],
+          const SizedBox(height: 18),
+          Image.asset(AppColors.logo, height: 84),
+          const Icon(Icons.flag_rounded, color: AppColors.pink, size: 32),
+          Text(
+            'ยอดเขา ${course.name}',
+            style: TextStyle(color: context.colors.muted),
           ),
+          const SizedBox(height: 12),
         ],
-      ],
+      ),
     );
   }
 }
 
-class _Node extends StatelessWidget {
-  const _Node({
-    required this.lesson,
-    required this.color,
+class _Stop {
+  const _Stop({
+    required this.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
     required this.done,
     required this.unlocked,
     required this.current,
-    required this.onTap,
+    required this.locked,
+    required this.page,
   });
 
-  final Lesson lesson;
-  final Color color;
+  final Key key;
+  final IconData icon;
+  final String title;
+  final String subtitle;
   final bool done;
   final bool unlocked;
   final bool current;
-  final VoidCallback onTap;
+
+  /// Message shown when tapped while locked.
+  final String locked;
+  final Widget Function() page;
+}
+
+class _Node extends StatelessWidget {
+  const _Node({required this.stop, required this.color});
+
+  final _Stop stop;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final fill = done
+    final colors = context.colors;
+    final fill = stop.done
         ? AppColors.green
-        : unlocked
+        : stop.unlocked
         ? color
-        : AppColors.surfaceHigh;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: InkWell(
-        key: ValueKey('lesson-${lesson.id}'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: SizedBox(
-          width: 190,
-          child: Column(
-            children: [
-              Container(
-                width: 78,
-                height: 74,
-                decoration: BoxDecoration(
-                  color: fill,
-                  borderRadius: BorderRadius.circular(28),
-                  border: current
-                      ? Border.all(color: Colors.white, width: 3)
-                      : null,
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.darken(fill),
-                      offset: const Offset(0, 7),
-                    ),
-                    if (current)
-                      BoxShadow(
-                        color: color.withValues(alpha: .6),
-                        blurRadius: 24,
-                        spreadRadius: 4,
-                      ),
-                  ],
-                ),
-                child: Icon(
-                  done
-                      ? Icons.check_rounded
-                      : unlocked
-                      ? lesson.icon
-                      : Icons.lock_rounded,
-                  color: Colors.white,
-                  size: 34,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: current ? color : AppColors.outline,
+        : colors.surfaceHigh;
+    return InkWell(
+      key: stop.key,
+      borderRadius: BorderRadius.circular(18),
+      onTap: () {
+        if (!stop.unlocked) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(stop.locked)));
+          return;
+        }
+        Navigator.of(context).push(SmoothPageRoute(stop.page()));
+      },
+      child: SizedBox(
+        width: 170,
+        child: Column(
+          children: [
+            // The razybot logo marks where the learner is.
+            if (stop.current) Image.asset(AppColors.logo, height: 54),
+            Container(
+              width: 70,
+              height: 66,
+              decoration: BoxDecoration(
+                color: fill,
+                borderRadius: BorderRadius.circular(26),
+                border: stop.current
+                    ? Border.all(color: Colors.white, width: 3)
+                    : null,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.darken(fill),
+                    offset: const Offset(0, 6),
                   ),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      lesson.title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      lesson.subtitle,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
+                  BoxShadow(
+                    color: colors.shadow,
+                    blurRadius: 18,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
               ),
-            ],
-          ),
+              child: Icon(
+                stop.done
+                    ? Icons.check_rounded
+                    : stop.unlocked
+                    ? stop.icon
+                    : Icons.lock_rounded,
+                color: stop.done || stop.unlocked ? Colors.white : colors.muted,
+                size: 32,
+              ),
+            ),
+            const SizedBox(height: 13),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: cardDecoration(
+                context,
+                border: stop.current ? color : null,
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    stop.title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: colors.text,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    stop.subtitle,
+                    style: TextStyle(color: colors.muted, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Dotted curve between two nodes.
+/// Layered peaks repeated down the trail.
+class _MountainPainter extends CustomPainter {
+  const _MountainPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    var side = false;
+    for (var y = 260.0; y < size.height + 200; y += 330) {
+      final base = y.clamp(0.0, size.height);
+      final peak = side ? w * .72 : w * .24;
+      void mountain(double x, double height, double half, double alpha) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(x - half, base)
+            ..lineTo(x, base - height)
+            ..lineTo(x + half, base)
+            ..close(),
+          Paint()..color = color.withValues(alpha: alpha),
+        );
+        // Snow cap.
+        canvas.drawPath(
+          Path()
+            ..moveTo(x - half * .22, base - height * .78)
+            ..lineTo(x, base - height)
+            ..lineTo(x + half * .22, base - height * .78)
+            ..close(),
+          Paint()..color = Colors.white.withValues(alpha: alpha),
+        );
+      }
+
+      mountain(w - peak, 150, w * .38, .18);
+      mountain(peak, 230, w * .52, .28);
+      side = !side;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MountainPainter old) => old.color != color;
+}
+
+/// Dotted trail between two stops.
 class _Connector extends StatelessWidget {
   const _Connector({required this.from, required this.to, required this.done});
 
@@ -185,7 +268,7 @@ class _Connector extends StatelessWidget {
       painter: _ConnectorPainter(
         from,
         to,
-        done ? AppColors.green : AppColors.outline,
+        done ? AppColors.green : context.colors.muted,
       ),
     ),
   );
@@ -200,8 +283,8 @@ class _ConnectorPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Same mapping Align uses for a 190-wide node.
-    double x(double a) => size.width / 2 + a * (size.width - 190) / 2;
+    // Same mapping Align uses for a 170-wide node.
+    double x(double a) => size.width / 2 + a * (size.width - 170) / 2;
     final path = Path()
       ..moveTo(x(from), 0)
       ..cubicTo(

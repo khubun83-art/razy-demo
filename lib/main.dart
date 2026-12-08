@@ -27,8 +27,6 @@ Future<void> _initializeFirebase() async {
   }
 }
 
-const _navy = AppColors.background;
-const _muted = AppColors.muted;
 const _purple = AppColors.purple;
 
 class MyApp extends StatefulWidget {
@@ -49,59 +47,71 @@ class _MyAppState extends State<MyApp> {
     super.dispose();
   }
 
+  ThemeData _theme(Brightness brightness) {
+    final colors = brightness == Brightness.dark
+        ? AppPalette.dark
+        : AppPalette.light;
+    return ThemeData(
+      useMaterial3: true,
+      fontFamily: 'Mitr',
+      scaffoldBackgroundColor: colors.background,
+      appBarTheme: AppBarTheme(
+        backgroundColor: colors.background,
+        foregroundColor: colors.text,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: _systemBars(brightness),
+      ),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: _purple,
+        brightness: brightness,
+        surface: colors.background,
+        onSurface: colors.text,
+      ),
+      cardTheme: CardThemeData(
+        color: colors.surface,
+        elevation: 6,
+        shadowColor: colors.shadow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colors.surface,
+      ),
+    );
+  }
+
+  SystemUiOverlayStyle _systemBars(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final icons = dark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: icons,
+      statusBarBrightness: brightness,
+      systemStatusBarContrastEnforced: false,
+      systemNavigationBarColor: dark
+          ? AppPalette.dark.surface
+          : AppPalette.light.surface,
+      systemNavigationBarIconBrightness: icons,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'razybot',
     debugShowCheckedModeBanner: false,
     builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemStatusBarContrastEnforced: false,
-        systemNavigationBarColor: AppColors.surface,
-        systemNavigationBarIconBrightness: Brightness.light,
-        systemNavigationBarContrastEnforced: false,
-      ),
+      value: _systemBars(Theme.of(context).brightness),
       // Above the Navigator, so pushed lesson pages can read progress too.
       child: ProgressScope(
         progress: _progress,
         child: child ?? const SizedBox.shrink(),
       ),
     ),
-    theme: ThemeData(
-      useMaterial3: true,
-      fontFamily: 'Mitr',
-      scaffoldBackgroundColor: _navy,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-          systemStatusBarContrastEnforced: false,
-        ),
-      ),
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: _purple,
-        brightness: Brightness.dark,
-        surface: AppColors.background,
-      ),
-      cardTheme: CardThemeData(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: AppColors.outline),
-        ),
-      ),
-      inputDecorationTheme: const InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.surface,
-      ),
-    ),
+    theme: _theme(Brightness.light),
+    darkTheme: _theme(Brightness.dark),
+    themeMode: ThemeMode.system,
     home: WelcomePage(firebaseReady: widget.firebaseReady),
   );
 }
@@ -140,11 +150,11 @@ class WelcomePage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
+                  Text(
                     'เรียนสร้าง Discord Bot\nทีละขั้น สนุกเหมือนเล่นเกม',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: _muted,
+                      color: context.colors.muted,
                       fontSize: 14,
                       height: 1.55,
                       fontWeight: FontWeight.w300,

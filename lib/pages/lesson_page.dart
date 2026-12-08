@@ -123,7 +123,7 @@ class _LessonPageState extends State<LessonPage> {
             value: _solved / widget.lesson.exercises.length,
             minHeight: 10,
             color: const Color(0xFF19A765),
-            backgroundColor: AppColors.surfaceHigh,
+            backgroundColor: context.colors.surfaceHigh,
           ),
         ),
         actions: [
@@ -215,25 +215,28 @@ class _LessonPageState extends State<LessonPage> {
             false => const Color(0xFF7F1D1D),
             null => Colors.transparent,
           },
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (checked) ...[
-                Text(
-                  _correct! ? 'ถูกต้อง!' : 'ยังไม่ถูก ลองใหม่อีกครั้งภายหลัง',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: checked ? Colors.white : null),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (checked) ...[
+                  Text(
+                    _correct! ? 'ถูกต้อง!' : 'ยังไม่ถูก ลองใหม่อีกครั้งภายหลัง',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
+                  Text(exercise.explanation),
+                  const SizedBox(height: 10),
+                ],
+                PrimaryButton(
+                  label: checked ? 'ต่อไป' : 'ตรวจคำตอบ',
+                  onPressed: checked ? _next : (_canCheck ? _check : null),
                 ),
-                Text(exercise.explanation),
-                const SizedBox(height: 10),
               ],
-              PrimaryButton(
-                label: checked ? 'ต่อไป' : 'ตรวจคำตอบ',
-                onPressed: checked ? _next : (_canCheck ? _check : null),
-              ),
-            ],
+            ),
           ),
         ),
       ],
@@ -260,7 +263,7 @@ class _LessonPageState extends State<LessonPage> {
         constraints: const BoxConstraints(minHeight: 90),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: const Color(0xFF07081A),
+          color: AppColors.codeBackground,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -268,7 +271,10 @@ class _LessonPageState extends State<LessonPage> {
             if (_picked.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(18),
-                child: Text('แตะบรรทัดด้านล่างตามลำดับ'),
+                child: Text(
+                  'แตะบรรทัดด้านล่างตามลำดับ',
+                  style: TextStyle(color: AppColors.codeText),
+                ),
               ),
             for (final i in _picked)
               Padding(
@@ -309,7 +315,7 @@ class _CodeBox extends StatelessWidget {
     width: double.infinity,
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFF07081A),
+      color: AppColors.codeBackground,
       borderRadius: BorderRadius.circular(14),
     ),
     child: SingleChildScrollView(
@@ -317,6 +323,7 @@ class _CodeBox extends StatelessWidget {
       child: Text(
         code,
         style: const TextStyle(
+          color: AppColors.codeText,
           fontFamily: 'monospace',
           fontSize: 13,
           height: 1.6,
@@ -341,11 +348,11 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? const Color(0xFF4C2A85) : AppColors.surface,
+    color: selected ? AppColors.purpleDark : context.colors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
       side: BorderSide(
-        color: selected ? const Color(0xFFB57BFF) : AppColors.outline,
+        color: selected ? const Color(0xFFB57BFF) : context.colors.outline,
         width: 1.5,
       ),
     ),
@@ -358,6 +365,7 @@ class _Tile extends StatelessWidget {
         child: Text(
           text,
           style: TextStyle(
+            color: selected ? Colors.white : null,
             fontFamily: code ? 'monospace' : null,
             fontSize: code ? 12 : 14,
           ),

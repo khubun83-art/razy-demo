@@ -82,7 +82,7 @@ class _RegisterPageState extends State<RegisterPage> {
     hintText: hint,
     prefixIcon: Icon(icon, color: const Color(0xFF8490A3)),
     filled: true,
-    fillColor: const Color(0xFF29364A),
+    fillColor: Theme.of(context).inputDecorationTheme.fillColor,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide.none,
@@ -107,7 +107,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   const Icon(
                     Icons.person_add_alt_1_rounded,
                     size: 52,
-                    color: Color(0xFFD8A4FF),
+                    color: Color(0xFF8B5CF6),
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -119,7 +119,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   const Text(
                     'สมัครเพื่อบันทึกความคืบหน้าการเรียน',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFFB7C1D1), fontSize: 13),
+                    style: TextStyle(color: Color(0xFF7C86A8), fontSize: 13),
                   ),
                   const SizedBox(height: 28),
                   TextFormField(

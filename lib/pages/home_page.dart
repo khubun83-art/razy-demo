@@ -55,7 +55,7 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
     child: Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: cardDecoration(),
+      decoration: cardDecoration(context),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -89,77 +89,80 @@ class _Hero extends StatelessWidget {
         gradient: AppColors.brand,
         borderRadius: BorderRadius.circular(24),
       ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      progress.studiedToday
-                          ? 'วันนี้เรียนแล้ว เก่งมาก!'
-                          : 'มาสร้างบอทกันต่อ!',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Colors.white),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        progress.studiedToday
+                            ? 'วันนี้เรียนแล้ว เก่งมาก!'
+                            : 'มาสร้างบอทกันต่อ!',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    Text(
-                      next < 0
-                          ? 'เรียนครบคอร์สแล้ว'
-                          : 'บทต่อไป: ${course.lessons[next].title}',
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-              Image.asset(
-                'image/Friendly blue-purple robot on transparency.png',
-                width: 92,
-                height: 92,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Text('เลเวล ${progress.level}'),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: LinearProgressIndicator(
-                    value: progress.xpIntoLevel / LearnerProgress.xpPerLevel,
-                    minHeight: 10,
-                    color: AppColors.yellow,
-                    backgroundColor: Colors.black26,
+                      Text(
+                        next < 0
+                            ? 'เรียนครบคอร์สแล้ว'
+                            : 'บทต่อไป: ${course.lessons[next].title}',
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Text('${progress.xpIntoLevel}/${LearnerProgress.xpPerLevel}'),
-            ],
-          ),
-          if (next >= 0) ...[
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.purpleDark,
-                minimumSize: const Size.fromHeight(48),
-              ),
-              onPressed: () => Navigator.of(context).push(
-                SmoothPageRoute(
-                  GuidePage(course: course, lesson: course.lessons[next]),
+                Image.asset(
+                  'image/Friendly blue-purple robot on transparency.png',
+                  width: 92,
+                  height: 92,
                 ),
-              ),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('เรียนต่อ'),
+              ],
             ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text('เลเวล ${progress.level}'),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: LinearProgressIndicator(
+                      value: progress.xpIntoLevel / LearnerProgress.xpPerLevel,
+                      minHeight: 10,
+                      color: AppColors.yellow,
+                      backgroundColor: Colors.black26,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text('${progress.xpIntoLevel}/${LearnerProgress.xpPerLevel}'),
+              ],
+            ),
+            if (next >= 0) ...[
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.purpleDark,
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  SmoothPageRoute(
+                    GuidePage(course: course, lesson: course.lessons[next]),
+                  ),
+                ),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('เรียนต่อ'),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

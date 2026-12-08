@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
 import '../data/courses.dart';
 import '../data/guides.dart';
+import '../state/progress.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'lesson_page.dart';
@@ -51,9 +53,14 @@ class GuidePage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: PrimaryButton(
                 label: 'เริ่มทำแบบฝึก',
-                onPressed: () => Navigator.of(context).pushReplacement(
-                  SmoothPageRoute(LessonPage(course: course!, lesson: lesson!)),
-                ),
+                onPressed: () {
+                  ProgressScope.read(context).markRead(lesson!.id);
+                  Navigator.of(context).pushReplacement(
+                    SmoothPageRoute(
+                      LessonPage(course: course!, lesson: lesson!),
+                    ),
+                  );
+                },
               ),
             ),
         ],
@@ -85,7 +92,7 @@ class _Section extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFF07081A),
+              color: AppColors.codeBackground,
               borderRadius: BorderRadius.circular(14),
             ),
             child: SingleChildScrollView(
@@ -93,6 +100,7 @@ class _Section extends StatelessWidget {
               child: SelectableText(
                 section.code!,
                 style: const TextStyle(
+                  color: AppColors.codeText,
                   fontFamily: 'monospace',
                   fontSize: 12,
                   height: 1.6,
@@ -117,7 +125,7 @@ class _Section extends StatelessWidget {
                       text: code,
                       style: const TextStyle(
                         fontFamily: 'monospace',
-                        color: Color(0xFFD8A4FF),
+                        color: AppColors.purple,
                       ),
                     ),
                     TextSpan(text: '  —  $meaning'),
