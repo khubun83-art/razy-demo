@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 /// Blocks that start a stack: when something happens.
 enum TriggerType {
   command('เมื่อมีคนพิมพ์คำสั่ง', 'คำสั่ง', '!ping', Icons.terminal_rounded),
+  startsWith(
+    'เมื่อข้อความขึ้นต้นด้วย',
+    'คำนำหน้า',
+    '!say',
+    Icons.keyboard_rounded,
+  ),
   contains('เมื่อข้อความมีคำว่า', 'คำ', 'สวัสดี', Icons.search_rounded),
   join('เมื่อมีสมาชิกใหม่เข้า', null, '', Icons.person_add_rounded),
   ready('เมื่อบอทออนไลน์', null, '', Icons.power_settings_new_rounded);
@@ -18,12 +24,25 @@ enum TriggerType {
   final String initial;
   final IconData icon;
 
-  bool get isMessage => this == command || this == contains;
+  bool get isMessage =>
+      this == command || this == startsWith || this == contains;
 
   /// Actions that make sense under this trigger.
   List<ActionType> get actions => switch (this) {
-    command || contains => ActionType.values,
-    join => const [ActionType.send, ActionType.wait],
+    startsWith => ActionType.values,
+    // Only a "starts with" trigger has text left over to repeat.
+    command || contains => [
+      for (final a in ActionType.values)
+        if (a != ActionType.echo) a,
+    ],
+    join => const [
+      ActionType.send,
+      ActionType.embed,
+      ActionType.random,
+      ActionType.dm,
+      ActionType.role,
+      ActionType.wait,
+    ],
     ready => const [ActionType.log, ActionType.wait],
   };
 }
@@ -34,12 +53,20 @@ enum ActionType {
   reply('ตอบกลับคนส่ง', 'ข้อความ', 'ว่าไง!', Icons.reply_rounded),
   react('กดอีโมจิ', 'อีโมจิ', '👍', Icons.add_reaction_rounded),
   wait('รอ', 'วินาที', '2', Icons.timer_rounded),
-  log('พิมพ์ในคอนโซล', 'ข้อความ', 'บอทพร้อมแล้ว', Icons.article_rounded);
+  log('พิมพ์ในคอนโซล', 'ข้อความ', 'บอทพร้อมแล้ว', Icons.article_rounded),
+  embed('ส่งการ์ด Embed', 'หัวข้อ', 'ประกาศ', Icons.dashboard_rounded),
+  random('สุ่มคำตอบ', 'คั่นด้วย ,', 'หัว,ก้อย', Icons.casino_rounded),
+  dm('ส่งข้อความส่วนตัว', 'ข้อความ', 'สวัสดี', Icons.mail_rounded),
+  role('ให้ยศ', 'ชื่อยศ', 'สมาชิก', Icons.shield_rounded),
+  delete('ลบข้อความนั้น', null, '', Icons.delete_rounded),
+  echo('พูดตามที่พิมพ์', null, '', Icons.record_voice_over_rounded);
 
   const ActionType(this.label, this.field, this.initial, this.icon);
 
   final String label;
-  final String field;
+
+  /// Name of the text input, or null when the block has none.
+  final String? field;
   final String initial;
   final IconData icon;
 }
@@ -69,6 +96,16 @@ num _seconds(String text) {
   return n == null || !n.isFinite || n < 0 ? 1 : n.clamp(0, 3600);
 }
 
+List<String> _choices(String text) {
+  final items = [
+    for (final part in text.split(','))
+      if (part.trim().isNotEmpty) part.trim(),
+  ];
+  return items.isEmpty ? ['...'] : items;
+}
+
+String _title(String text) => text.trim().isEmpty ? 'razybot' : text.trim();
+
 /// A message block with an empty text would match every message.
 Iterable<TriggerBlock> _usable(List<TriggerBlock> blocks) =>
     blocks.where((b) => !b.type.isMessage || b.value.trim().isNotEmpty);
@@ -82,14 +119,47 @@ String generatePython(List<TriggerBlock> blocks) {
     (b) => b.actions.any((a) => a.type == ActionType.wait),
   );
 
-  List<String> body(Iterable<ActionBlock> actions, String channel) => [
+  // A server may have no system channel, so sends there are guarded.
+  List<String> post(String channel, String what) =>
+      channel == 'member.guild.system_channel'
+      ? ['if $channel:', '    await $channel.send($what)']
+      : ['await $channel.send($what)'];
+
+  List<String> body(
+    Iterable<ActionBlock> actions,
+    String channel, [
+    String prefix = '',
+  ]) => [
     for (final a in actions)
       ...switch (a.type) {
-        ActionType.send when channel == 'member.guild.system_channel' => [
-          'if $channel:',
-          '    await $channel.send(${_quote(a.value)})',
+        ActionType.send => post(channel, _quote(a.value)),
+        ActionType.embed => post(
+          channel,
+          'embed=discord.Embed(title=${_quote(_title(a.value))})',
+        ),
+        ActionType.random => post(
+          channel,
+          'random.choice(${jsonEncode(_choices(a.value))})',
+        ),
+        ActionType.dm => [
+          'await ${channel == 'message.channel' ? 'message.author' : 'member'}'
+              '.send(${_quote(a.value)})',
         ],
-        ActionType.send => ['await $channel.send(${_quote(a.value)})'],
+        ActionType.role when channel == 'message.channel' => [
+          'if message.guild:',
+          '    role = discord.utils.get(message.guild.roles, name=${_quote(a.value.trim())})',
+          '    if role:',
+          '        await message.author.add_roles(role)',
+        ],
+        ActionType.role => [
+          'role = discord.utils.get(member.guild.roles, name=${_quote(a.value.trim())})',
+          'if role:',
+          '    await member.add_roles(role)',
+        ],
+        ActionType.delete => ['await message.delete()'],
+        ActionType.echo => [
+          'await message.channel.send(message.content[len(${_quote(prefix)}):].strip() or "...")',
+        ],
         ActionType.reply => ['await message.reply(${_quote(a.value)})'],
         ActionType.react => [
           'await message.add_reaction(${_quote(a.value.trim())})',
@@ -104,9 +174,13 @@ String generatePython(List<TriggerBlock> blocks) {
       '${'    ' * level}$line',
   ];
 
+  final randoms = used.any(
+    (b) => b.actions.any((a) => a.type == ActionType.random),
+  );
   final out = <String>[
     if (waits) 'import asyncio',
     'import os',
+    if (randoms) 'import random',
     '',
     'import discord',
     '',
@@ -133,10 +207,14 @@ String generatePython(List<TriggerBlock> blocks) {
       '    if message.author.bot:',
       '        return',
       for (final b in messages) ...[
-        b.type == TriggerType.command
-            ? '    if message.content == ${_quote(b.value.trim())}:'
-            : '    if ${_quote(b.value.trim())} in message.content:',
-        ...indent(body(b.actions, 'message.channel'), 2),
+        switch (b.type) {
+          TriggerType.command =>
+            '    if message.content == ${_quote(b.value.trim())}:',
+          TriggerType.startsWith =>
+            '    if message.content.startswith(${_quote(b.value.trim())}):',
+          _ => '    if ${_quote(b.value.trim())} in message.content:',
+        },
+        ...indent(body(b.actions, 'message.channel', b.value.trim()), 2),
       ],
     ]);
   }
@@ -165,10 +243,26 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     (b) => b.actions.any((a) => a.type == ActionType.wait),
   );
 
-  List<String> body(Iterable<ActionBlock> actions, String channel) => [
+  List<String> body(
+    Iterable<ActionBlock> actions,
+    String channel, [
+    String prefix = '',
+  ]) => [
     for (final a in actions)
       switch (a.type) {
         ActionType.send => 'await $channel.send(${_quote(a.value)});',
+        ActionType.embed =>
+          'await $channel.send({ embeds: [new EmbedBuilder().setTitle(${_quote(_title(a.value))})] });',
+        ActionType.random =>
+          'await $channel.send(pick(${jsonEncode(_choices(a.value))}));',
+        ActionType.dm =>
+          'await ${channel == 'message.channel' ? 'message.author' : 'member'}.send(${_quote(a.value)});',
+        ActionType.role =>
+          '{ const role = ${channel == 'message.channel' ? 'message' : 'member'}.guild?.roles.cache.find((r) => r.name === ${_quote(a.value.trim())}); '
+              'if (role) await ${channel == 'message.channel' ? 'message.member' : 'member'}.roles.add(role); }',
+        ActionType.delete => 'await message.delete();',
+        ActionType.echo =>
+          'await message.channel.send(message.content.slice(${_quote(prefix)}.length).trim() || "...");',
         ActionType.reply => 'await message.reply(${_quote(a.value)});',
         ActionType.react => 'await message.react(${_quote(a.value.trim())});',
         ActionType.wait =>
@@ -184,8 +278,11 @@ String generateJavaScript(List<TriggerBlock> blocks) {
   ].map((name) => 'GatewayIntentBits.$name').join(', ');
 
   final out = <String>[
-    'const { Client, Events, GatewayIntentBits } = require("discord.js");',
+    'const { Client, Events, GatewayIntentBits${used.any((b) => b.actions.any((a) => a.type == ActionType.embed)) ? ', EmbedBuilder' : ''} } = require("discord.js");',
     if (waits) 'const { setTimeout: sleep } = require("node:timers/promises");',
+    '',
+    if (used.any((b) => b.actions.any((a) => a.type == ActionType.random)))
+      'const pick = (list) => list[Math.floor(Math.random() * list.length)];',
     '',
     'const client = new Client({ intents: [$intents] });',
   ];
@@ -203,10 +300,15 @@ String generateJavaScript(List<TriggerBlock> blocks) {
       'client.on(Events.MessageCreate, async (message) => {',
       '  if (message.author.bot) return;',
       for (final b in messages) ...[
-        b.type == TriggerType.command
-            ? '  if (message.content === ${_quote(b.value.trim())}) {'
-            : '  if (message.content.includes(${_quote(b.value.trim())})) {',
-        for (final line in body(b.actions, 'message.channel')) '    $line',
+        switch (b.type) {
+          TriggerType.command =>
+            '  if (message.content === ${_quote(b.value.trim())}) {',
+          TriggerType.startsWith =>
+            '  if (message.content.startsWith(${_quote(b.value.trim())})) {',
+          _ => '  if (message.content.includes(${_quote(b.value.trim())})) {',
+        },
+        for (final line in body(b.actions, 'message.channel', b.value.trim()))
+          '    $line',
         '  }',
       ],
       '});',

@@ -336,6 +336,97 @@ async def on_command_error(ctx, error):
       [(r'ctx', r'ข้อมูลของคำสั่ง'), (r'isinstance', r'เช็กชนิดของ error')],
     ),
   ],
+  'py-prefix-deep': [
+    GuideSection(
+      r'รับค่าหลายแบบ',
+      r'ใส่ชนิดข้อมูลหลังชื่อพารามิเตอร์ บอทจะแปลงจากข้อความให้',
+      r'''@bot.command()
+async def add(ctx, a: int, b: int):
+    await ctx.send(a + b)''',
+      [(r'a: int', r'!add 2 3 ได้ 5 ไม่ใช่ 23')],
+    ),
+    GuideSection(
+      r'ข้อความยาวและชื่อเล่น',
+      r'ใช้ * เพื่อรับทั้งประโยค และ aliases เพื่อพิมพ์สั้นลง',
+      r'''@bot.command(aliases=["s"])
+async def say(ctx, *, text):
+    await ctx.send(text)''',
+      [(r'*, text', r'รับทั้งประโยค'), (r'aliases', r'!s ใช้แทน !say')],
+    ),
+    GuideSection(
+      r'รับสมาชิก',
+      r'ระบุชนิดเป็น discord.Member แล้วแท็กคนได้เลย',
+      r'''@bot.command()
+async def info(ctx, member: discord.Member = None):
+    member = member or ctx.author
+    await ctx.send(f"{member.name} เข้ามาเมื่อ {member.joined_at:%d/%m/%Y}")''',
+      [(r'= None', r'ไม่ใส่ก็ได้')],
+    ),
+  ],
+  'py-checks': [
+    GuideSection(
+      r'เช็กสิทธิ์',
+      r'คำสั่งอันตรายต้องเช็กก่อนว่าใครใช้ได้',
+      r'''@bot.command()
+@commands.has_permissions(manage_messages=True)
+async def clear(ctx, amount: int):
+    await ctx.channel.purge(limit=amount + 1)''',
+      [(r'has_permissions', r'สิทธิ์ของคนพิมพ์'), (r'purge', r'ลบหลายข้อความ')],
+    ),
+    GuideSection(
+      r'กันกดรัว',
+      r'cooldown จำกัดความถี่ของคำสั่ง',
+      r'''@bot.command()
+@commands.cooldown(1, 10, commands.BucketType.user)
+async def daily(ctx):
+    await ctx.send("รับรางวัลแล้ว")''',
+      [(r'BucketType.user', r'นับแยกแต่ละคน')],
+    ),
+  ],
+  'py-cogs': [
+    GuideSection(
+      r'ทำไมต้อง Cog',
+      r'บอทที่มีหลายคำสั่ง แยกเป็นหมวดจะแก้ง่าย',
+      r'''class Fun(commands.Cog):
+    @commands.command()
+    async def roll(self, ctx):
+        await ctx.send(random.randint(1, 6))''',
+      [(r'self', r'ตัว Cog เอง')],
+    ),
+    GuideSection(
+      r'ติดตั้ง Cog',
+      r'เพิ่มใน setup_hook ซึ่งทำครั้งเดียวก่อนบอทออนไลน์',
+      r'''async def setup_hook():
+    await bot.add_cog(Fun())
+
+bot.setup_hook = setup_hook''',
+      [(r'setup_hook', r'เตรียมของก่อนเริ่ม')],
+    ),
+  ],
+  'py-forms': [
+    GuideSection(
+      r'เมนูเลือก',
+      r'Select ให้ผู้ใช้เลือกจากรายการ ใส่ไว้ใน View',
+      r'''class Color(discord.ui.View):
+    @discord.ui.select(options=[
+        discord.SelectOption(label="แดง"),
+        discord.SelectOption(label="ฟ้า"),
+    ])
+    async def pick(self, interaction, select):
+        await interaction.response.send_message(select.values[0])''',
+      [(r'options', r'ตัวเลือก'), (r'select.values', r'สิ่งที่เลือก')],
+    ),
+    GuideSection(
+      r'ฟอร์ม',
+      r'Modal เปิดได้จาก interaction เท่านั้น',
+      r'''class Report(discord.ui.Modal, title="แจ้งปัญหา"):
+    detail = discord.ui.TextInput(label="รายละเอียด")
+
+    async def on_submit(self, interaction):
+        await interaction.response.send_message("รับแล้ว", ephemeral=True)''',
+      [(r'TextInput', r'ช่องกรอก'), (r'on_submit', r'เมื่อกดส่ง')],
+    ),
+  ],
   'js-basics': [
     GuideSection(
       'แสดงข้อความ',

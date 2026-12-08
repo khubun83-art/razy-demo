@@ -15,6 +15,12 @@ const _actionColors = {
   ActionType.react: Color(0xFFBE185D),
   ActionType.wait: Color(0xFF0E7490),
   ActionType.log: Color(0xFF475569),
+  ActionType.embed: Color(0xFF1D4ED8),
+  ActionType.random: Color(0xFF9333EA),
+  ActionType.dm: Color(0xFF0F766E),
+  ActionType.role: Color(0xFF15803D),
+  ActionType.delete: Color(0xFFB91C1C),
+  ActionType.echo: Color(0xFFA21CAF),
 };
 
 /// Snap blocks together, then turn them into bot code.
