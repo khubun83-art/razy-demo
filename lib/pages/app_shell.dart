@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/app_bottom_navigation.dart';
+import 'builder_page.dart';
 import 'home_page.dart';
 import 'lessons_page.dart';
 import 'profile_page.dart';
@@ -16,13 +17,20 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
 
-  static const _titles = ['หน้าหลัก', 'บทเรียน', 'รางวัล', 'โปรไฟล์'];
+  static const _titles = [
+    'หน้าหลัก',
+    'บทเรียน',
+    'สร้างบอท',
+    'รางวัล',
+    'โปรไฟล์',
+  ];
 
   @override
   Widget build(BuildContext context) {
     const pages = <Widget>[
       HomePage(),
       LessonsPage(),
+      BuilderPage(),
       RewardsPage(),
       ProfilePage(),
     ];

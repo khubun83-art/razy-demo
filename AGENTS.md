@@ -63,3 +63,4 @@ This section replaces older statements above about static XP, sample cards, plac
 - The user wants Firebase for storage and is still signing up. Next: a Firestore `ProgressStore` (per user) once `android/app/google-services.json` exists.
 - Git: commit, push, and release only after the user has tested the demo and says so.
 - 2026-12-08: app renamed razybot, Android package `com.razybot`. Lesson documents (`lib/data/guides.dart`) and a dark redesign (`lib/theme.dart`) added; released as pre-release `v0.3.0-demo`. Project goal: teach Discord bots with connectable blocks, with code copy and later local bot running (not built yet).
+- 2026-12-08: block builder tab (`lib/data/blocks.dart`, `lib/pages/builder_page.dart`) generates Python/JavaScript with a copy button; released as `v0.4.0-demo`. Blocks are not saved, and generated code has not been run against a real bot.

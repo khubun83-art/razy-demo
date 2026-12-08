@@ -26,6 +26,10 @@ class AppBottomNavigation extends StatelessWidget {
         label: 'บทเรียน',
       ),
       NavigationDestination(
+        icon: Icon(Icons.extension_rounded),
+        label: 'สร้างบอท',
+      ),
+      NavigationDestination(
         icon: Icon(Icons.emoji_events_rounded),
         label: 'รางวัล',
       ),

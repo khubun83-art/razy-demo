@@ -122,7 +122,7 @@ void main() {
     expect(progress.xp, 15);
     await tap(find.text('กลับไปเส้นทางเรียน'));
 
-    for (final tab in ['บทเรียน', 'รางวัล', 'โปรไฟล์']) {
+    for (final tab in ['บทเรียน', 'สร้างบอท', 'รางวัล', 'โปรไฟล์']) {
       await tap(find.text(tab).last);
       expect(tester.takeException(), isNull);
     }
