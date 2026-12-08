@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_application_1/data/courses.dart';
+import 'package:flutter_application_1/data/guides.dart';
 import 'package:flutter_application_1/pages/app_shell.dart';
 import 'package:flutter_application_1/state/progress.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,7 +41,11 @@ void main() {
   test('progress survives a save and load', () async {
     final store = MemoryProgressStore();
     final p = LearnerProgress(store: store);
-    p.completeLesson(javascriptCourse, javascriptCourse.lessons[0], mistakes: 0);
+    p.completeLesson(
+      javascriptCourse,
+      javascriptCourse.lessons[0],
+      mistakes: 0,
+    );
     p.loseHeart();
 
     final restored = LearnerProgress(store: store);
@@ -62,6 +67,14 @@ void main() {
               expect(e.lines.length, greaterThan(1));
           }
         }
+      }
+    }
+  });
+
+  test('every lesson has a document', () {
+    for (final course in courses) {
+      for (final lesson in course.lessons) {
+        expect(guides[lesson.id], isNotEmpty, reason: lesson.id);
       }
     }
   });
@@ -88,6 +101,7 @@ void main() {
 
     final lesson = pythonCourse.lessons.first;
     await tap(find.byKey(ValueKey('lesson-${lesson.id}')).first);
+    await tap(find.text('เริ่มทำแบบฝึก'));
 
     for (final e in lesson.exercises) {
       switch (e) {

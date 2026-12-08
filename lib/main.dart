@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import 'pages/login_page.dart';
 import 'state/progress.dart';
+import 'theme.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/smooth_page_route.dart';
 
@@ -26,9 +27,9 @@ Future<void> _initializeFirebase() async {
   }
 }
 
-const _navy = Color(0xFF1E293B);
-const _muted = Color(0xFF8490A3);
-const _purple = Color(0xFF8D36F2);
+const _navy = AppColors.background;
+const _muted = AppColors.muted;
+const _purple = AppColors.purple;
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key, required this.firebaseReady});
@@ -58,7 +59,7 @@ class _MyAppState extends State<MyApp> {
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
         systemStatusBarContrastEnforced: false,
-        systemNavigationBarColor: _navy,
+        systemNavigationBarColor: AppColors.surface,
         systemNavigationBarIconBrightness: Brightness.light,
         systemNavigationBarContrastEnforced: false,
       ),
@@ -87,6 +88,18 @@ class _MyAppState extends State<MyApp> {
       colorScheme: ColorScheme.fromSeed(
         seedColor: _purple,
         brightness: Brightness.dark,
+        surface: AppColors.background,
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.outline),
+        ),
+      ),
+      inputDecorationTheme: const InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.surface,
       ),
     ),
     home: WelcomePage(firebaseReady: widget.firebaseReady),
@@ -139,7 +152,7 @@ class WelcomePage extends StatelessWidget {
                   ),
                   const Spacer(flex: 2),
                   PrimaryButton(
-                    label: 'Get Started',
+                    label: 'เริ่มเลย',
                     onPressed: () => Navigator.of(context).push(
                       SmoothPageRoute(LoginPage(firebaseReady: firebaseReady)),
                     ),

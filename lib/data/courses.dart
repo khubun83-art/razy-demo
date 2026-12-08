@@ -124,14 +124,21 @@ const pythonCourse = Course(
         ),
         ChoiceExercise(
           prompt: 'ข้อใดสร้างตัวแปรเก็บตัวเลข 3 ได้ถูกต้อง?',
-          options: ['level = 3', 'int level == 3', 'let level = 3', '3 = level'],
+          options: [
+            'level = 3',
+            'int level == 3',
+            'let level = 3',
+            '3 = level',
+          ],
           answer: 0,
-          explanation: 'Python สร้างตัวแปรด้วยการใช้ = โดยไม่ต้องประกาศชนิดข้อมูล',
+          explanation:
+              'Python สร้างตัวแปรด้วยการใช้ = โดยไม่ต้องประกาศชนิดข้อมูล',
         ),
         ArrangeExercise(
           prompt: 'เรียงโค้ดให้แสดงผล "XP: 10"',
           lines: ['xp = 10', 'text = "XP: " + str(xp)', 'print(text)'],
-          explanation: 'ต้องสร้างตัวแปรก่อนใช้ และแปลงตัวเลขเป็นข้อความด้วย str()',
+          explanation:
+              'ต้องสร้างตัวแปรก่อนใช้ และแปลงตัวเลขเป็นข้อความด้วย str()',
         ),
       ],
     ),
@@ -157,7 +164,12 @@ const pythonCourse = Course(
         ),
         ChoiceExercise(
           prompt: 'Python ใช้อะไรบอกว่าบรรทัดไหนอยู่ในบล็อก if?',
-          options: ['การย่อหน้า (indentation)', 'วงเล็บปีกกา { }', 'คำว่า end', 'เครื่องหมาย ;'],
+          options: [
+            'การย่อหน้า (indentation)',
+            'วงเล็บปีกกา { }',
+            'คำว่า end',
+            'เครื่องหมาย ;',
+          ],
           answer: 0,
           explanation: 'Python ใช้การย่อหน้าแทนวงเล็บปีกกา',
         ),
@@ -190,7 +202,8 @@ const pythonCourse = Course(
           code: 'intents = discord.Intents.default()\nintents.____ = True',
           options: ['message_content', 'read_all', 'messages_text', 'chat'],
           answer: 'message_content',
-          explanation: 'ต้องเปิด message_content ทั้งในโค้ดและใน Developer Portal',
+          explanation:
+              'ต้องเปิด message_content ทั้งในโค้ดและใน Developer Portal',
         ),
         ChoiceExercise(
           prompt: 'ควรเก็บ Bot Token ไว้ที่ไหน?',
@@ -211,7 +224,8 @@ const pythonCourse = Course(
             'async def on_ready():',
             '    print(f"Logged in as {client.user}")',
           ],
-          explanation: 'สร้าง client ก่อน แล้วใช้ @client.event ประกาศ event on_ready',
+          explanation:
+              'สร้าง client ก่อน แล้วใช้ @client.event ประกาศ event on_ready',
         ),
       ],
     ),
@@ -253,7 +267,8 @@ const pythonCourse = Course(
             'async def hello(ctx):',
             '    await ctx.send(f"Hello {ctx.author.name}")',
           ],
-          explanation: 'decorator อยู่เหนือฟังก์ชัน และตัวฟังก์ชันต้องเป็น async def',
+          explanation:
+              'decorator อยู่เหนือฟังก์ชัน และตัวฟังก์ชันต้องเป็น async def',
         ),
       ],
     ),
@@ -283,16 +298,23 @@ const javascriptCourse = Course(
         ),
         ChoiceExercise(
           prompt: 'ข้อใดประกาศค่าคงที่ที่เปลี่ยนค่าไม่ได้?',
-          options: ['const prefix = "!";', 'var prefix == "!";', 'prefix := "!";', 'def prefix = "!"'],
+          options: [
+            'const prefix = "!";',
+            'var prefix == "!";',
+            'prefix := "!";',
+            'def prefix = "!"',
+          ],
           answer: 0,
-          explanation: 'const ใช้กับค่าที่ไม่เปลี่ยน ส่วน let ใช้กับค่าที่เปลี่ยนได้',
+          explanation:
+              'const ใช้กับค่าที่ไม่เปลี่ยน ส่วน let ใช้กับค่าที่เปลี่ยนได้',
         ),
         ChoiceExercise(
           prompt: 'โค้ดนี้แสดงอะไร?',
           code: 'const xp = 10;\nconsole.log(`XP: \${xp}`);',
           options: ['XP: 10', 'XP: \${xp}', 'xp: xp', 'เกิด Error'],
           answer: 0,
-          explanation: 'template string (backtick) แทนค่า \${xp} ด้วยค่าของตัวแปร',
+          explanation:
+              'template string (backtick) แทนค่า \${xp} ด้วยค่าของตัวแปร',
         ),
         ArrangeExercise(
           prompt: 'เรียงโค้ดให้เพิ่ม XP แล้วแสดงผล',
@@ -309,7 +331,12 @@ const javascriptCourse = Course(
       exercises: [
         ChoiceExercise(
           prompt: 'JavaScript ใช้อะไรครอบบล็อกของ if?',
-          options: ['วงเล็บปีกกา { }', 'การย่อหน้าอย่างเดียว', 'คำว่า end', 'วงเล็บเหลี่ยม [ ]'],
+          options: [
+            'วงเล็บปีกกา { }',
+            'การย่อหน้าอย่างเดียว',
+            'คำว่า end',
+            'วงเล็บเหลี่ยม [ ]',
+          ],
           answer: 0,
           explanation: 'JavaScript ใช้ { } กำหนดบล็อก',
         ),
@@ -325,7 +352,8 @@ const javascriptCourse = Course(
           code: 'const greet = (name) => `Hi \${name}`;',
           options: ['Hi Bot', 'Hi name', 'undefined', 'greet'],
           answer: 0,
-          explanation: 'arrow function แบบบรรทัดเดียวคืนค่าจากนิพจน์โดยอัตโนมัติ',
+          explanation:
+              'arrow function แบบบรรทัดเดียวคืนค่าจากนิพจน์โดยอัตโนมัติ',
         ),
         ArrangeExercise(
           prompt: 'เรียงโค้ดฟังก์ชันตอบ pong',
@@ -347,7 +375,12 @@ const javascriptCourse = Course(
       exercises: [
         ChoiceExercise(
           prompt: 'ติดตั้ง discord.js ด้วยคำสั่งใด?',
-          options: ['npm install discord.js', 'pip install discord.js', 'apt install discord', 'git install discord.js'],
+          options: [
+            'npm install discord.js',
+            'pip install discord.js',
+            'apt install discord',
+            'git install discord.js',
+          ],
           answer: 0,
           explanation: 'discord.js เป็นแพ็กเกจ Node.js ติดตั้งผ่าน npm',
         ),
@@ -356,7 +389,8 @@ const javascriptCourse = Course(
           code: 'const client = new Client({\n  intents: [GatewayIntentBits.____],\n});',
           options: ['Guilds', 'Everything', 'Admin', 'Users'],
           answer: 'Guilds',
-          explanation: 'GatewayIntentBits.Guilds ให้บอทรู้ข้อมูลเซิร์ฟเวอร์ที่อยู่',
+          explanation:
+              'GatewayIntentBits.Guilds ให้บอทรู้ข้อมูลเซิร์ฟเวอร์ที่อยู่',
         ),
         ChoiceExercise(
           prompt: 'วิธีใช้ Token ที่ปลอดภัยที่สุดคือข้อใด?',
@@ -367,7 +401,8 @@ const javascriptCourse = Course(
             'ส่ง token ให้เพื่อนช่วยเก็บ',
           ],
           answer: 0,
-          explanation: 'อ่าน token จาก environment variable และอย่าเผยแพร่ในโค้ด',
+          explanation:
+              'อ่าน token จาก environment variable และอย่าเผยแพร่ในโค้ด',
         ),
         ArrangeExercise(
           prompt: 'เรียงโค้ดให้บอทแจ้งเมื่อพร้อมใช้งาน',
@@ -378,7 +413,8 @@ const javascriptCourse = Course(
             '});',
             'client.login(process.env.DISCORD_TOKEN);',
           ],
-          explanation: 'สร้าง client ผูก event แล้วจึง login เป็นขั้นตอนสุดท้าย',
+          explanation:
+              'สร้าง client ผูก event แล้วจึง login เป็นขั้นตอนสุดท้าย',
         ),
       ],
     ),
@@ -390,10 +426,17 @@ const javascriptCourse = Course(
       exercises: [
         FillExercise(
           prompt: 'เติมชื่อ event ที่รับคำสั่ง slash',
-          code: 'client.on(Events.____, async (interaction) => {\n  // ...\n});',
-          options: ['InteractionCreate', 'MessageDelete', 'ClientReady', 'GuildCreate'],
+          code:
+              'client.on(Events.____, async (interaction) => {\n  // ...\n});',
+          options: [
+            'InteractionCreate',
+            'MessageDelete',
+            'ClientReady',
+            'GuildCreate',
+          ],
           answer: 'InteractionCreate',
-          explanation: 'slash command ส่งมาในรูป interaction ผ่าน InteractionCreate',
+          explanation:
+              'slash command ส่งมาในรูป interaction ผ่าน InteractionCreate',
         ),
         ChoiceExercise(
           prompt: 'บรรทัดนี้ทำหน้าที่อะไร?',
@@ -405,11 +448,17 @@ const javascriptCourse = Course(
             'ส่งข้อความหาทุกคน',
           ],
           answer: 0,
-          explanation: 'interaction มีหลายแบบ เช่นปุ่ม จึงต้องกรองเฉพาะ slash command',
+          explanation:
+              'interaction มีหลายแบบ เช่นปุ่ม จึงต้องกรองเฉพาะ slash command',
         ),
         ChoiceExercise(
           prompt: 'ใช้คำสั่งใดตอบกลับ interaction?',
-          options: ['interaction.reply("Pong!")', 'print("Pong!")', 'ctx.send("Pong!")', 'return "Pong!"'],
+          options: [
+            'interaction.reply("Pong!")',
+            'print("Pong!")',
+            'ctx.send("Pong!")',
+            'return "Pong!"',
+          ],
           answer: 0,
           explanation: 'interaction.reply() ตอบกลับผู้ใช้ที่เรียกคำสั่ง',
         ),

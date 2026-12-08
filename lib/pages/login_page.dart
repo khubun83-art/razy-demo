@@ -148,10 +148,8 @@ class _LoginPageState extends State<LoginPage> {
       }
       final token = result.accessToken!;
       final credential = token is LimitedToken
-          ? OAuthProvider('facebook.com').credential(
-              idToken: token.tokenString,
-              rawNonce: token.nonce,
-            )
+          ? OAuthProvider('facebook.com')
+                .credential(idToken: token.tokenString, rawNonce: token.nonce)
           : FacebookAuthProvider.credential(token.tokenString);
       await FirebaseAuth.instance.signInWithCredential(credential);
       _openHome();
@@ -192,8 +190,11 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.smart_toy_rounded,
-                      size: 54, color: Color(0xFFD8A4FF)),
+                  const Icon(
+                    Icons.smart_toy_rounded,
+                    size: 54,
+                    color: Color(0xFFD8A4FF),
+                  ),
                   const SizedBox(height: 14),
                   const Text(
                     'เรียนสร้าง Discord Bot',
@@ -214,7 +215,8 @@ class _LoginPageState extends State<LoginPage> {
                       'ชื่อผู้ใช้หรืออีเมล',
                       Icons.person_outline,
                     ),
-                    validator: (value) => value != null && value.trim().isNotEmpty
+                    validator: (value) =>
+                        value != null && value.trim().isNotEmpty
                         ? null
                         : 'กรุณากรอกชื่อผู้ใช้หรืออีเมล',
                   ),
@@ -227,9 +229,11 @@ class _LoginPageState extends State<LoginPage> {
                       Icons.key_outlined,
                       suffix: IconButton(
                         onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(_obscure
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined),
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                       ),
                     ),
                     validator: (value) => value != null && value.isNotEmpty
@@ -260,19 +264,23 @@ class _LoginPageState extends State<LoginPage> {
                     onPressed: _busy ? null : _signInEmail,
                   ),
                   const SizedBox(height: 18),
-                  const Row(children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Text('เข้าสู่ระบบด้วย'),
-                    ),
-                    Expanded(child: Divider()),
-                  ]),
+                  const Row(
+                    children: [
+                      Expanded(child: Divider()),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 12),
+                        child: Text('เข้าสู่ระบบด้วย'),
+                      ),
+                      Expanded(child: Divider()),
+                    ],
+                  ),
                   const SizedBox(height: 14),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _signInGoogle,
-                    icon: const Text('G', style: TextStyle(
-                        color: Color(0xFF4285F4), fontSize: 18)),
+                    icon: const Text(
+                      'G',
+                      style: TextStyle(color: Color(0xFF4285F4), fontSize: 18),
+                    ),
                     label: const Text('Google'),
                   ),
                   const SizedBox(height: 10),
@@ -291,9 +299,12 @@ class _LoginPageState extends State<LoginPage> {
                         onPressed: _busy
                             ? null
                             : () => Navigator.of(context).push(
-                                  SmoothPageRoute(RegisterPage(
-                                      firebaseReady: widget.firebaseReady)),
+                                SmoothPageRoute(
+                                  RegisterPage(
+                                    firebaseReady: widget.firebaseReady,
+                                  ),
                                 ),
+                              ),
                         child: const Text('สมัครสมาชิก'),
                       ),
                     ],

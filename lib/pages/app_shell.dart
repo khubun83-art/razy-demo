@@ -28,7 +28,6 @@ class _AppShellState extends State<AppShell> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color(0xFF15213A),
       appBar: _selectedIndex == 0
           ? null
           : AppBar(title: Text(_titles[_selectedIndex])),

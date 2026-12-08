@@ -39,7 +39,6 @@ class ProfilePage extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         Card(
-          color: const Color(0xFF2B3A55),
           child: Column(
             children: [
               _row('เลเวล', '${progress.level}'),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
-class PrimaryButton extends StatelessWidget {
+import '../theme.dart';
+
+/// Raised button that sinks when pressed.
+class PrimaryButton extends StatefulWidget {
   const PrimaryButton({
     super.key,
     required this.label,
@@ -11,30 +14,53 @@ class PrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    height: 56,
-    child: FilledButton(
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: const Color(0xFF8D36F2),
-        foregroundColor: Colors.white,
-        shape: const StadiumBorder(),
-      ),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, .15),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
+  State<PrimaryButton> createState() => _PrimaryButtonState();
+}
+
+class _PrimaryButtonState extends State<PrimaryButton> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+        onTapUp: enabled ? (_) => setState(() => _down = false) : null,
+        onTapCancel: () => setState(() => _down = false),
+        onTap: widget.onPressed,
+        child: SizedBox(
+          width: double.infinity,
+          height: 58,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 80),
+            margin: EdgeInsets.only(top: _down ? 5 : 0, bottom: _down ? 0 : 5),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: enabled ? AppColors.purple : AppColors.surfaceHigh,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                if (enabled && !_down)
+                  const BoxShadow(
+                    color: AppColors.purpleDark,
+                    offset: Offset(0, 5),
+                  ),
+              ],
+            ),
+            child: Text(
+              widget.label,
+              style: TextStyle(
+                color: enabled ? Colors.white : AppColors.muted,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ),
-        child: Text(label, key: ValueKey(label)),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -165,9 +165,8 @@ class LearnerProgress extends ChangeNotifier {
       index == 0 || isCompleted(course.id, course.lessons[index - 1].id);
 
   /// Index of the first unfinished lesson, or -1 when all are finished.
-  int nextLessonIndex(Course course) => course.lessons.indexWhere(
-    (lesson) => !isCompleted(course.id, lesson.id),
-  );
+  int nextLessonIndex(Course course) =>
+      course.lessons.indexWhere((lesson) => !isCompleted(course.id, lesson.id));
 
   List<Achievement> get unlockedAchievements =>
       achievements.where((a) => a.isUnlocked(this)).toList();
@@ -200,7 +199,11 @@ class LearnerProgress extends ChangeNotifier {
     _changed();
   }
 
-  LessonResult completeLesson(Course course, Lesson lesson, {required int mistakes}) {
+  LessonResult completeLesson(
+    Course course,
+    Lesson lesson, {
+    required int mistakes,
+  }) {
     final before = unlockedAchievements.map((a) => a.id).toSet();
     final firstTime = !isCompleted(course.id, lesson.id);
     // Practising a finished lesson again still earns a little XP.
@@ -285,7 +288,6 @@ class ProgressScope extends InheritedNotifier<LearnerProgress> {
     required super.child,
   }) : super(notifier: progress);
 
-  static LearnerProgress of(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<ProgressScope>()!
-      .notifier!;
+  static LearnerProgress of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ProgressScope>()!.notifier!;
 }

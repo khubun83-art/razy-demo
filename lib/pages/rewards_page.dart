@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../state/progress.dart';
+import '../theme.dart';
 
 class RewardsPage extends StatelessWidget {
   const RewardsPage({super.key});
@@ -17,23 +18,50 @@ class RewardsPage extends StatelessWidget {
           style: const TextStyle(fontSize: 16),
         ),
         const SizedBox(height: 12),
-        for (final a in achievements)
-          Card(
-            color: const Color(0xFF2B3A55),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: unlocked.contains(a.id)
-                    ? a.color
-                    : const Color(0xFF475569),
-                child: Icon(
-                  unlocked.contains(a.id) ? a.icon : Icons.lock_rounded,
-                  color: Colors.white,
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: .9,
+          children: [
+            for (final a in achievements)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: cardDecoration(
+                  border: unlocked.contains(a.id) ? a.color : null,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: unlocked.contains(a.id)
+                          ? a.color
+                          : AppColors.surfaceHigh,
+                      child: Icon(
+                        unlocked.contains(a.id) ? a.icon : Icons.lock_rounded,
+                        color: Colors.white,
+                        size: 30,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(a.title, textAlign: TextAlign.center),
+                    Text(
+                      a.description,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              title: Text(a.title),
-              subtitle: Text(a.description),
-            ),
-          ),
+          ],
+        ),
       ],
     );
   }

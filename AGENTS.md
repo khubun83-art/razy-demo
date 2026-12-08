@@ -62,3 +62,4 @@ This section replaces older statements above about static XP, sample cards, plac
 - `flutter analyze` and `flutter test` were run after this work. Not yet run on a device or built as APK.
 - The user wants Firebase for storage and is still signing up. Next: a Firestore `ProgressStore` (per user) once `android/app/google-services.json` exists.
 - Git: commit, push, and release only after the user has tested the demo and says so.
+- 2026-12-08: app renamed razybot, Android package `com.razybot`. Lesson documents (`lib/data/guides.dart`) and a dark redesign (`lib/theme.dart`) added; released as pre-release `v0.3.0-demo`. Project goal: teach Discord bots with connectable blocks, with code copy and later local bot running (not built yet).

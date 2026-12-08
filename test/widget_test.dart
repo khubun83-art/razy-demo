@@ -8,9 +8,9 @@ void main() {
     await tester.pumpWidget(MyApp(firebaseReady: Future<void>.value()));
 
     expect(find.text('razybot'), findsOneWidget);
-    expect(find.text('Get Started'), findsOneWidget);
+    expect(find.text('เริ่มเลย'), findsOneWidget);
 
-    await tester.tap(find.text('Get Started'));
+    await tester.tap(find.text('เริ่มเลย'));
     await tester.pumpAndSettle();
 
     expect(find.text('เรียนสร้าง Discord Bot'), findsOneWidget);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
 import '../data/courses.dart';
 import '../state/progress.dart';
 import '../widgets/primary_button.dart';
@@ -47,8 +48,10 @@ class _LessonPageState extends State<LessonPage> {
     if (exercise is ArrangeExercise) {
       _shuffled = List.generate(exercise.lines.length, (i) => i)..shuffle();
       // Never start already solved.
-      if (List.generate(_shuffled.length, (i) => _shuffled[i] == i)
-          .every((same) => same)) {
+      if (List.generate(
+        _shuffled.length,
+        (i) => _shuffled[i] == i,
+      ).every((same) => same)) {
         _shuffled = _shuffled.reversed.toList();
       }
     }
@@ -120,7 +123,7 @@ class _LessonPageState extends State<LessonPage> {
             value: _solved / widget.lesson.exercises.length,
             minHeight: 10,
             color: const Color(0xFF19A765),
-            backgroundColor: const Color(0xFF35445C),
+            backgroundColor: AppColors.surfaceHigh,
           ),
         ),
         actions: [
@@ -223,9 +226,7 @@ class _LessonPageState extends State<LessonPage> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                // Keep the explanation for a correct answer only, so a
-                // repeated question is not given away.
-                if (_correct!) Text(exercise.explanation),
+                Text(exercise.explanation),
                 const SizedBox(height: 10),
               ],
               PrimaryButton(
@@ -259,7 +260,7 @@ class _LessonPageState extends State<LessonPage> {
         constraints: const BoxConstraints(minHeight: 90),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: const Color(0xFF0F172A),
+          color: const Color(0xFF07081A),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -308,7 +309,7 @@ class _CodeBox extends StatelessWidget {
     width: double.infinity,
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: const Color(0xFF0F172A),
+      color: const Color(0xFF07081A),
       borderRadius: BorderRadius.circular(14),
     ),
     child: SingleChildScrollView(
@@ -340,11 +341,11 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? const Color(0xFF4C2A85) : const Color(0xFF2B3A55),
+    color: selected ? const Color(0xFF4C2A85) : AppColors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
       side: BorderSide(
-        color: selected ? const Color(0xFFB57BFF) : const Color(0xFF42526E),
+        color: selected ? const Color(0xFFB57BFF) : AppColors.outline,
         width: 1.5,
       ),
     ),

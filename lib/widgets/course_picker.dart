@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
 import '../state/progress.dart';
+import '../theme.dart';
 
 class CoursePicker extends StatelessWidget {
   const CoursePicker({super.key});
@@ -9,24 +10,77 @@ class CoursePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progress = ProgressScope.of(context);
-    return SegmentedButton<String>(
-      showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF15213A),
-        selectedBackgroundColor: const Color(0xFF4657F5),
-        selectedForegroundColor: Colors.white,
-      ),
-      segments: [
-        for (final course in courses)
-          ButtonSegment(
-            value: course.id,
-            icon: Icon(course.icon),
-            label: Text(course.name),
+    return Row(
+      children: [
+        for (final course in courses) ...[
+          if (course != courses.first) const SizedBox(width: 12),
+          Expanded(
+            child: _CourseChip(
+              course: course,
+              selected: progress.course.id == course.id,
+              done: progress.completedCount(course.id),
+              onTap: () => progress.selectCourse(course.id),
+            ),
           ),
+        ],
       ],
-      selected: {progress.course.id},
-      onSelectionChanged: (ids) => progress.selectCourse(ids.first),
     );
   }
+}
+
+class _CourseChip extends StatelessWidget {
+  const _CourseChip({
+    required this.course,
+    required this.selected,
+    required this.done,
+    required this.onTap,
+  });
+
+  final Course course;
+  final bool selected;
+  final int done;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onTap: onTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.all(12),
+      decoration: cardDecoration(border: selected ? course.color : null),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(course.icon, color: course.color),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  course.name,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: done / course.lessons.length,
+              minHeight: 7,
+              color: course.color,
+              backgroundColor: AppColors.surfaceHigh,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$done / ${course.lessons.length} บท',
+            style: const TextStyle(color: AppColors.muted, fontSize: 11),
+          ),
+        ],
+      ),
+    ),
+  );
 }

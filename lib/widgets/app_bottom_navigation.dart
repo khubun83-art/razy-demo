@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 class AppBottomNavigation extends StatelessWidget {
   const AppBottomNavigation({
     super.key,
@@ -11,31 +13,23 @@ class AppBottomNavigation extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   @override
-  Widget build(BuildContext context) => BottomNavigationBar(
-    currentIndex: currentIndex,
-    onTap: onSelected,
-    type: BottomNavigationBarType.fixed,
-    backgroundColor: Colors.white,
-    selectedItemColor: const Color(0xFF4657F5),
-    unselectedItemColor: const Color(0xFF71809A),
-    elevation: 10,
-    items: const [
-      BottomNavigationBarItem(
-        icon: Icon(Icons.home_outlined),
-        label: 'หน้าหลัก',
-      ),
-      BottomNavigationBarItem(
-        icon: Icon(Icons.menu_book_outlined),
+  Widget build(BuildContext context) => NavigationBar(
+    selectedIndex: currentIndex,
+    onDestinationSelected: onSelected,
+    height: 72,
+    backgroundColor: AppColors.surface,
+    indicatorColor: AppColors.purple,
+    destinations: const [
+      NavigationDestination(icon: Icon(Icons.home_rounded), label: 'หน้าหลัก'),
+      NavigationDestination(
+        icon: Icon(Icons.menu_book_rounded),
         label: 'บทเรียน',
       ),
-      BottomNavigationBarItem(
-        icon: Icon(Icons.emoji_events_outlined),
+      NavigationDestination(
+        icon: Icon(Icons.emoji_events_rounded),
         label: 'รางวัล',
       ),
-      BottomNavigationBarItem(
-        icon: Icon(Icons.person_outline),
-        label: 'โปรไฟล์',
-      ),
+      NavigationDestination(icon: Icon(Icons.person_rounded), label: 'โปรไฟล์'),
     ],
   );
 }
