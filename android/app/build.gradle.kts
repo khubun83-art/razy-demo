@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.chaquo.python")
 }
 
 android {
@@ -27,6 +28,9 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     buildTypes {
@@ -46,6 +50,23 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Python runs inside the app. Building needs Python 3.11 on this computer.
+// The pins have ready-made Android packages: https://chaquo.com/pypi-13.1/
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        buildPython("py", "-3.11")
+        pip {
+            install("aiohttp==3.9.1")
+            install("yarl==1.9.3")
+            install("multidict==5.1.0")
+            install("frozenlist==1.4.0")
+            install("certifi")
+            install("discord.py==2.7.1")
+        }
+    }
 }
 
 // Firebase configuration is supplied as android/app/google-services.json.

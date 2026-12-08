@@ -1,18 +1,17 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 
-const sampleCode = '''name = "razybot"
+const sampleCode = '''name = input("ชื่อของคุณ: ")
 for i in range(3):
-    print(f"Hello from {name} {i + 1}")
+    print(f"สวัสดี {name} {i + 1}")
 ''';
 
-/// Edit Python and run it with tool/runner.py on the developer's computer.
+/// Edit Python and run it with the interpreter built into the app.
 class RunPage extends StatefulWidget {
   const RunPage({super.key, this.code = sampleCode});
 
@@ -23,92 +22,77 @@ class RunPage extends StatefulWidget {
 }
 
 class _RunPageState extends State<RunPage> {
-  // Kept while the app is open, so the key is typed once.
-  static String _address = 'http://10.0.2.2:8765';
-  static String _key = '';
+  static const _python = MethodChannel('razybot/python');
+
+  // Kept in memory only, while the app is open. Never saved.
+  static String _token = '';
 
   late final _code = TextEditingController(text: widget.code);
-  final _client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  final _line = TextEditingController();
   Timer? _poll;
   bool _running = false;
   String _output = '';
 
   @override
+  void initState() {
+    super.initState();
+    // A bot started earlier keeps running while other pages are open.
+    _call('state', quiet: true);
+  }
+
+  @override
   void dispose() {
     _poll?.cancel();
-    _client.close(force: true);
     _code.dispose();
+    _line.dispose();
     super.dispose();
   }
 
-  Future<void> _call(String method, String path, [Object? body]) async {
+  Future<void> _call(
+    String method, {
+    Map<String, String>? arguments,
+    bool quiet = false,
+  }) async {
     try {
-      final request = await _client.openUrl(
+      final state = await _python.invokeMapMethod<String, Object>(
         method,
-        Uri.parse('${_address.trim()}$path'),
+        arguments,
       );
-      request.headers.set('X-Runner-Key', _key.trim());
-      if (body != null) {
-        request.headers.contentType = ContentType.json;
-        // Send the length: the runner does not read chunked requests.
-        final bytes = utf8.encode(jsonEncode(body));
-        request.contentLength = bytes.length;
-        request.add(bytes);
-      }
-      final response = await request.close().timeout(
-        const Duration(seconds: 10),
-      );
-      final data =
-          jsonDecode(await response.transform(utf8.decoder).join()) as Map;
-      if (!mounted) return;
-      if (response.statusCode != 200) {
-        _show(
-          response.statusCode == 403
-              ? 'รหัสไม่ถูกต้อง ดูรหัสในหน้าต่าง runner'
-              : 'ผิดพลาด: ${data['error']}',
-        );
-        return;
-      }
+      if (!mounted || state == null) return;
       setState(() {
-        _running = data['running'] as bool;
-        final text = data['output'] as String;
-        final exit = data['exit'];
-        _output = _running || exit == null
-            ? text
-            : '$text\n[จบการทำงาน รหัส $exit]';
+        _running = state['running'] == true;
+        _output = state['output'] as String? ?? '';
       });
-      if (!_running) _poll?.cancel();
+      if (_running) {
+        _poll ??= Timer.periodic(
+          const Duration(milliseconds: 500),
+          (_) => _call('state'),
+        );
+      } else {
+        _poll?.cancel();
+        _poll = null;
+      }
     } catch (error) {
-      if (!mounted) return;
-      _show(
-        'ติดต่อ runner ไม่ได้\n'
-        'เปิดบนคอมด้วย: python tool/runner.py\n\n$error',
-      );
+      _poll?.cancel();
+      _poll = null;
+      if (!mounted || quiet) return;
+      setState(() {
+        _running = false;
+        _output = 'รัน Python ไม่ได้ (ใช้ได้บน Android เท่านั้น)\n$error';
+      });
     }
-  }
-
-  void _show(String message) {
-    _poll?.cancel();
-    setState(() {
-      _running = false;
-      _output = message;
-    });
   }
 
   Future<void> _run() async {
     FocusScope.of(context).unfocus();
-    _poll?.cancel();
-    setState(() {
-      _running = true;
-      _output = 'กำลังรัน...';
-    });
-    await _call('POST', '/run', {'code': _code.text});
-    if (mounted && _running) {
-      _poll = Timer.periodic(
-        const Duration(seconds: 1),
-        (_) => _call('GET', '/output'),
-      );
-    }
+    setState(() => _output = 'กำลังรัน...');
+    await _call('run', arguments: {'code': _code.text, 'token': _token.trim()});
+  }
+
+  void _send() {
+    final line = _line.text;
+    _line.clear();
+    _call('send', arguments: {'line': line});
   }
 
   Widget _panel(Widget child) => Container(
@@ -134,26 +118,19 @@ class _RunPageState extends State<RunPage> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           ExpansionTile(
-            title: const Text('ตั้งค่าการเชื่อมต่อ'),
-            initiallyExpanded: _key.isEmpty,
+            title: const Text('Token ของบอท (ถ้าจะรันบอท)'),
             childrenPadding: const EdgeInsets.only(bottom: 8),
             children: [
               TextFormField(
-                key: const ValueKey('runner-key'),
-                initialValue: _key,
-                onChanged: (value) => _key = value,
+                initialValue: _token,
+                onChanged: (value) => _token = value,
+                obscureText: true,
                 autocorrect: false,
+                enableSuggestions: false,
                 decoration: const InputDecoration(
-                  labelText: 'รหัสจากหน้าต่าง runner',
+                  labelText: 'DISCORD_TOKEN',
+                  helperText: 'ไม่ถูกบันทึก ปิดแอปแล้วหาย',
                 ),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                initialValue: _address,
-                onChanged: (value) => _address = value,
-                autocorrect: false,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(labelText: 'ที่อยู่'),
               ),
             ],
           ),
@@ -177,12 +154,7 @@ class _RunPageState extends State<RunPage> {
           PrimaryButton(label: 'รัน', onPressed: _run),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: _running
-                ? () {
-                    _poll?.cancel();
-                    _call('POST', '/stop');
-                  }
-                : null,
+            onPressed: _running ? () => _call('stop') : null,
             icon: const Icon(Icons.stop_rounded),
             label: const Text('หยุด'),
           ),
@@ -190,6 +162,21 @@ class _RunPageState extends State<RunPage> {
           const Text('ผลลัพธ์'),
           const SizedBox(height: 6),
           _panel(SelectableText(_output.isEmpty ? '—' : _output, style: _mono)),
+          if (_running) ...[
+            const SizedBox(height: 8),
+            TextField(
+              controller: _line,
+              onSubmitted: (_) => _send(),
+              autocorrect: false,
+              decoration: InputDecoration(
+                hintText: 'พิมพ์ตอบ input()',
+                suffixIcon: IconButton(
+                  onPressed: _send,
+                  icon: const Icon(Icons.send_rounded),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     ),
