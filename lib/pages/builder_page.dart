@@ -19,17 +19,24 @@ const _actionColors = {
 
 /// Snap blocks together, then turn them into bot code.
 class BuilderPage extends StatefulWidget {
-  const BuilderPage({super.key});
+  const BuilderPage({super.key, this.blocks});
+
+  /// Blocks to edit. A working example is used when none are given.
+  final List<TriggerBlock>? blocks;
 
   @override
   State<BuilderPage> createState() => _BuilderPageState();
 }
 
 class _BuilderPageState extends State<BuilderPage> {
-  // Starts with a working example.
-  final _blocks = <TriggerBlock>[
-    TriggerBlock(TriggerType.command, actions: [ActionBlock(ActionType.send)]),
-  ];
+  late final List<TriggerBlock> _blocks =
+      widget.blocks ??
+      [
+        TriggerBlock(
+          TriggerType.command,
+          actions: [ActionBlock(ActionType.send)],
+        ),
+      ];
 
   Future<T?> _pick<T>(
     String title,
@@ -126,14 +133,6 @@ class _BuilderPageState extends State<BuilderPage> {
                   ),
                   const SizedBox(height: 14),
                   for (final trigger in _blocks) _buildStack(trigger),
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        Navigator.of(context)
-                            .push(SmoothPageRoute(const RunPage())),
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('เขียนบอท discord.py'),
-                  ),
-                  const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: _addTrigger,
                     icon: const Icon(Icons.add_rounded),

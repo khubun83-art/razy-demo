@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+
+import '../data/blocks.dart';
+import '../theme.dart';
+import '../widgets/smooth_page_route.dart';
+import 'builder_page.dart';
+import 'run_page.dart';
+
+/// The "make a bot" tab: choose blocks or code, each on its own page.
+class CreatePage extends StatefulWidget {
+  const CreatePage({super.key});
+
+  @override
+  State<CreatePage> createState() => _CreatePageState();
+}
+
+class _CreatePageState extends State<CreatePage> {
+  // Held here so leaving the block page does not throw the blocks away.
+  final _blocks = <TriggerBlock>[
+    TriggerBlock(TriggerType.command, actions: [ActionBlock(ActionType.send)]),
+  ];
+
+  void _open(Widget page) => Navigator.of(context).push(SmoothPageRoute(page));
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+    children: [
+      Text('อยากสร้างบอทแบบไหน', style: TextStyle(color: context.colors.muted)),
+      const SizedBox(height: 14),
+      _choice(
+        icon: Icons.extension_rounded,
+        color: const Color(0xFFB45309),
+        title: 'ต่อบล็อก',
+        text: 'ลากบล็อกมาต่อกัน ไม่ต้องพิมพ์โค้ด',
+        onTap: () => _open(
+          Scaffold(
+            appBar: AppBar(title: const Text('ต่อบล็อก')),
+            body: SafeArea(child: BuilderPage(blocks: _blocks)),
+          ),
+        ),
+      ),
+      const SizedBox(height: 18),
+      _choice(
+        icon: Icons.code_rounded,
+        color: const Color(0xFF4F46E5),
+        title: 'เขียนโค้ด',
+        text: 'เขียน discord.py แล้วรันบอทในมือถือ',
+        onTap: () => _open(const RunPage()),
+      ),
+    ],
+  );
+
+  Widget _choice({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String text,
+    required VoidCallback onTap,
+  }) => Semantics(
+    button: true,
+    child: GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.darken(color),
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 48, color: Colors.white),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(color: Colors.white, fontSize: 22),
+                  ),
+                  Text(text, style: const TextStyle(color: Colors.white)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Colors.white),
+          ],
+        ),
+      ),
+    ),
+  );
+}

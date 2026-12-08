@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/app_bottom_navigation.dart';
-import 'builder_page.dart';
+import 'create_page.dart';
 import 'home_page.dart';
 import 'lessons_page.dart';
 import 'profile_page.dart';
@@ -30,7 +30,7 @@ class _AppShellState extends State<AppShell> {
     const pages = <Widget>[
       HomePage(),
       LessonsPage(),
-      BuilderPage(),
+      CreatePage(),
       RewardsPage(),
       ProfilePage(),
     ];

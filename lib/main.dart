@@ -100,7 +100,10 @@ class _MyAppState extends State<MyApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _progress, builder: (context, _) => _app());
+
+  Widget _app() => MaterialApp(
     title: 'razybot',
     debugShowCheckedModeBanner: false,
     builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
@@ -113,7 +116,7 @@ class _MyAppState extends State<MyApp> {
     ),
     theme: _theme(Brightness.light),
     darkTheme: _theme(Brightness.dark),
-    themeMode: ThemeMode.system,
+    themeMode: _progress.themeMode,
     home: WelcomePage(firebaseReady: widget.firebaseReady),
   );
 }

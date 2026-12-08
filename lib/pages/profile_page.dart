@@ -5,14 +5,25 @@ import 'package:flutter/material.dart';
 import '../data/courses.dart';
 import '../main.dart';
 import '../state/progress.dart';
+import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
+import 'change_password_page.dart';
 import 'placement_page.dart';
 
-class ProfilePage extends StatelessWidget {
+/// Who is signed in, how far they got, and the settings.
+class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
-  Future<void> _signOut(BuildContext context) async {
-    final progress = ProgressScope.of(context);
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  User? get _user =>
+      Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
+
+  Future<void> _signOut() async {
+    final progress = ProgressScope.read(context);
     final navigator = Navigator.of(context);
     if (Firebase.apps.isNotEmpty) await FirebaseAuth.instance.signOut();
     progress.signOut();
@@ -23,74 +34,221 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
+  Future<void> _rename() async {
+    final user = _user!;
+    var name = user.displayName ?? '';
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('ชื่อที่แสดง'),
+        content: TextFormField(
+          initialValue: name,
+          autofocus: true,
+          maxLength: 30,
+          onChanged: (value) => name = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('ยกเลิก'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(name.trim()),
+            child: const Text('บันทึก'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || result.isEmpty) return;
+    try {
+      await user.updateDisplayName(result);
+      if (mounted) setState(() {});
+    } on FirebaseAuthException catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('บันทึกชื่อไม่สำเร็จ (${error.code})')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final progress = ProgressScope.of(context);
-    final email = Firebase.apps.isNotEmpty
-        ? FirebaseAuth.instance.currentUser?.email
-        : null;
+    final user = _user;
+    final name = user?.displayName?.isNotEmpty == true
+        ? user!.displayName!
+        : 'ผู้เรียน';
+    // Google and Facebook accounts have no password to change here.
+    final hasPassword =
+        user?.providerData.any((p) => p.providerId == 'password') ?? false;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        const CircleAvatar(
-          radius: 42,
-          backgroundColor: Color(0xFF8D36F2),
-          child: Icon(Icons.person_rounded, size: 48, color: Colors.white),
+        _header(name, user?.email ?? 'โหมดทดสอบ', progress),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            _stat(Icons.bolt_rounded, AppColors.yellow, '${progress.xp}', 'XP'),
+            _stat(
+              Icons.local_fire_department_rounded,
+              AppColors.orange,
+              '${progress.streak}',
+              'วันติด',
+            ),
+            _stat(
+              Icons.check_circle_rounded,
+              AppColors.green,
+              '${progress.totalCompleted}',
+              'บทที่จบ',
+            ),
+          ],
         ),
-        const SizedBox(height: 10),
-        Text(
-          email ?? 'ผู้เรียนทดสอบ',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 18),
-        ),
-        const SizedBox(height: 20),
-        Card(
-          child: Column(
-            children: [
-              _row('เลเวล', '${progress.level}'),
-              _row('XP รวม', '${progress.xp}'),
-              _row('เรียนต่อเนื่อง', '${progress.streak} วัน'),
-              _row('บทเรียนที่จบ', '${progress.totalCompleted}'),
-              for (final course in courses)
-                _row(
-                  course.name,
-                  '${progress.completedCount(course.id)} / ${course.lessons.length} บท',
+        _title('คอร์สของฉัน'),
+        _group([
+          for (final course in courses)
+            ListTile(
+              leading: Icon(course.icon, color: course.color),
+              title: Text(course.name),
+              subtitle: LinearProgressIndicator(
+                value:
+                    progress.completedCount(course.id) / course.lessons.length,
+                color: course.color,
+                backgroundColor: context.colors.surfaceHigh,
+              ),
+              trailing: Text(
+                '${progress.completedCount(course.id)}/${course.lessons.length}',
+              ),
+            ),
+        ]),
+        _title('บัญชี'),
+        _group([
+          if (user != null)
+            _setting(Icons.badge_rounded, 'แก้ชื่อที่แสดง', _rename),
+          if (hasPassword)
+            _setting(
+              Icons.lock_reset_rounded,
+              'เปลี่ยนรหัสผ่าน',
+              () =>
+                  Navigator.of(context)
+                      .push(SmoothPageRoute(const ChangePasswordPage())),
+            ),
+          _setting(Icons.logout_rounded, 'ออกจากระบบ', _signOut),
+        ]),
+        _title('การตั้งค่า'),
+        _group([
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  label: Text('ตามเครื่อง'),
                 ),
-            ],
+                ButtonSegment(value: ThemeMode.light, label: Text('สว่าง')),
+                ButtonSegment(value: ThemeMode.dark, label: Text('มืด')),
+              ],
+              showSelectedIcon: false,
+              selected: {progress.themeMode},
+              onSelectionChanged: (v) => progress.setThemeMode(v.first),
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          email != null
-              ? 'บันทึกความคืบหน้าไว้กับบัญชีของคุณ'
-              : 'โหมดเดโม: ความคืบหน้าจะหายเมื่อปิดแอปหรือออกจากระบบ',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-        ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: () {
+          _setting(Icons.straighten_rounded, 'วัดระดับใหม่', () {
             final navigator = Navigator.of(context);
             navigator.push(
               SmoothPageRoute(PlacementPage(onDone: navigator.pop)),
             );
-          },
-          icon: const Icon(Icons.straighten_rounded),
-          label: const Text('วัดระดับใหม่'),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () => _signOut(context),
-          icon: const Icon(Icons.logout_rounded),
-          label: const Text('ออกจากระบบ'),
+          }),
+        ]),
+        const SizedBox(height: 12),
+        Text(
+          user != null
+              ? 'บันทึกความคืบหน้าไว้กับบัญชีของคุณ'
+              : 'โหมดเดโม: ความคืบหน้าจะหายเมื่อปิดแอปหรือออกจากระบบ',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: context.colors.muted, fontSize: 12),
         ),
       ],
     );
   }
 
-  Widget _row(String label, String value) => ListTile(
-    dense: true,
+  Widget _header(String name, String email, LearnerProgress progress) =>
+      Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: AppColors.brand,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: const [
+            BoxShadow(color: Color(0xFF2E2A8A), offset: Offset(0, 6)),
+          ],
+        ),
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: Colors.white),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 32,
+                backgroundColor: Colors.white,
+                child: Text(
+                  name.characters.first.toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 28,
+                    color: AppColors.purpleDark,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: const TextStyle(fontSize: 20)),
+                    Text(email, overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 8),
+                    Text('เลเวล ${progress.level}'),
+                    LinearProgressIndicator(
+                      value: progress.xpIntoLevel / LearnerProgress.xpPerLevel,
+                      color: AppColors.yellow,
+                      backgroundColor: Colors.black26,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _stat(IconData icon, Color color, String value, String label) =>
+      Expanded(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: cardDecoration(context),
+          child: Column(
+            children: [
+              Icon(icon, color: color),
+              Text(value, style: const TextStyle(fontSize: 20)),
+              Text(
+                label,
+                style: TextStyle(color: context.colors.muted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  Widget _title(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
+    child: Text(text, style: const TextStyle(fontSize: 17)),
+  );
+
+  Widget _group(List<Widget> children) =>
+      Card(child: Column(children: children));
+
+  Widget _setting(IconData icon, String label, VoidCallback onTap) => ListTile(
+    leading: Icon(icon),
     title: Text(label),
-    trailing: Text(value, style: const TextStyle(fontSize: 14)),
+    trailing: const Icon(Icons.chevron_right_rounded),
+    onTap: onTap,
   );
 }

@@ -136,6 +136,15 @@ class LearnerProgress extends ChangeNotifier {
   String _courseId = courses.first.id;
   final Map<String, Set<String>> _completed = {};
 
+  ThemeMode _themeMode = ThemeMode.system;
+  ThemeMode get themeMode => _themeMode;
+
+  void setThemeMode(ThemeMode mode) {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    _changed();
+  }
+
   /// Lessons whose document has been read.
   final Set<String> _read = {};
 
@@ -294,6 +303,7 @@ class LearnerProgress extends ChangeNotifier {
     _completed.clear();
     _startAt.clear();
     _read.clear();
+    _themeMode = ThemeMode.system;
   }
 
   void _changed() {
@@ -310,6 +320,7 @@ class LearnerProgress extends ChangeNotifier {
     'courseId': _courseId,
     'startAt': Map<String, int>.of(_startAt),
     'read': _read.toList(),
+    'theme': _themeMode.name,
     'completed': {
       for (final entry in _completed.entries) entry.key: entry.value.toList(),
     },
@@ -323,6 +334,8 @@ class LearnerProgress extends ChangeNotifier {
     final day = data['lastStudyDay'] as String?;
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
+    _themeMode =
+        ThemeMode.values.asNameMap()[data['theme']] ?? ThemeMode.system;
     _startAt.clear();
     _read
       ..clear()

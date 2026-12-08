@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../data/password.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
@@ -39,16 +40,6 @@ class _RegisterPageState extends State<RegisterPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  String? _validatePassword(String? value) {
-    if (value == null || value.length < 8) {
-      return 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร';
-    }
-    if (!RegExp(r'[A-Z]').hasMatch(value)) {
-      return 'รหัสผ่านต้องมีตัวพิมพ์ใหญ่อย่างน้อย 1 ตัว (A-Z)';
-    }
-    return null;
   }
 
   Future<void> _createAccount() async {
@@ -168,7 +159,7 @@ class _RegisterPageState extends State<RegisterPage> {
                             ),
                           ),
                         ),
-                    validator: _validatePassword,
+                    validator: validateNewPassword,
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
