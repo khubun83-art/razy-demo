@@ -481,6 +481,187 @@ const pythonCourse = Course(
         ),
       ],
     ),
+    Lesson(
+      id: 'py-buttons',
+      title: 'ปุ่มกด',
+      subtitle: 'discord.ui.View',
+      icon: Icons.smart_button_rounded,
+      exercises: [
+        FillExercise(
+          prompt: r'ปุ่มต้องอยู่ในคลาสที่สืบทอดจากอะไร',
+          code: r'class MyView(discord.ui.____):',
+          options: [r'View', r'Button', r'Embed', r'Client'],
+          answer: r'View',
+          explanation: r'View คือกล่องที่เก็บปุ่มและเมนู',
+        ),
+        ChoiceExercise(
+          prompt: r'ส่งปุ่มไปกับข้อความอย่างไร',
+          options: [
+            r'await ctx.send("กดสิ", view=MyView())',
+            r'await ctx.send(MyView)',
+            r'await ctx.button(MyView())',
+            r'print(MyView())',
+          ],
+          answer: 0,
+          explanation: r'ส่ง View ผ่านพารามิเตอร์ view',
+        ),
+        FillExercise(
+          prompt: r'ตอบให้เห็นเฉพาะคนกด',
+          code: r'await interaction.response.send_message("กดแล้ว", ____=True)',
+          options: [r'ephemeral', r'private', r'hidden', r'secret'],
+          answer: r'ephemeral',
+          explanation: r'ephemeral คือข้อความที่เห็นคนเดียว',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดปุ่มทักทาย',
+          lines: [
+            r'class Hello(discord.ui.View):',
+            r'    @discord.ui.button(label="ทักทาย")',
+            r'    async def hi(self, interaction, button):',
+            r'        await interaction.response.send_message("hi")',
+          ],
+          explanation: r'ตัวตกแต่ง button ทำให้ฟังก์ชันกลายเป็นปุ่ม',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-roles',
+      title: 'สมาชิกและยศ',
+      subtitle: 'member และ role',
+      icon: Icons.shield_rounded,
+      exercises: [
+        FillExercise(
+          prompt: r'ให้ยศกับสมาชิก',
+          code: r'await member.____(role)',
+          options: [r'add_roles', r'give', r'set_role', r'append'],
+          answer: r'add_roles',
+          explanation: r'add_roles เพิ่มยศ ส่วน remove_roles เอาออก',
+        ),
+        ChoiceExercise(
+          prompt: r'บอทให้ยศได้ต้องมีสิทธิ์อะไร',
+          options: [
+            r'Manage Roles',
+            r'Send Messages',
+            r'Read History',
+            r'Speak',
+          ],
+          answer: 0,
+          explanation: r'และยศของบอทต้องอยู่สูงกว่ายศที่จะให้',
+        ),
+        FillExercise(
+          prompt: r'เปิด intent เพื่อรู้เรื่องสมาชิก',
+          code: r'intents.____ = True',
+          options: [r'members', r'users', r'people', r'roles'],
+          answer: r'members',
+          explanation:
+              r'ต้องเปิด Server Members Intent ใน Developer Portal ด้วย',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดแจกยศเมื่อมีคนเข้าใหม่',
+          lines: [
+            r'@bot.event',
+            r'async def on_member_join(member):',
+            r'    role = discord.utils.get(member.guild.roles, name="ใหม่")',
+            r'    await member.add_roles(role)',
+          ],
+          explanation: r'หา role จากชื่อก่อน แล้วค่อยให้',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-tasks',
+      title: 'งานตามเวลา',
+      subtitle: 'ext.tasks',
+      icon: Icons.schedule_rounded,
+      exercises: [
+        FillExercise(
+          prompt: r'นำเข้าเครื่องมือทำงานซ้ำ',
+          code: r'from discord.ext import ____',
+          options: [r'tasks', r'timer', r'loop', r'clock'],
+          answer: r'tasks',
+          explanation: r'tasks อยู่ใน discord.ext',
+        ),
+        ChoiceExercise(
+          prompt: r'@tasks.loop(minutes=10) ทำอะไร',
+          options: [
+            r'ทำงานซ้ำทุก 10 นาที',
+            r'ทำครั้งเดียวหลัง 10 นาที',
+            r'หยุดบอท 10 นาที',
+            r'จำกัดคำสั่ง 10 ครั้ง',
+          ],
+          answer: 0,
+          explanation: r'loop เรียกฟังก์ชันซ้ำตามช่วงเวลา',
+        ),
+        FillExercise(
+          prompt: r'เริ่มให้งานทำงาน',
+          code: r'remind.____()',
+          options: [r'start', r'run', r'open', r'go'],
+          answer: r'start',
+          explanation: r'ต้องเรียก start มักเรียกตอนบอทพร้อม',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดงานตามเวลา',
+          lines: [
+            r'@tasks.loop(hours=1)',
+            r'async def remind():',
+            r'    channel = bot.get_channel(123)',
+            r'    await channel.send("ครบชั่วโมง")',
+          ],
+          explanation: r'123 คือ ID ของช่อง ให้เปลี่ยนเป็นของคุณ',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-errors',
+      title: 'จัดการ Error',
+      subtitle: 'try และ on_command_error',
+      icon: Icons.bug_report_rounded,
+      exercises: [
+        FillExercise(
+          prompt: r'ดักข้อผิดพลาด',
+          code: r'''try:
+    n = int(text)
+____ ValueError:
+    n = 0''',
+          options: [r'except', r'catch', r'else', r'error'],
+          answer: r'except',
+          explanation: r'Python ใช้ except ไม่ใช่ catch',
+        ),
+        ChoiceExercise(
+          prompt: r'event ไหนรับข้อผิดพลาดจากคำสั่ง prefix',
+          options: [
+            r'on_command_error',
+            r'on_error_message',
+            r'on_ready',
+            r'on_crash',
+          ],
+          answer: 0,
+          explanation: r'ได้ ctx และ error มาให้จัดการ',
+        ),
+        FillExercise(
+          prompt: r'เช็กว่าเป็นคำสั่งที่ไม่มีอยู่',
+          code: r'if isinstance(error, commands.____):',
+          options: [
+            r'CommandNotFound',
+            r'MissingCommand',
+            r'NoCommand',
+            r'Unknown',
+          ],
+          answer: r'CommandNotFound',
+          explanation: r'CommandNotFound คือพิมพ์คำสั่งที่บอทไม่มี',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดแจ้งเมื่อใส่ข้อมูลไม่ครบ',
+          lines: [
+            r'@bot.event',
+            r'async def on_command_error(ctx, error):',
+            r'    if isinstance(error, commands.MissingRequiredArgument):',
+            r'        await ctx.send("ใส่ข้อมูลไม่ครบ")',
+          ],
+          explanation: r'บอกผู้ใช้ว่าผิดตรงไหน ดีกว่าเงียบ',
+        ),
+      ],
+    ),
   ],
 );
 

@@ -245,6 +245,97 @@ client.run(os.environ["DISCORD_TOKEN"])''',
       ],
     ),
   ],
+  'py-buttons': [
+    GuideSection(
+      r'ปุ่มคืออะไร',
+      r'ข้อความใส่ปุ่มได้ ปุ่มทั้งหมดอยู่ใน View',
+      r'''class MyView(discord.ui.View):
+    @discord.ui.button(label="กดฉัน")
+    async def press(self, interaction, button):
+        await interaction.response.send_message("กดแล้ว!")''',
+      [
+        (r'View', r'กล่องเก็บปุ่ม'),
+        (r'label', r'ข้อความบนปุ่ม'),
+        (r'interaction', r'ข้อมูลของคนที่กด'),
+      ],
+    ),
+    GuideSection(
+      r'ส่งปุ่มออกไป',
+      r'สร้าง View แล้วส่งไปกับข้อความ ใส่ ephemeral=True ถ้าอยากให้เห็นคนเดียว',
+      r'''@bot.command()
+async def button(ctx):
+    await ctx.send("ลองกดดู", view=MyView())''',
+      [(r'view=', r'แนบปุ่มไปกับข้อความ')],
+    ),
+  ],
+  'py-roles': [
+    GuideSection(
+      r'ให้และถอดยศ',
+      r'บอทต้องมีสิทธิ์ Manage Roles และยศของบอทต้องอยู่สูงกว่ายศที่จะจัดการ',
+      r'''role = discord.utils.get(ctx.guild.roles, name="นักเรียน")
+await ctx.author.add_roles(role)
+await ctx.author.remove_roles(role)''',
+      [
+        (r'discord.utils.get', r'หาของจากรายการตามชื่อ'),
+        (r'add_roles', r'ให้ยศ'),
+        (r'remove_roles', r'ถอดยศ'),
+      ],
+    ),
+    GuideSection(
+      r'สมาชิกใหม่',
+      r'ต้องเปิด Server Members Intent ทั้งในโค้ดและใน Developer Portal',
+      r'''intents.members = True
+
+@bot.event
+async def on_member_join(member):
+    print(f"{member.name} เข้ามาแล้ว")''',
+      [
+        (r'members', r'intent สำหรับข้อมูลสมาชิก'),
+        (r'on_member_join', r'ถูกเรียกเมื่อมีคนเข้า'),
+      ],
+    ),
+  ],
+  'py-tasks': [
+    GuideSection(
+      r'ทำงานซ้ำตามเวลา',
+      r'ใช้ tasks.loop กำหนดว่าให้ทำทุกกี่วินาที นาที หรือชั่วโมง',
+      r'''from discord.ext import tasks
+
+@tasks.loop(minutes=10)
+async def remind():
+    print("ครบ 10 นาที")''',
+      [(r'tasks.loop', r'ตั้งรอบการทำงาน')],
+    ),
+    GuideSection(
+      r'เริ่มและหยุด',
+      r'เริ่มงานตอนบอทพร้อม เช็กก่อนว่ายังไม่ได้เริ่ม',
+      r'''@bot.event
+async def on_ready():
+    if not remind.is_running():
+        remind.start()''',
+      [(r'is_running', r'งานกำลังทำอยู่ไหม'), (r'start', r'เริ่มงาน')],
+    ),
+  ],
+  'py-errors': [
+    GuideSection(
+      r'try และ except',
+      r'โค้ดที่อาจพังให้ใส่ใน try แล้วบอกว่าจะทำอะไรใน except',
+      r'''try:
+    number = int("abc")
+except ValueError:
+    print("ไม่ใช่ตัวเลข")''',
+      [(r'try', r'ลองทำ'), (r'except', r'ทำเมื่อพัง')],
+    ),
+    GuideSection(
+      r'Error ของคำสั่ง',
+      r'บอกผู้ใช้ว่าพิมพ์ผิดตรงไหน',
+      r'''@bot.event
+async def on_command_error(ctx, error):
+    if isinstance(error, commands.CommandNotFound):
+        await ctx.send("ไม่มีคำสั่งนี้")''',
+      [(r'ctx', r'ข้อมูลของคำสั่ง'), (r'isinstance', r'เช็กชนิดของ error')],
+    ),
+  ],
   'js-basics': [
     GuideSection(
       'แสดงข้อความ',
