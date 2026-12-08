@@ -1,13 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import 'leaderboard.dart';
 import 'progress.dart';
 
 /// Keeps one learner's progress in `users/{uid}`.
 class FirestoreProgressStore implements ProgressStore {
-  FirestoreProgressStore(String uid)
+  FirestoreProgressStore(this.uid)
     : _doc = FirebaseFirestore.instance.collection('users').doc(uid);
 
+  final String uid;
   final DocumentReference<Map<String, dynamic>> _doc;
 
   @override
@@ -17,11 +19,15 @@ class FirestoreProgressStore implements ProgressStore {
   Future<void> save(Map<String, dynamic> data) async {
     try {
       await _doc.set(data);
+      await publishRank(uid, (data['xp'] as num?)?.toInt() ?? 0);
     } catch (error) {
       debugPrint('Could not save progress: $error');
     }
   }
 
   @override
-  Future<void> clear() => _doc.delete();
+  Future<void> clear() async {
+    await _doc.delete();
+    await removeRank(uid);
+  }
 }

@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
 import '../main.dart';
+import '../state/leaderboard.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
 import 'change_password_page.dart';
+import 'leaderboard_page.dart';
 import 'placement_page.dart';
 
 /// Who is signed in, how far they got, and the settings.
@@ -103,6 +105,27 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ],
         ),
+        if (user != null) ...[
+          const SizedBox(height: 18),
+          _group([
+            _setting(
+              Icons.leaderboard_rounded,
+              'อันดับผู้เรียน',
+              () => Navigator.of(context).push(
+                SmoothPageRoute(
+                  LeaderboardPage(
+                    myId: user.uid,
+                    // Put this learner on the board before reading it.
+                    load: () async {
+                      await publishRank(user.uid, progress.xp);
+                      return topRanks();
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ],
         _title('คอร์สของฉัน'),
         _group([
           for (final course in courses)
