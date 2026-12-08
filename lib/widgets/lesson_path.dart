@@ -59,7 +59,10 @@ class LessonPath extends StatelessWidget {
 
     double offset(int i) => _offsets[i % _offsets.length];
     return CustomPaint(
-      painter: _MountainPainter(context.colors.mountain),
+      painter: _MountainPainter(
+        context.colors.mountain,
+        context.colors.background,
+      ),
       child: Column(
         children: [
           for (var i = 0; i < stops.length; i++) ...[
@@ -209,47 +212,89 @@ class _Node extends StatelessWidget {
   }
 }
 
-/// Layered peaks repeated down the trail.
+/// Isometric block mountains repeated down both sides of the trail.
 class _MountainPainter extends CustomPainter {
-  const _MountainPainter(this.color);
+  const _MountainPainter(this.color, this.background);
 
   final Color color;
+  final Color background;
+
+  /// Cells across one mountain, and the height of its summit.
+  static const _cells = 9;
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
-    var side = false;
-    for (var y = 260.0; y < size.height + 200; y += 330) {
-      final base = y.clamp(0.0, size.height);
-      final peak = side ? w * .72 : w * .24;
-      void mountain(double x, double height, double half, double alpha) {
-        canvas.drawPath(
-          Path()
-            ..moveTo(x - half, base)
-            ..lineTo(x, base - height)
-            ..lineTo(x + half, base)
-            ..close(),
-          Paint()..color = color.withValues(alpha: alpha),
-        );
-        // Snow cap.
-        canvas.drawPath(
-          Path()
-            ..moveTo(x - half * .22, base - height * .78)
-            ..lineTo(x, base - height)
-            ..lineTo(x + half * .22, base - height * .78)
-            ..close(),
-          Paint()..color = Colors.white.withValues(alpha: alpha),
-        );
-      }
+    var left = true;
+    var variant = 0;
+    for (var y = 40.0; y < size.height - 120; y += 290) {
+      _mountain(canvas, Offset(left ? w * .16 : w * .84, y), w * .075, variant);
+      left = !left;
+      variant++;
+    }
+  }
 
-      mountain(w - peak, 150, w * .38, .18);
-      mountain(peak, 230, w * .52, .28);
-      side = !side;
+  /// [origin] is the far corner of the ground square.
+  void _mountain(Canvas canvas, Offset origin, double tile, int variant) {
+    final level = tile * .46;
+    const peak = _cells ~/ 2 + 1;
+
+    // Faces are mixed into the background so the trail stays readable.
+    Color shade(Color base, Color toward, double amount) =>
+        Color.lerp(background, Color.lerp(base, toward, amount), .62)!;
+
+    Offset point(int i, int j, int h) => origin.translate(
+      (i - j) * tile / 2,
+      (i + j) * tile / 4 - h * level + peak * level,
+    );
+
+    void face(List<Offset> corners, Color fill) => canvas.drawPath(
+      Path()..addPolygon(corners, true),
+      Paint()..color = fill,
+    );
+
+    // Back to front, so nearer blocks cover farther ones.
+    for (var depth = 0; depth <= (_cells - 1) * 2; depth++) {
+      for (var i = 0; i < _cells; i++) {
+        final j = depth - i;
+        if (j < 0 || j >= _cells) continue;
+        final di = (i - _cells ~/ 2).abs();
+        final dj = (j - _cells ~/ 2).abs();
+        // Stepped cone with a fixed pattern of dents.
+        var h = peak - (di > dj ? di : dj) - (di < dj ? di : dj) ~/ 2;
+        if (h < peak && (i * 7 + j * 5 + variant * 3) % 4 == 0) h--;
+        if (h <= 0) continue;
+
+        final base = h >= peak - 1
+            ? Colors.white
+            : h == 1
+            ? const Color(0xFF2FA36B)
+            : color;
+        face([
+          point(i, j, h),
+          point(i + 1, j, h),
+          point(i + 1, j + 1, h),
+          point(i, j + 1, h),
+        ], shade(base, Colors.white, .16));
+        face([
+          point(i, j + 1, h),
+          point(i + 1, j + 1, h),
+          point(i + 1, j + 1, 0),
+          point(i, j + 1, 0),
+        ], shade(base, Colors.black, .18));
+        face([
+          point(i + 1, j + 1, h),
+          point(i + 1, j, h),
+          point(i + 1, j, 0),
+          point(i + 1, j + 1, 0),
+        ], shade(base, Colors.black, .38));
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_MountainPainter old) => old.color != color;
+  bool shouldRepaint(_MountainPainter old) =>
+      old.color != color || old.background != background;
 }
 
 /// Dotted trail between two stops.
