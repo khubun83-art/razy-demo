@@ -7,11 +7,13 @@ import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'run_page.dart';
 
+const _maxDepth = 2;
 const _triggerColor = Color(0xFFB45309);
 
 const _actionColors = {
   ActionType.send: Color(0xFF4F46E5),
   ActionType.reply: Color(0xFF7C3AED),
+  ActionType.when: Color(0xFFC2410C),
   ActionType.react: Color(0xFFBE185D),
   ActionType.wait: Color(0xFF0E7490),
   ActionType.log: Color(0xFF475569),
@@ -82,36 +84,64 @@ class _BuilderPageState extends State<BuilderPage> {
     }
   }
 
-  Future<void> _addAction(TriggerBlock trigger) async {
+  Future<void> _addAction(
+    TriggerBlock trigger,
+    List<ActionBlock> list,
+    int depth,
+  ) async {
     final type = await _pick(
       'ต่อบล็อกคำสั่ง',
-      trigger.type.actions,
+      [
+        for (final a in trigger.type.actions)
+          if (a != ActionType.when || depth < _maxDepth) a,
+      ],
       (a) => a.label,
       (a) => a.icon,
     );
     if (type != null && mounted) {
-      setState(() => trigger.actions.add(ActionBlock(type)));
+      setState(() => list.add(ActionBlock(type)));
     }
   }
 
-  void _drop(TriggerBlock trigger, int index, Object data) => setState(() {
+  void _drop(List<ActionBlock> list, int index, Object data) => setState(() {
     switch (data) {
       case ActionType type:
-        trigger.actions.insert(index, ActionBlock(type));
+        list.insert(index, ActionBlock(type));
       case _Moving moving:
-        final old = moving.from.actions.indexOf(moving.block);
+        final old = moving.from.indexOf(moving.block);
         if (old < 0) return;
-        moving.from.actions.removeAt(old);
-        final shift = identical(moving.from, trigger) && old < index ? 1 : 0;
-        trigger.actions.insert(index - shift, moving.block);
+        moving.from.removeAt(old);
+        final shift = identical(moving.from, list) && old < index ? 1 : 0;
+        list.insert(index - shift, moving.block);
     }
   });
 
-  bool _fits(TriggerBlock trigger, Object data) => switch (data) {
-    ActionType type => trigger.type.actions.contains(type),
-    _Moving moving => trigger.type.actions.contains(moving.block.type),
+  /// Whether a dragged block may go into [list], [depth] if/else levels down.
+  bool _fits(
+    TriggerBlock trigger,
+    List<ActionBlock> list,
+    int depth,
+    Object data,
+  ) => switch (data) {
+    ActionType type =>
+      trigger.type.actions.contains(type) &&
+          (type != ActionType.when || depth < _maxDepth),
+    // A block cannot go inside itself.
+    _Moving moving =>
+      _allowed(trigger, moving.block) &&
+          depth + moving.block.depth <= _maxDepth &&
+          !_holds(moving.block, list),
     _ => false,
   };
+
+  bool _allowed(TriggerBlock trigger, ActionBlock block) =>
+      trigger.type.actions.contains(block.type) &&
+      [...block.then, ...block.otherwise].every((a) => _allowed(trigger, a));
+
+  bool _holds(ActionBlock block, List<ActionBlock> list) =>
+      identical(block.then, list) ||
+      identical(block.otherwise, list) ||
+      [...block.then, ...block.otherwise].any((a) => _holds(a, list));
 
   @override
   Widget build(BuildContext context) => Column(
@@ -168,7 +198,7 @@ class _BuilderPageState extends State<BuilderPage> {
     onAcceptWithDetails: (d) => setState(() {
       switch (d.data) {
         case _Moving moving:
-          moving.from.actions.remove(moving.block);
+          moving.from.remove(moving.block);
         case TriggerBlock trigger:
           _blocks.remove(trigger);
       }
@@ -222,16 +252,20 @@ class _BuilderPageState extends State<BuilderPage> {
     );
   }
 
-  Widget _slot(TriggerBlock trigger, int index) => DragTarget<Object>(
-    key: ValueKey('slot-${identityHashCode(trigger)}-$index'),
-    onWillAcceptWithDetails: (d) => _fits(trigger, d.data),
-    onAcceptWithDetails: (d) => _drop(trigger, index, d.data),
+  Widget _slot(
+    TriggerBlock trigger,
+    List<ActionBlock> list,
+    int depth,
+    int index,
+  ) => DragTarget<Object>(
+    key: ValueKey('slot-${identityHashCode(list)}-$index'),
+    onWillAcceptWithDetails: (d) => _fits(trigger, list, depth, d.data),
+    onAcceptWithDetails: (d) => _drop(list, index, d.data),
     builder: (context, hovering, _) {
-      final empty = trigger.actions.isEmpty;
+      final empty = list.isEmpty;
       final active = hovering.isNotEmpty;
       return AnimatedContainer(
         duration: const Duration(milliseconds: 120),
-        margin: const EdgeInsets.only(left: 18),
         height: active || empty ? 46 : 12,
         alignment: Alignment.center,
         decoration: active || empty
@@ -244,6 +278,16 @@ class _BuilderPageState extends State<BuilderPage> {
       );
     },
   );
+
+  /// Blocks of one list with a drop slot around each.
+  List<Widget> _list(TriggerBlock trigger, List<ActionBlock> list, int depth) =>
+      [
+        for (var i = 0; i < list.length; i++) ...[
+          _slot(trigger, list, depth, i),
+          _buildAction(trigger, list, depth, list[i]),
+        ],
+        _slot(trigger, list, depth, list.length),
+      ];
 
   Widget _buildStack(TriggerBlock trigger) {
     Widget head = _Block(
@@ -272,15 +316,17 @@ class _BuilderPageState extends State<BuilderPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           head,
-          for (var i = 0; i < trigger.actions.length; i++) ...[
-            _slot(trigger, i),
-            _buildAction(trigger, trigger.actions[i]),
-          ],
-          _slot(trigger, trigger.actions.length),
+          Padding(
+            padding: const EdgeInsets.only(left: 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _list(trigger, trigger.actions, 0),
+            ),
+          ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: () => _addAction(trigger),
+              onPressed: () => _addAction(trigger, trigger.actions, 0),
               icon: const Icon(Icons.add_circle_outline_rounded),
               label: const Text('ต่อบล็อก'),
             ),
@@ -290,29 +336,99 @@ class _BuilderPageState extends State<BuilderPage> {
     );
   }
 
-  Widget _buildAction(TriggerBlock trigger, ActionBlock action) {
+  Widget _buildAction(
+    TriggerBlock trigger,
+    List<ActionBlock> list,
+    int depth,
+    ActionBlock action,
+  ) {
+    final isWhen = action.type == ActionType.when;
+    final color = _actionColors[action.type]!;
     final block = _Block(
-      color: _actionColors[action.type]!,
+      // A new condition starts with its own default text.
+      key: ValueKey(action.condition),
+      color: color,
       icon: action.type.icon,
       label: action.type.label,
-      field: action.type.field,
+      field: isWhen ? action.condition.field : action.type.field,
       value: action.value,
       onChanged: (v) => action.value = v,
-      onDelete: () => setState(() => trigger.actions.remove(action)),
+      onDelete: () => setState(() => list.remove(action)),
+      extra: isWhen
+          ? DropdownButton<Condition>(
+              value: action.condition,
+              isExpanded: true,
+              dropdownColor: color,
+              style: const TextStyle(fontFamily: 'Mitr', color: Colors.white),
+              items: [
+                for (final c in Condition.values)
+                  DropdownMenuItem(value: c, child: Text(c.label)),
+              ],
+              onChanged: (c) => setState(() {
+                if (c == null || c == action.condition) return;
+                action.condition = c;
+                action.value = c.initial;
+              }),
+            )
+          : null,
     );
-    return Padding(
-      key: ObjectKey(action),
-      padding: const EdgeInsets.only(left: 18),
-      child: LongPressDraggable<Object>(
-        data: _Moving(trigger, action),
-        feedback: _Chip(
-          label: action.type.label,
-          icon: action.type.icon,
-          color: _actionColors[action.type]!,
-        ),
-        childWhenDragging: Opacity(opacity: .4, child: block),
-        child: block,
+    final draggable = LongPressDraggable<Object>(
+      data: _Moving(list, action),
+      feedback: _Chip(
+        label: action.type.label,
+        icon: action.type.icon,
+        color: color,
       ),
+      childWhenDragging: Opacity(opacity: .4, child: block),
+      child: block,
+    );
+    if (!isWhen) {
+      return KeyedSubtree(key: ObjectKey(action), child: draggable);
+    }
+    return Column(
+      key: ObjectKey(action),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        draggable,
+        // The C shape: a coloured spine down the left of both branches.
+        Container(
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: color, width: 10)),
+          ),
+          padding: const EdgeInsets.only(left: 8, top: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (name, branch) in [
+                ('ให้ทำ', action.then),
+                ('ไม่งั้นให้ทำ', action.otherwise),
+              ]) ...[
+                Row(
+                  children: [
+                    Expanded(child: Text(name)),
+                    IconButton(
+                      tooltip: 'เพิ่มใน "$name"',
+                      onPressed: () => _addAction(trigger, branch, depth + 1),
+                      icon: const Icon(Icons.add_circle_outline_rounded),
+                    ),
+                  ],
+                ),
+                ..._list(trigger, branch, depth + 1),
+              ],
+            ],
+          ),
+        ),
+        Container(
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(8),
+            ),
+          ),
+          margin: const EdgeInsets.only(right: 80),
+        ),
+      ],
     );
   }
 }
@@ -321,7 +437,7 @@ class _BuilderPageState extends State<BuilderPage> {
 class _Moving {
   const _Moving(this.from, this.block);
 
-  final TriggerBlock from;
+  final List<ActionBlock> from;
   final ActionBlock block;
 }
 
@@ -406,6 +522,8 @@ class _Chip extends StatelessWidget {
 
 class _Block extends StatelessWidget {
   const _Block({
+    super.key,
+    this.extra,
     required this.color,
     required this.icon,
     required this.label,
@@ -415,6 +533,7 @@ class _Block extends StatelessWidget {
     required this.onDelete,
   });
 
+  final Widget? extra;
   final Color color;
   final IconData icon;
   final String label;
@@ -446,13 +565,18 @@ class _Block extends StatelessWidget {
                 ),
               ],
             ),
+            if (extra != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8, bottom: 8),
+                child: extra,
+              ),
             if (field != null)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: TextFormField(
                   initialValue: value,
                   onChanged: onChanged,
-                  keyboardType: field == 'วินาที'
+                  keyboardType: field == 'วินาที' || field == 'เปอร์เซ็นต์'
                       ? TextInputType.number
                       : TextInputType.text,
                   decoration: InputDecoration(

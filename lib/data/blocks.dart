@@ -51,6 +51,7 @@ enum TriggerType {
 enum ActionType {
   send('ส่งข้อความ', 'ข้อความ', 'pong', Icons.send_rounded),
   reply('ตอบกลับคนส่ง', 'ข้อความ', 'ว่าไง!', Icons.reply_rounded),
+  when('ถ้า…ไม่งั้น', null, '', Icons.call_split_rounded),
   react('กดอีโมจิ', 'อีโมจิ', '👍', Icons.add_reaction_rounded),
   wait('รอ', 'วินาที', '2', Icons.timer_rounded),
   log('พิมพ์ในคอนโซล', 'ข้อความ', 'บอทพร้อมแล้ว', Icons.article_rounded),
@@ -71,12 +72,62 @@ enum ActionType {
   final IconData icon;
 }
 
+/// What an if/else block checks about the message.
+enum Condition {
+  contains('ข้อความมีคำว่า', 'คำ', 'สวัสดี'),
+  hasRole('คนพิมพ์มียศ', 'ชื่อยศ', 'สมาชิก'),
+  isAdmin('คนพิมพ์เป็นแอดมิน', null, ''),
+  chance('สุ่มโอกาส', 'เปอร์เซ็นต์', '50');
+
+  const Condition(this.label, this.field, this.initial);
+
+  final String label;
+  final String? field;
+  final String initial;
+}
+
 class ActionBlock {
-  ActionBlock(this.type, [String? value]) : value = value ?? type.initial;
+  ActionBlock(ActionType type, [String? value])
+    : this._(type, value, Condition.contains, null, null);
+
+  /// An if/else block; its [value] belongs to the condition.
+  ActionBlock.when(
+    Condition condition, [
+    String? value,
+    List<ActionBlock>? then,
+    List<ActionBlock>? otherwise,
+  ]) : this._(ActionType.when, value, condition, then, otherwise);
+
+  ActionBlock._(
+    this.type,
+    String? value,
+    this.condition,
+    List<ActionBlock>? then,
+    List<ActionBlock>? otherwise,
+  ) : value =
+          value ?? (type == ActionType.when ? condition.initial : type.initial),
+      then = then ?? [],
+      otherwise = otherwise ?? [];
 
   final ActionType type;
   String value;
+  Condition condition;
+  final List<ActionBlock> then;
+  final List<ActionBlock> otherwise;
+
+  /// How many if/else levels this block holds, itself included.
+  int get depth => type != ActionType.when
+      ? 0
+      : 1 +
+            [
+              ...then,
+              ...otherwise,
+            ].fold(0, (d, a) => a.depth > d ? a.depth : d);
 }
+
+/// Every block in a list, including those inside if/else branches.
+Iterable<ActionBlock> _all(Iterable<ActionBlock> actions) =>
+    actions.expand((a) => [a, ..._all(a.then), ..._all(a.otherwise)]);
 
 class TriggerBlock {
   TriggerBlock(this.type, {String? value, List<ActionBlock>? actions})
@@ -96,6 +147,11 @@ num _seconds(String text) {
   return n == null || !n.isFinite || n < 0 ? 1 : n.clamp(0, 3600);
 }
 
+num _percent(String text) {
+  final n = num.tryParse(text.trim());
+  return n == null || !n.isFinite ? 50 : n.clamp(0, 100);
+}
+
 List<String> _choices(String text) {
   final items = [
     for (final part in text.split(','))
@@ -110,13 +166,30 @@ String _title(String text) => text.trim().isEmpty ? 'razybot' : text.trim();
 Iterable<TriggerBlock> _usable(List<TriggerBlock> blocks) =>
     blocks.where((b) => !b.type.isMessage || b.value.trim().isNotEmpty);
 
+String _pyTest(ActionBlock a) => switch (a.condition) {
+  Condition.contains => '${_quote(a.value.trim())} in message.content',
+  Condition.hasRole =>
+    'message.guild and discord.utils.get(message.author.roles, name=${_quote(a.value.trim())})',
+  Condition.isAdmin =>
+    'message.guild and message.author.guild_permissions.administrator',
+  Condition.chance => 'random.random() * 100 < ${_percent(a.value)}',
+};
+
+String _jsTest(ActionBlock a) => switch (a.condition) {
+  Condition.contains => 'message.content.includes(${_quote(a.value.trim())})',
+  Condition.hasRole =>
+    'message.member?.roles.cache.some((r) => r.name === ${_quote(a.value.trim())})',
+  Condition.isAdmin => 'message.member?.permissions.has("Administrator")',
+  Condition.chance => 'Math.random() * 100 < ${_percent(a.value)}',
+};
+
 String generatePython(List<TriggerBlock> blocks) {
   final used = _usable(blocks).toList();
   final messages = used.where((b) => b.type.isMessage).toList();
   final joins = used.where((b) => b.type == TriggerType.join).toList();
   final readies = used.where((b) => b.type == TriggerType.ready).toList();
   final waits = used.any(
-    (b) => b.actions.any((a) => a.type == ActionType.wait),
+    (b) => _all(b.actions).any((a) => a.type == ActionType.wait),
   );
 
   // A server may have no system channel, so sends there are guarded.
@@ -166,6 +239,13 @@ String generatePython(List<TriggerBlock> blocks) {
         ],
         ActionType.wait => ['await asyncio.sleep(${_seconds(a.value)})'],
         ActionType.log => ['print(${_quote(a.value)})'],
+        ActionType.when => [
+          'if ${_pyTest(a)}:',
+          for (final line in body(a.then, channel, prefix)) '    $line',
+          if (a.then.isEmpty) '    pass',
+          if (a.otherwise.isNotEmpty) 'else:',
+          for (final line in body(a.otherwise, channel, prefix)) '    $line',
+        ],
       },
   ];
 
@@ -175,7 +255,11 @@ String generatePython(List<TriggerBlock> blocks) {
   ];
 
   final randoms = used.any(
-    (b) => b.actions.any((a) => a.type == ActionType.random),
+    (b) => _all(b.actions).any(
+      (a) =>
+          a.type == ActionType.random ||
+          (a.type == ActionType.when && a.condition == Condition.chance),
+    ),
   );
   final out = <String>[
     if (waits) 'import asyncio',
@@ -240,7 +324,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
   final joins = used.where((b) => b.type == TriggerType.join).toList();
   final readies = used.where((b) => b.type == TriggerType.ready).toList();
   final waits = used.any(
-    (b) => b.actions.any((a) => a.type == ActionType.wait),
+    (b) => _all(b.actions).any((a) => a.type == ActionType.wait),
   );
 
   List<String> body(
@@ -249,25 +333,38 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     String prefix = '',
   ]) => [
     for (final a in actions)
-      switch (a.type) {
-        ActionType.send => 'await $channel.send(${_quote(a.value)});',
-        ActionType.embed =>
+      ...switch (a.type) {
+        ActionType.send => ['await $channel.send(${_quote(a.value)});'],
+        ActionType.embed => [
           'await $channel.send({ embeds: [new EmbedBuilder().setTitle(${_quote(_title(a.value))})] });',
-        ActionType.random =>
+        ],
+        ActionType.random => [
           'await $channel.send(pick(${jsonEncode(_choices(a.value))}));',
-        ActionType.dm =>
+        ],
+        ActionType.dm => [
           'await ${channel == 'message.channel' ? 'message.author' : 'member'}.send(${_quote(a.value)});',
-        ActionType.role =>
+        ],
+        ActionType.role => [
           '{ const role = ${channel == 'message.channel' ? 'message' : 'member'}.guild?.roles.cache.find((r) => r.name === ${_quote(a.value.trim())}); '
               'if (role) await ${channel == 'message.channel' ? 'message.member' : 'member'}.roles.add(role); }',
-        ActionType.delete => 'await message.delete();',
-        ActionType.echo =>
+        ],
+        ActionType.delete => ['await message.delete();'],
+        ActionType.echo => [
           'await message.channel.send(message.content.slice(${_quote(prefix)}.length).trim() || "...");',
-        ActionType.reply => 'await message.reply(${_quote(a.value)});',
-        ActionType.react => 'await message.react(${_quote(a.value.trim())});',
-        ActionType.wait =>
+        ],
+        ActionType.reply => ['await message.reply(${_quote(a.value)});'],
+        ActionType.react => ['await message.react(${_quote(a.value.trim())});'],
+        ActionType.wait => [
           'await sleep(${(_seconds(a.value) * 1000).round()});',
-        ActionType.log => 'console.log(${_quote(a.value)});',
+        ],
+        ActionType.log => ['console.log(${_quote(a.value)});'],
+        ActionType.when => [
+          'if (${_jsTest(a)}) {',
+          for (final line in body(a.then, channel, prefix)) '  $line',
+          if (a.otherwise.isNotEmpty) '} else {',
+          for (final line in body(a.otherwise, channel, prefix)) '  $line',
+          '}',
+        ],
       },
   ];
 
@@ -278,10 +375,12 @@ String generateJavaScript(List<TriggerBlock> blocks) {
   ].map((name) => 'GatewayIntentBits.$name').join(', ');
 
   final out = <String>[
-    'const { Client, Events, GatewayIntentBits${used.any((b) => b.actions.any((a) => a.type == ActionType.embed)) ? ', EmbedBuilder' : ''} } = require("discord.js");',
+    'const { Client, Events, GatewayIntentBits${used.any((b) => _all(b.actions).any((a) => a.type == ActionType.embed)) ? ', EmbedBuilder' : ''} } = require("discord.js");',
     if (waits) 'const { setTimeout: sleep } = require("node:timers/promises");',
     '',
-    if (used.any((b) => b.actions.any((a) => a.type == ActionType.random)))
+    if (used.any(
+      (b) => _all(b.actions).any((a) => a.type == ActionType.random),
+    ))
       'const pick = (list) => list[Math.floor(Math.random() * list.length)];',
     '',
     'const client = new Client({ intents: [$intents] });',
