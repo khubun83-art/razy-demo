@@ -1,0 +1,291 @@
+import 'package:flutter/material.dart';
+
+import '../data/courses.dart';
+
+/// Where learner progress is kept. The demo uses [MemoryProgressStore];
+/// a Firestore-backed store can replace it once Firebase is configured.
+abstract class ProgressStore {
+  Future<Map<String, dynamic>?> load();
+  Future<void> save(Map<String, dynamic> data);
+  Future<void> clear();
+}
+
+/// Keeps progress only while the app is running.
+class MemoryProgressStore implements ProgressStore {
+  Map<String, dynamic>? _data;
+
+  @override
+  Future<Map<String, dynamic>?> load() async => _data;
+
+  @override
+  Future<void> save(Map<String, dynamic> data) async => _data = data;
+
+  @override
+  Future<void> clear() async => _data = null;
+}
+
+class Achievement {
+  const Achievement({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.color,
+    required this.isUnlocked,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final IconData icon;
+  final Color color;
+  final bool Function(LearnerProgress p) isUnlocked;
+}
+
+final achievements = <Achievement>[
+  Achievement(
+    id: 'first-lesson',
+    title: 'ก้าวแรก',
+    description: 'เรียนจบบทเรียนแรก',
+    icon: Icons.flag_rounded,
+    color: const Color(0xFF19A765),
+    isUnlocked: (p) => p.totalCompleted >= 1,
+  ),
+  Achievement(
+    id: 'perfect',
+    title: 'ไม่พลาดเลย',
+    description: 'จบบทเรียนโดยไม่ตอบผิด',
+    icon: Icons.verified_rounded,
+    color: const Color(0xFF4657F5),
+    isUnlocked: (p) => p.perfectLessons >= 1,
+  ),
+  Achievement(
+    id: 'three-lessons',
+    title: 'ขยันเรียน',
+    description: 'เรียนจบ 3 บทเรียน',
+    icon: Icons.local_library_rounded,
+    color: const Color(0xFF8D36F2),
+    isUnlocked: (p) => p.totalCompleted >= 3,
+  ),
+  Achievement(
+    id: 'xp-100',
+    title: 'นักสะสม XP',
+    description: 'สะสมครบ 100 XP',
+    icon: Icons.bolt_rounded,
+    color: const Color(0xFFF59E0B),
+    isUnlocked: (p) => p.xp >= 100,
+  ),
+  Achievement(
+    id: 'streak-3',
+    title: 'ไฟไม่มอด',
+    description: 'เรียนต่อเนื่อง 3 วัน',
+    icon: Icons.local_fire_department_rounded,
+    color: const Color(0xFFEF6C00),
+    isUnlocked: (p) => p.streak >= 3,
+  ),
+  Achievement(
+    id: 'polyglot',
+    title: 'สองภาษา',
+    description: 'เรียนจบอย่างน้อย 1 บทในทุกภาษา',
+    icon: Icons.translate_rounded,
+    color: const Color(0xFF0EA5E9),
+    isUnlocked: (p) => courses.every((c) => p.completedCount(c.id) >= 1),
+  ),
+  Achievement(
+    id: 'course-done',
+    title: 'ผู้สร้างบอท',
+    description: 'เรียนจบครบหนึ่งคอร์ส',
+    icon: Icons.smart_toy_rounded,
+    color: const Color(0xFFDB2777),
+    isUnlocked: (p) =>
+        courses.any((c) => p.completedCount(c.id) == c.lessons.length),
+  ),
+];
+
+class LessonResult {
+  const LessonResult({
+    required this.xpEarned,
+    required this.streak,
+    required this.newAchievements,
+  });
+
+  final int xpEarned;
+  final int streak;
+  final List<Achievement> newAchievements;
+}
+
+/// The learner's XP, level, streak, hearts, and finished lessons.
+class LearnerProgress extends ChangeNotifier {
+  LearnerProgress({ProgressStore? store, DateTime Function()? clock})
+    : _store = store ?? MemoryProgressStore(),
+      _clock = clock ?? DateTime.now;
+
+  static const maxHearts = 5;
+  static const xpPerLevel = 100;
+  static const xpPerLesson = 10;
+  static const perfectBonus = 5;
+
+  final ProgressStore _store;
+  final DateTime Function() _clock;
+
+  int _xp = 0;
+  int _hearts = maxHearts;
+  int _streak = 0;
+  int _perfectLessons = 0;
+  DateTime? _lastStudyDay;
+  String _courseId = courses.first.id;
+  final Map<String, Set<String>> _completed = {};
+
+  int get xp => _xp;
+  int get hearts => _hearts;
+  int get perfectLessons => _perfectLessons;
+  int get level => _xp ~/ xpPerLevel + 1;
+  int get xpIntoLevel => _xp % xpPerLevel;
+  Course get course => courseById(_courseId);
+
+  /// Days in a row with at least one finished lesson. Drops to 0 when a day
+  /// is missed.
+  int get streak {
+    final last = _lastStudyDay;
+    if (last == null) return 0;
+    return _today().difference(last).inDays > 1 ? 0 : _streak;
+  }
+
+  bool get studiedToday => _lastStudyDay == _today();
+
+  int get totalCompleted =>
+      _completed.values.fold(0, (sum, set) => sum + set.length);
+
+  int completedCount(String courseId) => _completed[courseId]?.length ?? 0;
+
+  bool isCompleted(String courseId, String lessonId) =>
+      _completed[courseId]?.contains(lessonId) ?? false;
+
+  bool isUnlocked(Course course, int index) =>
+      index == 0 || isCompleted(course.id, course.lessons[index - 1].id);
+
+  /// Index of the first unfinished lesson, or -1 when all are finished.
+  int nextLessonIndex(Course course) => course.lessons.indexWhere(
+    (lesson) => !isCompleted(course.id, lesson.id),
+  );
+
+  List<Achievement> get unlockedAchievements =>
+      achievements.where((a) => a.isUnlocked(this)).toList();
+
+  DateTime _today() {
+    final now = _clock();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  Future<void> load() async {
+    final data = await _store.load();
+    if (data != null) _applyJson(data);
+    notifyListeners();
+  }
+
+  void selectCourse(String courseId) {
+    if (_courseId == courseId) return;
+    _courseId = courseId;
+    _changed();
+  }
+
+  void loseHeart() {
+    if (_hearts == 0) return;
+    _hearts--;
+    _changed();
+  }
+
+  void refillHearts() {
+    _hearts = maxHearts;
+    _changed();
+  }
+
+  LessonResult completeLesson(Course course, Lesson lesson, {required int mistakes}) {
+    final before = unlockedAchievements.map((a) => a.id).toSet();
+    final firstTime = !isCompleted(course.id, lesson.id);
+    // Practising a finished lesson again still earns a little XP.
+    var earned = firstTime ? xpPerLesson : xpPerLesson ~/ 2;
+    if (mistakes == 0) {
+      earned += perfectBonus;
+      _perfectLessons++;
+    }
+    _xp += earned;
+    _completed.putIfAbsent(course.id, () => {}).add(lesson.id);
+
+    final today = _today();
+    if (_lastStudyDay != today) {
+      _streak = streak + 1;
+      _lastStudyDay = today;
+    }
+    _changed();
+
+    return LessonResult(
+      xpEarned: earned,
+      streak: streak,
+      newAchievements: unlockedAchievements
+          .where((a) => !before.contains(a.id))
+          .toList(),
+    );
+  }
+
+  Future<void> reset() async {
+    _xp = 0;
+    _hearts = maxHearts;
+    _streak = 0;
+    _perfectLessons = 0;
+    _lastStudyDay = null;
+    _courseId = courses.first.id;
+    _completed.clear();
+    await _store.clear();
+    notifyListeners();
+  }
+
+  void _changed() {
+    notifyListeners();
+    _store.save(toJson());
+  }
+
+  Map<String, dynamic> toJson() => {
+    'xp': _xp,
+    'hearts': _hearts,
+    'streak': _streak,
+    'perfectLessons': _perfectLessons,
+    'lastStudyDay': _lastStudyDay?.toIso8601String(),
+    'courseId': _courseId,
+    'completed': {
+      for (final entry in _completed.entries) entry.key: entry.value.toList(),
+    },
+  };
+
+  void _applyJson(Map<String, dynamic> data) {
+    _xp = (data['xp'] as num?)?.toInt() ?? 0;
+    _hearts = (data['hearts'] as num?)?.toInt() ?? maxHearts;
+    _streak = (data['streak'] as num?)?.toInt() ?? 0;
+    _perfectLessons = (data['perfectLessons'] as num?)?.toInt() ?? 0;
+    final day = data['lastStudyDay'] as String?;
+    _lastStudyDay = day == null ? null : DateTime.tryParse(day);
+    _courseId = data['courseId'] as String? ?? courses.first.id;
+    _completed.clear();
+    final completed = data['completed'];
+    if (completed is Map) {
+      for (final entry in completed.entries) {
+        _completed[entry.key as String] = {
+          for (final id in entry.value as List) id as String,
+        };
+      }
+    }
+  }
+}
+
+/// Makes [LearnerProgress] available to the widget tree.
+class ProgressScope extends InheritedNotifier<LearnerProgress> {
+  const ProgressScope({
+    super.key,
+    required LearnerProgress progress,
+    required super.child,
+  }) : super(notifier: progress);
+
+  static LearnerProgress of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<ProgressScope>()!
+      .notifier!;
+}

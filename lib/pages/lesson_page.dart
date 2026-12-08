@@ -1,0 +1,423 @@
+import 'package:flutter/material.dart';
+
+import '../data/courses.dart';
+import '../state/progress.dart';
+import '../widgets/primary_button.dart';
+
+/// Runs the exercises of one lesson. Wrong answers cost a heart and the
+/// question comes back at the end of the queue.
+class LessonPage extends StatefulWidget {
+  const LessonPage({super.key, required this.course, required this.lesson});
+
+  final Course course;
+  final Lesson lesson;
+
+  @override
+  State<LessonPage> createState() => _LessonPageState();
+}
+
+class _LessonPageState extends State<LessonPage> {
+  late final List<Exercise> _queue = [...widget.lesson.exercises];
+  int _solved = 0;
+  int _mistakes = 0;
+  int _attempt = 0;
+
+  /// Selected option for choice and fill exercises.
+  int? _selected;
+
+  /// Original line indexes, in the order shown and in the order picked.
+  late List<int> _shuffled;
+  final List<int> _picked = [];
+
+  /// Null until the answer is checked.
+  bool? _correct;
+  LessonResult? _result;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepare();
+  }
+
+  void _prepare() {
+    _selected = null;
+    _correct = null;
+    _picked.clear();
+    final exercise = _queue.first;
+    if (exercise is ArrangeExercise) {
+      _shuffled = List.generate(exercise.lines.length, (i) => i)..shuffle();
+      // Never start already solved.
+      if (List.generate(_shuffled.length, (i) => _shuffled[i] == i)
+          .every((same) => same)) {
+        _shuffled = _shuffled.reversed.toList();
+      }
+    }
+  }
+
+  bool get _canCheck => switch (_queue.first) {
+    ArrangeExercise e => _picked.length == e.lines.length,
+    _ => _selected != null,
+  };
+
+  bool _isAnswerRight() => switch (_queue.first) {
+    ChoiceExercise e => _selected == e.answer,
+    FillExercise e => e.options[_selected!] == e.answer,
+    // Compare text so identical lines are interchangeable.
+    ArrangeExercise e => List.generate(
+      e.lines.length,
+      (i) => e.lines[_picked[i]] == e.lines[i],
+    ).every((same) => same),
+  };
+
+  void _check() {
+    final right = _isAnswerRight();
+    setState(() => _correct = right);
+    if (!right) {
+      _mistakes++;
+      ProgressScope.of(context).loseHeart();
+    }
+  }
+
+  void _next() {
+    final progress = ProgressScope.of(context);
+    setState(() {
+      final exercise = _queue.removeAt(0);
+      if (_correct!) {
+        _solved++;
+      } else {
+        _queue.add(exercise);
+      }
+      _attempt++;
+      if (_queue.isEmpty) {
+        _result = progress.completeLesson(
+          widget.course,
+          widget.lesson,
+          mistakes: _mistakes,
+        );
+      } else {
+        _prepare();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = ProgressScope.of(context);
+    final result = _result;
+    if (result != null) return _Summary(result: result);
+
+    final outOfHearts = progress.hearts == 0 && _correct == null;
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'ออกจากบทเรียน',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: LinearProgressIndicator(
+            value: _solved / widget.lesson.exercises.length,
+            minHeight: 10,
+            color: const Color(0xFF19A765),
+            backgroundColor: const Color(0xFF35445C),
+          ),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                const Icon(Icons.favorite_rounded, color: Color(0xFFF43F5E)),
+                const SizedBox(width: 4),
+                Text('${progress.hearts}'),
+              ],
+            ),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: outOfHearts ? _buildOutOfHearts(progress) : _buildExercise(),
+      ),
+    );
+  }
+
+  Widget _buildOutOfHearts(LearnerProgress progress) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(
+          Icons.heart_broken_rounded,
+          size: 72,
+          color: Color(0xFFF43F5E),
+        ),
+        const SizedBox(height: 16),
+        const Text('หัวใจหมดแล้ว', style: TextStyle(fontSize: 22)),
+        const SizedBox(height: 8),
+        const Text('โหมดเดโม: เติมหัวใจได้ฟรี', textAlign: TextAlign.center),
+        const SizedBox(height: 24),
+        PrimaryButton(label: 'เติมหัวใจ', onPressed: progress.refillHearts),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('กลับหน้าหลัก'),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildExercise() {
+    final exercise = _queue.first;
+    final checked = _correct != null;
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            key: ValueKey(_attempt),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            children: [
+              Text(
+                exercise.prompt,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (exercise.code != null) ...[
+                const SizedBox(height: 14),
+                _CodeBox(
+                  exercise is FillExercise && _selected != null
+                      ? exercise.code!.replaceFirst(
+                          '____',
+                          exercise.options[_selected!],
+                        )
+                      : exercise.code!,
+                ),
+              ],
+              const SizedBox(height: 18),
+              ...switch (exercise) {
+                ChoiceExercise e => _buildOptions(e.options),
+                FillExercise e => _buildOptions(e.options),
+                ArrangeExercise e => _buildArrange(e),
+              },
+            ],
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+          color: switch (_correct) {
+            true => const Color(0xFF14532D),
+            false => const Color(0xFF7F1D1D),
+            null => Colors.transparent,
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (checked) ...[
+                Text(
+                  _correct! ? 'ถูกต้อง!' : 'ยังไม่ถูก ลองใหม่อีกครั้งภายหลัง',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                // Keep the explanation for a correct answer only, so a
+                // repeated question is not given away.
+                if (_correct!) Text(exercise.explanation),
+                const SizedBox(height: 10),
+              ],
+              PrimaryButton(
+                label: checked ? 'ต่อไป' : 'ตรวจคำตอบ',
+                onPressed: checked ? _next : (_canCheck ? _check : null),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _buildOptions(List<String> options) => [
+    for (var i = 0; i < options.length; i++)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: _Tile(
+          text: options[i],
+          selected: _selected == i,
+          onTap: _correct == null ? () => setState(() => _selected = i) : null,
+        ),
+      ),
+  ];
+
+  List<Widget> _buildArrange(ArrangeExercise exercise) {
+    final enabled = _correct == null;
+    return [
+      Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 90),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          children: [
+            if (_picked.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(18),
+                child: Text('แตะบรรทัดด้านล่างตามลำดับ'),
+              ),
+            for (final i in _picked)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: _Tile(
+                  text: exercise.lines[i],
+                  code: true,
+                  onTap: enabled
+                      ? () => setState(() => _picked.remove(i))
+                      : null,
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      for (final i in _shuffled)
+        if (!_picked.contains(i))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _Tile(
+              text: exercise.lines[i],
+              code: true,
+              onTap: enabled ? () => setState(() => _picked.add(i)) : null,
+            ),
+          ),
+    ];
+  }
+}
+
+class _CodeBox extends StatelessWidget {
+  const _CodeBox(this.code);
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFF0F172A),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Text(
+        code,
+        style: const TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 13,
+          height: 1.6,
+        ),
+      ),
+    ),
+  );
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.text,
+    required this.onTap,
+    this.selected = false,
+    this.code = false,
+  });
+
+  final String text;
+  final VoidCallback? onTap;
+  final bool selected;
+  final bool code;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: selected ? const Color(0xFF4C2A85) : const Color(0xFF2B3A55),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(
+        color: selected ? const Color(0xFFB57BFF) : const Color(0xFF42526E),
+        width: 1.5,
+      ),
+    ),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontFamily: code ? 'monospace' : null,
+            fontSize: code ? 12 : 14,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary({required this.result});
+
+  final LessonResult result;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Image.asset(
+                        'image/Friendly blue-purple robot on transparency.png',
+                        height: 160,
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'จบบทเรียนแล้ว!',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        '+${result.xpEarned} XP  •  เรียนต่อเนื่อง ${result.streak} วัน',
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                      for (final a in result.newAchievements)
+                        ListTile(
+                          leading: Icon(a.icon, color: a.color, size: 32),
+                          title: Text('ปลดล็อก: ${a.title}'),
+                          subtitle: Text(a.description),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            PrimaryButton(
+              label: 'กลับไปเส้นทางเรียน',
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

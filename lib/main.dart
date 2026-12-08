@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'pages/login_page.dart';
+import 'state/progress.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/smooth_page_route.dart';
 
@@ -28,25 +30,66 @@ const _navy = Color(0xFF1E293B);
 const _muted = Color(0xFF8490A3);
 const _purple = Color(0xFF8D36F2);
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key, required this.firebaseReady});
 
   final Future<void> firebaseReady;
 
   @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  final _progress = LearnerProgress();
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Career Guide',
+    title: 'razybot',
     debugShowCheckedModeBanner: false,
+    builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemStatusBarContrastEnforced: false,
+        systemNavigationBarColor: _navy,
+        systemNavigationBarIconBrightness: Brightness.light,
+        systemNavigationBarContrastEnforced: false,
+      ),
+      // Above the Navigator, so pushed lesson pages can read progress too.
+      child: ProgressScope(
+        progress: _progress,
+        child: child ?? const SizedBox.shrink(),
+      ),
+    ),
     theme: ThemeData(
       useMaterial3: true,
       fontFamily: 'Mitr',
       scaffoldBackgroundColor: _navy,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: _navy,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemStatusBarContrastEnforced: false,
+        ),
+      ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: _purple,
         brightness: Brightness.dark,
       ),
     ),
-    home: WelcomePage(firebaseReady: firebaseReady),
+    home: WelcomePage(firebaseReady: widget.firebaseReady),
   );
 }
 
@@ -75,7 +118,7 @@ class WelcomePage extends StatelessWidget {
                   ),
                   const SizedBox(height: 22),
                   const Text(
-                    'Career Guide - Your AI\nCoach',
+                    'razybot',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 23,
@@ -85,7 +128,7 @@ class WelcomePage extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    "Let's upskill your professional journey, and\nmake you unstoppable",
+                    'เรียนสร้าง Discord Bot\nทีละขั้น สนุกเหมือนเล่นเกม',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: _muted,

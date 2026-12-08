@@ -14,13 +14,16 @@ This file is the persistent project note for `C:\Users\khubun\Desktop\Flutter SB
 
 ## What this app is
 
-The Flutter app is named **Career Guide**. Its welcome screen calls it an “AI Coach” for a professional learning journey. The project flow document describes an intended career-learning app with sign-in, a dashboard, lessons, rewards, and a profile. The AI wording is currently marketing/UI text: no AI chat, AI API call, or automated career recommendation was found in the inspected Dart source.
+The Flutter app is named **Career Guide** and is being refocused as a learning app for building Discord bots with Python and `discord.py`, with room for other supported languages later. The AI wording on the welcome screen is still marketing/UI text: no AI chat, AI API call, or automated career recommendation was found in the inspected Dart source.
 
 ## Current implementation (from source inspection)
 
 - `lib/main.dart`: starts Flutter, attempts Firebase initialization, applies the theme/font, and displays the welcome screen with the robot image.
-- `lib/pages/login_page.dart`: email sign-up/sign-in, password reset, Google and Facebook sign-in flows, plus a demo path that opens the app without authentication. The flows call Firebase/plugin APIs but their working configuration has not been verified.
-- `lib/pages/app_shell.dart`: provides four bottom-navigation destinations and keeps the selected page in an `IndexedStack`.
+- `lib/pages/login_page.dart`: separate sign-in screen with username/email input, password reset, Google and Facebook sign-in flows, and a temporary hard-coded local test account (`learner` / `learner@example.com`, password `BotStudy1`) used only while Firebase is unavailable. The test account is not saved on the device. Real Firebase email sign-in is not configured; Firebase username lookup is not implemented.
+- `lib/pages/register_page.dart`: separate Firebase email-registration screen; requires a password of at least 8 characters and at least one uppercase letter. Registration cannot complete until Firebase is configured.
+- `lib/pages/app_loading_page.dart`: shows an animated skeleton before opening the app after sign-in or registration.
+- `lib/pages/app_shell.dart`: provides four bottom-navigation destinations, keeps the selected page in an `IndexedStack`, and applies top safe-area spacing only to Home (other tabs use an AppBar).
+- `lib/main.dart`: sets a consistent dark system-bar style and disables Android's translucent status-bar contrast scrim so it does not tint every page.
 - `lib/pages/home_page.dart`: shows a sample dashboard, static XP/level/stats, and sample learning cards (including Discord Bot/Python). Tapping sample content shows a demo message.
 - The Lessons, Rewards, and Profile tabs are placeholder pages.
 - Shared widgets are in `lib/widgets/`; the app image is in `image/`; Mitr font files are in `assets/fonts/`.
@@ -33,11 +36,14 @@ The Flutter app is named **Career Guide**. Its welcome screen calls it an “AI 
 - Lesson content and lesson progression are not implemented as a complete learning system; sample cards are demo UI.
 - XP, level, statistics, and progress are static sample values; no persistence or real progress calculation was found.
 - Rewards and Profile are placeholders.
-- `android/app/google-services.json` was not present during inspection, and Firebase initialization is written to catch configuration errors. Real Firebase authentication therefore remains unverified.
+- `android/app/google-services.json` is absent, and Firebase initialization catches configuration errors. Real Firebase sign-in and registration therefore do not work until a Firebase project and Android configuration are added.
+- The temporary local test account is hard-coded and only for prototype UI testing; it must be removed before release. No account, password, or learning progress is persisted locally.
+- The login UI accepts a username or email. In local test mode both supported sample identifiers work, but Firebase mode only authenticates by email. Safe username-to-account lookup needs a backend implementation.
 - Google/Facebook provider configuration and platform setup remain unverified.
-- No runtime test/build was performed for this memory update.
+- No runtime test/build was performed for the recent UI/auth changes. A previous `flutter build apk` attempt failed in `:app:compileFlutterBuildRelease` with `Cannot invoke "java.io.File.exists()" because "parent" is null`; it has not been diagnosed yet.
 - `lib/pages/app_shell.dart` has a title-list mismatch: index 0 is the Home tab but its title entry says “บทเรียน”. This is a source observation, not permission to fix it.
 - The project flow document's Thai text showed an encoding issue in PowerShell output; investigate encoding only if the user asks to work on that document.
+- `PLAN_NEXT_STEPS_TH.md` records the recommended implementation order and remaining work for this app.
 
 ## How to resume work
 
@@ -45,3 +51,14 @@ The Flutter app is named **Career Guide**. Its welcome screen calls it an “AI 
 2. Read the relevant source and documentation before describing or changing any feature; distinguish implemented behavior from mock/demo UI and intended flow.
 3. Follow the user's no-changes-without-permission rule above. If the user authorizes a specific change, keep the scope to that request and report files changed and verification performed.
 4. Keep this note factual. Update the status only after authorized work or a fresh inspection; don't claim unverified Firebase, social login, AI, or learning features work.
+
+## Demo update (2026-12-08, authorized by the user)
+
+This section replaces older statements above about static XP, sample cards, placeholder tabs, and the tab-title mismatch. The actual folder is `C:\Users\khubun\Desktop\razysbtc`.
+
+- Two courses (Python / `discord.py`, JavaScript / `discord.js`), 4 lessons each, in `lib/data/courses.dart`. Exercise types: choice, fill-in, arrange lines.
+- XP, level, daily streak, hearts, and achievements are in `lib/state/progress.dart`. Storage is `MemoryProgressStore` only: progress is lost when the app closes or on sign-out.
+- Pages: Home, Lessons, lesson runner, Rewards, Profile (with sign-out).
+- `flutter analyze` and `flutter test` were run after this work. Not yet run on a device or built as APK.
+- The user wants Firebase for storage and is still signing up. Next: a Firestore `ProgressStore` (per user) once `android/app/google-services.json` exists.
+- Git: commit, push, and release only after the user has tested the demo and says so.

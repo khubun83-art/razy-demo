@@ -7,12 +7,12 @@ void main() {
   ) async {
     await tester.pumpWidget(MyApp(firebaseReady: Future<void>.value()));
 
-    expect(find.text('Career Guide - Your AI\nCoach'), findsOneWidget);
+    expect(find.text('razybot'), findsOneWidget);
     expect(find.text('Get Started'), findsOneWidget);
 
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
 
-    expect(find.text('ยินดีต้อนรับกลับ'), findsOneWidget);
+    expect(find.text('เรียนสร้าง Discord Bot'), findsOneWidget);
   });
 }
