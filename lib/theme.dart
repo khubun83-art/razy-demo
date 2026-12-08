@@ -73,20 +73,37 @@ abstract final class AppColors {
   static Color darken(Color color) => Color.lerp(color, Colors.black, .35)!;
 }
 
-/// Floating card: a soft shadow instead of a border.
-BoxDecoration cardDecoration(BuildContext context, {Color? border}) =>
-    BoxDecoration(
-      color: context.colors.surface,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: border ?? Colors.transparent, width: 2),
-      boxShadow: [
-        BoxShadow(
-          color: context.colors.shadow,
-          blurRadius: 16,
-          offset: const Offset(0, 7),
-        ),
+/// Raised card: lit from above, with a thick lower edge and a soft shadow.
+BoxDecoration cardDecoration(BuildContext context, {Color? border}) {
+  final colors = context.colors;
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color.lerp(colors.surface, Colors.white, dark ? .08 : 0)!,
+        Color.lerp(colors.surface, colors.outline, dark ? 0 : .35)!,
       ],
-    );
+    ),
+    borderRadius: BorderRadius.circular(20),
+    border: Border.all(
+      color: border ?? Colors.white.withValues(alpha: dark ? .08 : .9),
+      width: 2,
+    ),
+    boxShadow: [
+      BoxShadow(
+        color: dark ? const Color(0xFF05060F) : const Color(0xFFBBC4E0),
+        offset: const Offset(0, 5),
+      ),
+      BoxShadow(
+        color: colors.shadow,
+        blurRadius: 18,
+        offset: const Offset(0, 12),
+      ),
+    ],
+  );
+}
 
 /// Colours of the raised button, when a screen overrides the purple one.
 class ButtonTone extends ThemeExtension<ButtonTone> {

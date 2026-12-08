@@ -88,6 +88,15 @@ class _Hero extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: AppColors.brand,
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white24, width: 2),
+        boxShadow: const [
+          BoxShadow(color: Color(0xFF2E2A8A), offset: Offset(0, 7)),
+          BoxShadow(
+            color: Color(0x554F46E5),
+            blurRadius: 22,
+            offset: Offset(0, 16),
+          ),
+        ],
       ),
       child: DefaultTextStyle.merge(
         style: const TextStyle(color: Colors.white),
