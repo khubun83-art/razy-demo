@@ -28,6 +28,8 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(0), 'learner');
     await tester.enterText(find.byType(TextFormField).at(1), 'BotStudy1');
     await tap(find.text('เข้าสู่ระบบ'));
+    await tap(find.text('Python'));
+    await tap(find.text('เพิ่งเริ่มต้น'));
     await tap(find.text('บทเรียน').last);
     expect(find.byType(BackButton), findsNothing);
 

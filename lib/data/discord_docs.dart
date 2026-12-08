@@ -21,8 +21,38 @@ const discordDocs = <DocCategory>[
     [
       GuideSection(
         'ติดตั้ง',
-        'ต้องมี Python 3.8 ขึ้นไป',
-        'py -3 -m pip install -U discord.py',
+        'ต้องมี Python 3.8 ขึ้นไป (3.7 ลงไปใช้ไม่ได้) เลือกคำสั่งตามระบบของคุณ',
+        '''# Windows
+py -3 -m pip install -U discord.py
+
+# macOS / Linux
+python3 -m pip install -U discord.py''',
+        [('-U', 'อัปเดตเป็นรุ่นล่าสุดถ้าเคยติดตั้งแล้ว')],
+      ),
+      GuideSection(
+        'Virtual Environment (แนะนำ)',
+        'แยกไลบรารีของแต่ละโปรเจกต์ไม่ให้ปนกัน ทำในโฟลเดอร์ของบอท ตัวอย่างบน Windows Command Prompt',
+        r'''py -3 -m venv bot-env
+bot-env\Scripts\activate.bat
+pip install -U discord.py''',
+        [
+          ('venv bot-env', 'สร้างสภาพแวดล้อมชื่อ bot-env'),
+          (
+            'activate',
+            'เปิดใช้ บน macOS / Linux ใช้ source bot-env/bin/activate',
+          ),
+          ('pip', 'หลัง activate ให้ใช้ pip ตรงๆ เพราะ py -3 จะไม่ใช้ venv'),
+        ],
+      ),
+      GuideSection(
+        'ใช้ระบบเสียง (ไม่บังคับ)',
+        'ติดตั้งเพิ่มเมื่อบอทต้องเข้าห้องเสียง บน Linux ต้องติดตั้งแพ็กเกจ libffi-dev, libnacl-dev และ python3-dev ก่อน',
+        'pip install -U "discord.py[voice]"',
+      ),
+      GuideSection(
+        'อ้างอิง',
+        'หน้าติดตั้งของเอกสารทางการ กดค้างเพื่อคัดลอกลิงก์',
+        'https://discordpy.readthedocs.io/en/stable/intro.html',
       ),
       GuideSection('บอทพื้นฐาน', 'โครงที่เล็กที่สุด Token อ่านจาก environment variable ชื่อ DISCORD_TOKEN', r'''import os
 import discord

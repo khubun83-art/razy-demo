@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../state/progress.dart';
 import '../widgets/smooth_page_route.dart';
 import 'app_shell.dart';
+import 'placement_page.dart';
 
 class AppLoadingPage extends StatefulWidget {
   const AppLoadingPage({super.key});
@@ -24,10 +26,20 @@ class _AppLoadingPageState extends State<AppLoadingPage>
     super.initState();
     Future<void>.delayed(const Duration(milliseconds: 1200), () {
       if (!mounted) return;
+      final navigator = Navigator.of(context);
       // Drop the welcome and login pages, so tabs have no back arrow.
-      Navigator.of(
-        context,
-      ).pushAndRemoveUntil(SmoothPageRoute(const AppShell()), (route) => false);
+      void openApp() => navigator.pushAndRemoveUntil(
+        SmoothPageRoute(const AppShell()),
+        (route) => false,
+      );
+      if (ProgressScope.read(context).placed) {
+        openApp();
+      } else {
+        navigator.pushAndRemoveUntil(
+          SmoothPageRoute(PlacementPage(onDone: openApp)),
+          (route) => false,
+        );
+      }
     });
   }
 

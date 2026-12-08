@@ -136,7 +136,12 @@ class LearnerProgress extends ChangeNotifier {
   String _courseId = courses.first.id;
   final Map<String, Set<String>> _completed = {};
 
+  /// Course id to the lesson index chosen by the placement check.
+  final Map<String, int> _startAt = {};
+
   int get xp => _xp;
+  bool get placed => _startAt.isNotEmpty;
+  int startAt(String courseId) => _startAt[courseId] ?? 0;
   int get hearts => _hearts;
   int get perfectLessons => _perfectLessons;
   int get level => _xp ~/ xpPerLevel + 1;
@@ -161,12 +166,28 @@ class LearnerProgress extends ChangeNotifier {
   bool isCompleted(String courseId, String lessonId) =>
       _completed[courseId]?.contains(lessonId) ?? false;
 
+  /// Lessons up to the placement point are open without finishing the ones
+  /// before them.
   bool isUnlocked(Course course, int index) =>
-      index == 0 || isCompleted(course.id, course.lessons[index - 1].id);
+      index <= startAt(course.id) ||
+      isCompleted(course.id, course.lessons[index - 1].id);
 
-  /// Index of the first unfinished lesson, or -1 when all are finished.
-  int nextLessonIndex(Course course) =>
-      course.lessons.indexWhere((lesson) => !isCompleted(course.id, lesson.id));
+  /// Index of the first unfinished lesson from the placement point, then any
+  /// skipped one, or -1 when all are finished.
+  int nextLessonIndex(Course course) {
+    bool open(Lesson lesson) => !isCompleted(course.id, lesson.id);
+    final from = startAt(course.id);
+    final next = from < course.lessons.length
+        ? course.lessons.indexWhere(open, from)
+        : -1;
+    return next >= 0 ? next : course.lessons.indexWhere(open);
+  }
+
+  void place(String courseId, int lessonIndex) {
+    _courseId = courseId;
+    _startAt[courseId] = lessonIndex;
+    _changed();
+  }
 
   List<Achievement> get unlockedAchievements =>
       achievements.where((a) => a.isUnlocked(this)).toList();
@@ -239,6 +260,7 @@ class LearnerProgress extends ChangeNotifier {
     _lastStudyDay = null;
     _courseId = courses.first.id;
     _completed.clear();
+    _startAt.clear();
     await _store.clear();
     notifyListeners();
   }
@@ -255,6 +277,7 @@ class LearnerProgress extends ChangeNotifier {
     'perfectLessons': _perfectLessons,
     'lastStudyDay': _lastStudyDay?.toIso8601String(),
     'courseId': _courseId,
+    'startAt': Map<String, int>.of(_startAt),
     'completed': {
       for (final entry in _completed.entries) entry.key: entry.value.toList(),
     },
@@ -268,6 +291,13 @@ class LearnerProgress extends ChangeNotifier {
     final day = data['lastStudyDay'] as String?;
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
+    _startAt.clear();
+    final startAt = data['startAt'];
+    if (startAt is Map) {
+      for (final entry in startAt.entries) {
+        _startAt[entry.key as String] = (entry.value as num).toInt();
+      }
+    }
     _completed.clear();
     final completed = data['completed'];
     if (completed is Map) {
@@ -287,6 +317,10 @@ class ProgressScope extends InheritedNotifier<LearnerProgress> {
     required LearnerProgress progress,
     required super.child,
   }) : super(notifier: progress);
+
+  /// Reads without rebuilding on changes, for callbacks and timers.
+  static LearnerProgress read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ProgressScope>()!.notifier!;
 
   static LearnerProgress of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ProgressScope>()!.notifier!;

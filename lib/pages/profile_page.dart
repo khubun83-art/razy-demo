@@ -6,6 +6,7 @@ import '../data/courses.dart';
 import '../main.dart';
 import '../state/progress.dart';
 import '../widgets/smooth_page_route.dart';
+import 'placement_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -66,6 +67,17 @@ class ProfilePage extends StatelessWidget {
           style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
         ),
         const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () {
+            final navigator = Navigator.of(context);
+            navigator.push(
+              SmoothPageRoute(PlacementPage(onDone: navigator.pop)),
+            );
+          },
+          icon: const Icon(Icons.straighten_rounded),
+          label: const Text('วัดระดับใหม่'),
+        ),
+        const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () => _signOut(context),
           icon: const Icon(Icons.logout_rounded),
