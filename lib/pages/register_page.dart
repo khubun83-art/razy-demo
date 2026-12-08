@@ -8,6 +8,11 @@ import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'app_loading_page.dart';
 
+/// What to tell the learner when Firebase refuses a new account.
+String registerError(String code) => code == 'email-already-in-use'
+    ? 'อีเมลนี้มีบัญชีแล้ว ลองเข้าด้วย Google หรือกดลืมรหัสผ่านในหน้าเข้าสู่ระบบ'
+    : 'สมัครสมาชิกไม่สำเร็จ ($code)';
+
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key, required this.firebaseReady});
 
@@ -56,13 +61,25 @@ class _RegisterPageState extends State<RegisterPage> {
         password: _password.text,
       );
       await result.user?.updateDisplayName(_name.text.trim());
+      // A verified password stays usable after signing in with Google.
+      var sent = true;
+      try {
+        await result.user?.sendEmailVerification();
+      } on FirebaseAuthException {
+        sent = false;
+      }
       if (!mounted) return;
+      _showMessage(
+        sent
+            ? 'ส่งลิงก์ยืนยันไปที่อีเมลแล้ว กดยืนยันก่อนใช้ปุ่ม Google'
+            : 'สมัครแล้ว แต่ส่งอีเมลยืนยันไม่สำเร็จ',
+      );
       Navigator.of(context).pushAndRemoveUntil(
         SmoothPageRoute(const AppLoadingPage()),
         (route) => false,
       );
     } on FirebaseAuthException catch (error) {
-      _showMessage('สมัครสมาชิกไม่สำเร็จ (${error.code})');
+      _showMessage(registerError(error.code));
     } catch (error) {
       _showMessage('สมัครสมาชิกไม่สำเร็จ: $error');
     } finally {
