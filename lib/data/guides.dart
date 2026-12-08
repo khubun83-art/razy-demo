@@ -430,4 +430,102 @@ client.login(process.env.DISCORD_TOKEN);''',
       ],
     ),
   ],
+  'js-commands': [
+    GuideSection(
+      r'อ่านข้อความ',
+      r'ต้องเปิด GatewayIntentBits.MessageContent ทั้งในโค้ดและใน Developer Portal',
+      r'''client.on(Events.MessageCreate, async (message) => {
+  if (message.author.bot) return;
+  if (message.content === "!ping") await message.reply("pong");
+});''',
+      [
+        (r'message.content', r'ข้อความที่พิมพ์'),
+        (r'author.bot', r'คนส่งเป็นบอทไหม'),
+      ],
+    ),
+  ],
+  'js-events': [
+    GuideSection(
+      r'รอเหตุการณ์',
+      r'ใช้ client.on เพื่อบอกว่าเมื่อเกิดอะไรให้ทำอะไร',
+      r'''client.once(Events.ClientReady, (c) => console.log(c.user.tag));
+
+client.on(Events.GuildMemberAdd, async (member) => {
+  await member.guild.systemChannel?.send(`ยินดีต้อนรับ ${member}`);
+});''',
+      [
+        (r'once', r'ทำครั้งเดียว'),
+        (r'on', r'ทำทุกครั้ง'),
+        (r'?.', r'ถ้าไม่มีค่าก็ข้าม'),
+      ],
+    ),
+  ],
+  'js-embed': [
+    GuideSection(
+      r'การ์ดข้อความ',
+      r'Embed มีหัวข้อ คำอธิบาย สี และช่องข้อมูล',
+      r'''const embed = new EmbedBuilder()
+  .setTitle("razybot")
+  .setColor(0x8b5cf6)
+  .addFields({ name: "สมาชิก", value: "10" });
+await channel.send({ embeds: [embed] });''',
+      [
+        (r'setColor', r'สีแถบข้าง'),
+        (r'addFields', r'ช่องข้อมูล'),
+        (r'embeds', r'ส่งได้หลายอัน'),
+      ],
+    ),
+  ],
+  'js-buttons': [
+    GuideSection(
+      r'สร้างปุ่ม',
+      r'สร้างปุ่ม ใส่ในแถว แล้วส่งไปกับข้อความ',
+      r'''const button = new ButtonBuilder()
+  .setCustomId("hi").setLabel("กดฉัน").setStyle(ButtonStyle.Primary);
+const row = new ActionRowBuilder().addComponents(button);
+await channel.send({ content: "ลองกด", components: [row] });''',
+      [(r'setCustomId', r'รหัสของปุ่ม'), (r'components', r'แถวที่จะแนบ')],
+    ),
+    GuideSection(
+      r'ตอบเมื่อกด',
+      r'การกดปุ่มมาเป็น interaction ใช้ MessageFlags.Ephemeral ถ้าให้เห็นคนเดียว',
+      r'''client.on(Events.InteractionCreate, async (interaction) => {
+  if (!interaction.isButton()) return;
+  await interaction.reply({ content: "กดแล้ว", flags: MessageFlags.Ephemeral });
+});''',
+      [(r'isButton', r'เป็นการกดปุ่มไหม')],
+    ),
+  ],
+  'js-roles': [
+    GuideSection(
+      r'จัดการยศ',
+      r'หา role จาก cache แล้วเพิ่มหรือถอด',
+      r'''const role = guild.roles.cache.find((r) => r.name === "นักเรียน");
+await member.roles.add(role);
+await member.roles.remove(role);''',
+      [(r'cache', r'ข้อมูลที่บอทจำไว้'), (r'roles.add', r'ให้ยศ')],
+    ),
+  ],
+  'js-tasks': [
+    GuideSection(
+      r'ตั้งเวลา',
+      r'JavaScript ใช้ setInterval เริ่มหลังบอทออนไลน์',
+      r'''client.once(Events.ClientReady, () => {
+  const timer = setInterval(() => console.log("ครบ 10 นาที"), 600000);
+});''',
+      [(r'setInterval', r'ทำซ้ำ'), (r'600000', r'10 นาที หน่วยมิลลิวินาที')],
+    ),
+  ],
+  'js-errors': [
+    GuideSection(
+      r'try และ catch',
+      r'คำสั่งที่ติดต่อ Discord อาจพังเพราะไม่มีสิทธิ์',
+      r'''try {
+  await message.delete();
+} catch (error) {
+  console.error(error);
+}''',
+      [(r'try', r'ลองทำ'), (r'catch', r'ทำเมื่อพัง')],
+    ),
+  ],
 };
