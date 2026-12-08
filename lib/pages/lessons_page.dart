@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
-import '../data/guides.dart';
 import '../state/progress.dart';
 import '../widgets/course_picker.dart';
 import '../widgets/lesson_path.dart';
 import '../widgets/smooth_page_route.dart';
+import 'docs_page.dart';
 import 'guide_page.dart';
 
 class LessonsPage extends StatelessWidget {
@@ -25,26 +25,20 @@ class LessonsPage extends StatelessWidget {
           style: const TextStyle(fontSize: 15),
         ),
         const SizedBox(height: 18),
-        LessonPath(course: course),
-        const Text('เอกสารให้อ่าน', style: TextStyle(fontSize: 18)),
-        const SizedBox(height: 8),
         if (course.id == pythonCourse.id)
           Card(
             child: ListTile(
-              leading: const Icon(Icons.api_rounded),
-              title: const Text('คู่มือ discord.py API'),
-              subtitle: const Text('สรุปคำสั่งที่ใช้บ่อย'),
+              leading: const Icon(Icons.library_books_rounded),
+              title: const Text('เอกสาร discord.py'),
+              subtitle: const Text('คลังความรู้แยกตามหมวด'),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(
-                SmoothPageRoute(
-                  const GuidePage.reference(
-                    title: 'discord.py API',
-                    sections: pythonApiReference,
-                  ),
-                ),
-              ),
+              onTap: () =>
+                  Navigator.of(context).push(SmoothPageRoute(const DocsPage())),
             ),
           ),
+        LessonPath(course: course),
+        const Text('เอกสารให้อ่าน', style: TextStyle(fontSize: 18)),
+        const SizedBox(height: 8),
         for (final lesson in course.lessons)
           Card(
             child: ListTile(
