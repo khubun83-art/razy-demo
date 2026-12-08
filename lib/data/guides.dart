@@ -63,6 +63,42 @@ else:
       ],
     ),
   ],
+  'py-token': [
+    GuideSection(
+      '1. สร้างแอปและบอท',
+      'Token หรือที่หลายคนเรียกว่า key ของบอท คือรหัสที่โค้ดใช้เข้าสู่ระบบเป็นบอทของคุณ\n\n'
+          '1. เข้า https://discord.com/developers/applications แล้วล็อกอิน\n'
+          '2. กด New Application ตั้งชื่อ แล้วกด Create\n'
+          '3. เปิดแท็บ Bot ทางซ้าย',
+    ),
+    GuideSection(
+      '2. เอา Token',
+      'ในแท็บ Bot กด Reset Token แล้วกด Copy (หน้าเว็บอาจแสดง Token ให้เห็นครั้งเดียว ถ้าลืมให้ reset ใหม่)\n\n'
+          'Token คือรหัสผ่านของบอท ห้ามส่งให้ใคร ห้ามถ่ายภาพหน้าจอ ห้ามใส่ในโค้ดที่ขึ้น GitHub ถ้าหลุดให้ Reset Token ทันที\n\n'
+          'อย่าสับสนกับ Client Secret ในหน้า General Information ซึ่งใช้แทน Token ไม่ได้',
+    ),
+    GuideSection(
+      '3. เปิด Intents',
+      'ในแท็บ Bot เลื่อนลงไปที่ Privileged Gateway Intents แล้วเปิดเท่าที่ใช้ เช่น Message Content Intent (อ่านข้อความ) และ Server Members Intent (สมาชิกเข้าออก)',
+    ),
+    GuideSection(
+      '4. เชิญบอทเข้าเซิร์ฟเวอร์',
+      'ไปที่ OAuth2 > URL Generator เลือก scope bot (และ applications.commands ถ้าจะใช้ slash command) เลือกสิทธิ์เท่าที่จำเป็น เช่น Send Messages ไม่ควรให้ Administrator\n\n'
+          'คัดลอกลิงก์ไปเปิดในเบราว์เซอร์ เลือกเซิร์ฟเวอร์ แล้วกด Authorize (ต้องมีสิทธิ์ Manage Server)',
+    ),
+    GuideSection(
+      '5. ใช้ Token อย่างปลอดภัย',
+      'ตั้ง Token เป็น environment variable แล้วให้โค้ดอ่าน ตัวอย่างบน Windows PowerShell',
+      r'''py -3 -m pip install -U discord.py
+$env:DISCORD_TOKEN = "วาง token ที่นี่"
+py -3 bot.py''',
+      [
+        ('pip install', 'ติดตั้ง discord.py (ใช้ Python 3.8 ขึ้นไป)'),
+        (r'$env:DISCORD_TOKEN', 'เก็บ Token ไว้เฉพาะหน้าต่าง PowerShell นี้'),
+        ('py -3 bot.py', 'รันไฟล์บอท'),
+      ],
+    ),
+  ],
   'py-first-bot': [
     GuideSection(
       'เตรียมบอท',
@@ -113,6 +149,99 @@ async def ping(ctx):
         ('ctx', 'ข้อมูลของการเรียกคำสั่ง เช่น ใครเรียก ห้องไหน'),
         ('async / await', 'งานที่ต้องรอ เช่นส่งข้อความ ต้องใส่ await'),
         ('ctx.send', 'ส่งข้อความกลับไปที่ห้องเดิม'),
+      ],
+    ),
+  ],
+  'py-args': [
+    GuideSection(
+      'รับค่าที่ผู้ใช้พิมพ์ต่อท้าย',
+      'พารามิเตอร์หลัง ctx คือคำที่พิมพ์ต่อจากคำสั่ง เช่น !add 2 3 (โค้ดนี้ใช้ bot จากบท "คำสั่งของบอท")',
+      r'''@bot.command()
+async def add(ctx, a: int, b: int):
+    await ctx.send(a + b)
+
+@bot.command()
+async def say(ctx, *, text):
+    await ctx.send(text)''',
+      [
+        ('ctx', 'บริบทของคำสั่ง ต้องเป็นตัวแรกเสมอ'),
+        ('a: int', 'แปลงข้อความเป็นจำนวนเต็มให้อัตโนมัติ'),
+        ('*, text', 'รับข้อความที่เหลือทั้งหมดเป็นก้อนเดียว'),
+      ],
+    ),
+  ],
+  'py-events': [
+    GuideSection(
+      'Event คืออะไร',
+      'Event คือเหตุการณ์ที่ Discord แจ้งมาให้บอท เขียนฟังก์ชันชื่อตรงกับเหตุการณ์เพื่อตอบสนอง (โค้ดนี้ใช้ client จากบท "บอทตัวแรก" และต้องเปิด intents.message_content กับ intents.members)',
+      r'''@client.event
+async def on_message(message):
+    if message.author == client.user:
+        return
+    if message.content.startswith("!hello"):
+        await message.channel.send("Hello!")
+
+@client.event
+async def on_member_join(member):
+    channel = member.guild.system_channel
+    if channel:
+        await channel.send(f"ยินดีต้อนรับ {member.mention}")''',
+      [
+        ('on_message', 'ทำงานเมื่อมีข้อความใหม่'),
+        ('client.user', 'ตัวบอทเอง ใช้กันการตอบตัวเอง'),
+        ('startswith', 'เช็กว่าข้อความขึ้นต้นด้วยคำนี้'),
+        ('on_member_join', 'ทำงานเมื่อมีสมาชิกใหม่'),
+        ('member.mention', 'แท็กสมาชิกคนนั้น'),
+      ],
+    ),
+  ],
+  'py-embed': [
+    GuideSection(
+      'Embed',
+      'Embed คือข้อความแบบการ์ด มีหัวข้อ สี และช่องข้อมูล บอทต้องมีสิทธิ์ Embed Links',
+      r'''@bot.command()
+async def profile(ctx):
+    card = discord.Embed(title="โปรไฟล์", color=0x8B5CF6)
+    card.add_field(name="ชื่อ", value=ctx.author.display_name)
+    card.set_footer(text="razybot")
+    await ctx.send(embed=card)''',
+      [
+        ('title / color', 'หัวข้อและสีแถบด้านข้าง'),
+        ('add_field', 'เพิ่มช่องข้อมูล'),
+        ('set_footer', 'ข้อความเล็กด้านล่าง'),
+        ('embed=card', 'ส่งการ์ดไปที่ห้อง'),
+      ],
+    ),
+  ],
+  'py-slash': [
+    GuideSection(
+      'Slash Command ด้วย app_commands',
+      'คำสั่งที่ขึ้นต้นด้วย / Discord จะแสดงรายการให้เลือก ไม่ต้องใช้ Message Content Intent',
+      r'''import os
+import discord
+from discord import app_commands
+
+class MyClient(discord.Client):
+    def __init__(self):
+        super().__init__(intents=discord.Intents.default())
+        self.tree = app_commands.CommandTree(self)
+
+    async def setup_hook(self):
+        await self.tree.sync()
+
+client = MyClient()
+
+@client.tree.command(description="ทดสอบบอท")
+async def ping(interaction: discord.Interaction):
+    await interaction.response.send_message("Pong!")
+
+client.run(os.environ["DISCORD_TOKEN"])''',
+      [
+        ('CommandTree', 'เก็บรายการ slash command'),
+        ('setup_hook', 'ทำครั้งเดียวก่อนบอทออนไลน์'),
+        ('tree.sync', 'ลงทะเบียนคำสั่งกับ Discord'),
+        ('interaction', 'ข้อมูลการเรียกคำสั่ง'),
+        ('send_message', 'ตอบกลับ (ตอบครั้งแรกได้ครั้งเดียว)'),
       ],
     ),
   ],
@@ -211,3 +340,47 @@ client.login(process.env.DISCORD_TOKEN);''',
     ),
   ],
 };
+
+/// Short Thai reference for the parts of discord.py used in the lessons.
+const pythonApiReference = <GuideSection>[
+  GuideSection(
+    'เอกสารทางการ',
+    'สรุปจาก discord.py 2.7 อ่านฉบับเต็ม (ภาษาอังกฤษ) ได้ที่ลิงก์ด้านล่าง กดค้างเพื่อคัดลอก',
+    'https://discordpy.readthedocs.io/en/stable/api.html',
+  ),
+  GuideSection('Client และ Bot', 'จุดเริ่มต้นของบอท', null, [
+    ('discord.Client(intents=...)', 'บอทพื้นฐาน รับ event'),
+    ('commands.Bot(command_prefix, intents)', 'Client ที่มีระบบคำสั่ง'),
+    ('client.run(token)', 'ล็อกอินและเริ่มทำงาน'),
+    ('client.user', 'บัญชีของบอท'),
+  ]),
+  GuideSection('Events', 'ฟังก์ชัน async ที่ถูกเรียกเมื่อเกิดเหตุการณ์', null, [
+    ('on_ready()', 'บอทพร้อมใช้งาน (อาจถูกเรียกมากกว่าครั้งเดียว)'),
+    ('on_message(message)', 'มีข้อความใหม่'),
+    ('on_member_join(member)', 'สมาชิกใหม่เข้า'),
+    ('on_member_remove(member)', 'สมาชิกออก'),
+  ]),
+  GuideSection('Message', 'ข้อความหนึ่งข้อความ', null, [
+    ('message.content', 'เนื้อความ'),
+    ('message.author', 'คนส่ง'),
+    ('message.channel.send(text)', 'ส่งในห้องเดียวกัน'),
+    ('message.reply(text)', 'ตอบกลับข้อความ'),
+    ('message.add_reaction(emoji)', 'กดอีโมจิ'),
+  ]),
+  GuideSection(
+    'Intents',
+    'ข้อมูลที่บอทขอรับ สามตัวนี้ต้องเปิดใน Portal ด้วย',
+    null,
+    [
+      ('intents.message_content', 'อ่านเนื้อหาข้อความ'),
+      ('intents.members', 'ข้อมูลสมาชิก'),
+      ('intents.presences', 'สถานะออนไลน์'),
+    ],
+  ),
+  GuideSection('Slash command และ Embed', 'ส่วนโต้ตอบ', null, [
+    ('app_commands.CommandTree(client)', 'ที่เก็บคำสั่ง /'),
+    ('tree.sync()', 'ลงทะเบียนคำสั่ง'),
+    ('interaction.response.send_message()', 'ตอบคำสั่ง'),
+    ('discord.Embed(title, description, color)', 'ข้อความแบบการ์ด'),
+  ]),
+];

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
+import '../data/guides.dart';
 import '../state/progress.dart';
 import '../widgets/course_picker.dart';
 import '../widgets/lesson_path.dart';
@@ -27,6 +28,23 @@ class LessonsPage extends StatelessWidget {
         LessonPath(course: course),
         const Text('เอกสารให้อ่าน', style: TextStyle(fontSize: 18)),
         const SizedBox(height: 8),
+        if (course.id == pythonCourse.id)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.api_rounded),
+              title: const Text('คู่มือ discord.py API'),
+              subtitle: const Text('สรุปคำสั่งที่ใช้บ่อย'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                SmoothPageRoute(
+                  const GuidePage.reference(
+                    title: 'discord.py API',
+                    sections: pythonApiReference,
+                  ),
+                ),
+              ),
+            ),
+          ),
         for (final lesson in course.lessons)
           Card(
             child: ListTile(

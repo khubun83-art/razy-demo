@@ -13,15 +13,27 @@ class GuidePage extends StatelessWidget {
     required this.course,
     required this.lesson,
     this.canPractise = true,
-  });
+  }) : title = null,
+       sections = null;
 
-  final Course course;
-  final Lesson lesson;
+  /// A document that is not tied to a lesson.
+  const GuidePage.reference({
+    super.key,
+    required String this.title,
+    required List<GuideSection> this.sections,
+  }) : course = null,
+       lesson = null,
+       canPractise = false;
+
+  final Course? course;
+  final Lesson? lesson;
+  final String? title;
+  final List<GuideSection>? sections;
   final bool canPractise;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(lesson.title)),
+    appBar: AppBar(title: Text(title ?? lesson!.title)),
     body: SafeArea(
       child: Column(
         children: [
@@ -29,7 +41,8 @@ class GuidePage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               children: [
-                for (final section in guides[lesson.id]!) _Section(section),
+                for (final section in sections ?? guides[lesson!.id]!)
+                  _Section(section),
               ],
             ),
           ),
@@ -39,7 +52,7 @@ class GuidePage extends StatelessWidget {
               child: PrimaryButton(
                 label: 'เริ่มทำแบบฝึก',
                 onPressed: () => Navigator.of(context).pushReplacement(
-                  SmoothPageRoute(LessonPage(course: course, lesson: lesson)),
+                  SmoothPageRoute(LessonPage(course: course!, lesson: lesson!)),
                 ),
               ),
             ),

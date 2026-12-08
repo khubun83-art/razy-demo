@@ -186,6 +186,59 @@ const pythonCourse = Course(
       ],
     ),
     Lesson(
+      id: 'py-token',
+      title: 'รับ Token ของบอท',
+      subtitle: 'Developer Portal',
+      icon: Icons.key_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: 'สร้างบอทใหม่ต้องเริ่มที่ไหน?',
+          options: [
+            'Discord Developer Portal',
+            'หน้าตั้งค่าโปรไฟล์',
+            'ห้องแชทของเซิร์ฟเวอร์',
+            'เว็บ PyPI',
+          ],
+          answer: 0,
+          explanation:
+              'เข้า discord.com/developers/applications แล้วกด New Application',
+        ),
+        ChoiceExercise(
+          prompt: 'ถ้า Token หลุดขึ้น GitHub ควรทำอย่างไร?',
+          options: [
+            'Reset Token ทันที แล้วใช้อันใหม่',
+            'ลบไฟล์แล้วจบ',
+            'เปลี่ยนชื่อบอท',
+            'ไม่ต้องทำอะไร',
+          ],
+          answer: 0,
+          explanation: 'ลบไฟล์ไม่พอ เพราะยังอยู่ในประวัติ Git การ reset ทำให้ Token เก่าใช้ไม่ได้',
+        ),
+        FillExercise(
+          prompt: 'อ่าน Token จาก environment variable',
+          code: 'token = os.environ["____"]',
+          options: [
+            'DISCORD_TOKEN',
+            'PASSWORD_123',
+            'BOT_NAME',
+            'CLIENT_SECRET',
+          ],
+          answer: 'DISCORD_TOKEN',
+          explanation: 'ชื่อตัวแปรต้องตรงกับที่ตั้งไว้ และห้ามใช้ Client Secret แทน Token',
+        ),
+        ArrangeExercise(
+          prompt: 'เรียงขั้นตอนตั้งแต่สร้างบอทจนเข้าเซิร์ฟเวอร์',
+          lines: [
+            '1. New Application',
+            '2. แท็บ Bot แล้วคัดลอก Token',
+            '3. OAuth2 > URL Generator เลือก scope bot',
+            '4. เปิดลิงก์ เลือกเซิร์ฟเวอร์ แล้ว Authorize',
+          ],
+          explanation: 'ต้องมีแอปก่อน จึงได้ Token และสร้างลิงก์เชิญ',
+        ),
+      ],
+    ),
+    Lesson(
       id: 'py-first-bot',
       title: 'บอทตัวแรก',
       subtitle: 'Intents และ on_ready',
@@ -269,6 +322,162 @@ const pythonCourse = Course(
           ],
           explanation:
               'decorator อยู่เหนือฟังก์ชัน และตัวฟังก์ชันต้องเป็น async def',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-args',
+      title: 'รับค่าจากคำสั่ง',
+      subtitle: 'ctx และ argument',
+      icon: Icons.input_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: 'พารามิเตอร์แรกของคำสั่งคืออะไร?',
+          options: ['ctx', 'message', 'self_bot', 'token'],
+          answer: 0,
+          explanation: 'ทุกคำสั่งรับ ctx (Context) เป็นตัวแรก',
+        ),
+        FillExercise(
+          prompt: 'ให้ Python แปลงค่าที่รับมาเป็นจำนวนเต็ม',
+          code:
+              'async def add(ctx, a: ____, b: int):\n    await ctx.send(a + b)',
+          options: ['int', 'str', 'list', 'number'],
+          answer: 'int',
+          explanation: 'type hint ทำให้ discord.py แปลงข้อความเป็นตัวเลขให้',
+        ),
+        FillExercise(
+          prompt: 'รับข้อความทั้งประโยครวมช่องว่าง',
+          code: 'async def say(ctx, ____, text):\n    await ctx.send(text)',
+          options: ['*', '&', 'all', '+'],
+          answer: '*',
+          explanation: 'เครื่องหมาย * ทำให้ text เก็บข้อความที่เหลือทั้งหมด',
+        ),
+        ArrangeExercise(
+          prompt: 'เรียงคำสั่ง !add',
+          lines: [
+            '@bot.command()',
+            'async def add(ctx, a: int, b: int):',
+            '    await ctx.send(a + b)',
+          ],
+          explanation: 'decorator อยู่บนสุด ตามด้วยฟังก์ชัน',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-events',
+      title: 'เหตุการณ์ (Events)',
+      subtitle: 'on_message และสมาชิกใหม่',
+      icon: Icons.notifications_active_rounded,
+      exercises: [
+        FillExercise(
+          prompt: 'กันบอทตอบข้อความของตัวเอง',
+          code: 'if message.author == client.____:\n    return',
+          options: ['user', 'me_id', 'bot', 'self'],
+          answer: 'user',
+          explanation: 'client.user คือบัญชีของบอทเอง ถ้าไม่กันอาจตอบวนไม่จบ',
+        ),
+        ChoiceExercise(
+          prompt: 'อยากรู้ว่ามีสมาชิกใหม่เข้า ต้องเปิด intent ใด?',
+          options: ['members', 'message_content', 'typing', 'voice_states'],
+          answer: 0,
+          explanation:
+              'เปิดทั้ง intents.members และ Server Members Intent ใน Portal',
+        ),
+        ChoiceExercise(
+          prompt: 'เหตุการณ์ใดทำงานเมื่อมีข้อความใหม่?',
+          options: ['on_message', 'on_ready', 'on_member_join', 'on_chat'],
+          answer: 0,
+          explanation: 'on_message ได้รับ object message',
+        ),
+        ArrangeExercise(
+          prompt: 'เรียงโค้ดต้อนรับสมาชิกใหม่',
+          lines: [
+            '@client.event',
+            'async def on_member_join(member):',
+            '    channel = member.guild.system_channel',
+            '    if channel:',
+            '        await channel.send(f"ยินดีต้อนรับ {member.mention}")',
+          ],
+          explanation: 'ต้องเช็กว่าเซิร์ฟเวอร์มี system channel ก่อนส่ง',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-embed',
+      title: 'ข้อความสวยด้วย Embed',
+      subtitle: 'discord.Embed',
+      icon: Icons.dashboard_customize_rounded,
+      exercises: [
+        FillExercise(
+          prompt: 'สร้างการ์ดข้อความ',
+          code: 'card = discord.____(title="โปรไฟล์")',
+          options: ['Embed', 'Card', 'Box', 'Message'],
+          answer: 'Embed',
+          explanation: 'discord.Embed คือข้อความแบบการ์ด',
+        ),
+        ChoiceExercise(
+          prompt: 'เพิ่มหัวข้อย่อยใน Embed ใช้เมธอดใด?',
+          options: ['add_field', 'add_row', 'append', 'new_line'],
+          answer: 0,
+          explanation: 'add_field(name=..., value=...)',
+        ),
+        FillExercise(
+          prompt: 'ส่ง Embed ไปที่ห้อง',
+          code: 'await ctx.send(____=card)',
+          options: ['embed', 'content', 'card', 'file'],
+          answer: 'embed',
+          explanation: 'ต้องส่งผ่านพารามิเตอร์ embed',
+        ),
+        ArrangeExercise(
+          prompt: 'เรียงโค้ดส่ง Embed',
+          lines: [
+            'card = discord.Embed(title="XP")',
+            'card.add_field(name="เลเวล", value="3")',
+            'await ctx.send(embed=card)',
+          ],
+          explanation: 'สร้าง เติมข้อมูล แล้วส่ง',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-slash',
+      title: 'Slash Command',
+      subtitle: 'app_commands',
+      icon: Icons.bolt_rounded,
+      exercises: [
+        FillExercise(
+          prompt: 'สร้างที่เก็บ slash command ให้ client',
+          code: 'tree = app_commands.____(client)',
+          options: ['CommandTree', 'SlashList', 'Router', 'Menu'],
+          answer: 'CommandTree',
+          explanation: 'CommandTree เก็บและลงทะเบียน slash command',
+        ),
+        ChoiceExercise(
+          prompt: 'ต้องเรียกอะไรเพื่อให้ Discord รู้จักคำสั่งใหม่?',
+          options: [
+            'await tree.sync()',
+            'await tree.save()',
+            'print(tree)',
+            'client.reload()',
+          ],
+          answer: 0,
+          explanation: 'sync ส่งรายการคำสั่งขึ้น Discord ไม่ควรเรียกซ้ำบ่อยๆ',
+        ),
+        FillExercise(
+          prompt: 'ตอบกลับ slash command',
+          code: 'await interaction.response.____("Pong!")',
+          options: ['send_message', 'send', 'reply_all', 'print'],
+          answer: 'send_message',
+          explanation: 'interaction ตอบครั้งแรกด้วย response.send_message',
+        ),
+        ArrangeExercise(
+          prompt: 'เรียงโค้ดคำสั่ง /ping',
+          lines: [
+            '@tree.command(description="ทดสอบบอท")',
+            'async def ping(interaction: discord.Interaction):',
+            '    await interaction.response.send_message("Pong!")',
+          ],
+          explanation: 'ชื่อฟังก์ชันกลายเป็นชื่อคำสั่ง',
         ),
       ],
     ),
