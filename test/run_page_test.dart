@@ -11,8 +11,9 @@ void main() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('razybot/python'),
       (call) async {
-        if (call.method == 'run')
+        if (call.method == 'run') {
           sent = (call.arguments as Map)['code'] as String;
+        }
         return {'running': false, 'output': sent == null ? '' : 'done'};
       },
     );
@@ -22,10 +23,15 @@ void main() {
       find.byKey(const ValueKey('code-editor')),
       'print(1)',
     );
-    await tester.tap(find.text('รัน'));
+    await tester.tap(find.text('รันบอท'));
     await tester.pumpAndSettle();
 
     expect(sent, 'print(1)');
     expect(find.text('done'), findsOneWidget);
+  });
+
+  test('snippets go above bot.run', () {
+    final code = insertSnippet(botTemplate, botSnippets['Embed']!);
+    expect(code.indexOf('def info'), lessThan(code.indexOf('bot.run(')));
   });
 }

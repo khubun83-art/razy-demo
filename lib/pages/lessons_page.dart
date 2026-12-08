@@ -29,7 +29,7 @@ class LessonsPage extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.library_books_rounded),
-              title: const Text('เอกสาร discord.py'),
+              title: const Text('บท 0: รู้จัก discord.py'),
               subtitle: const Text('คลังความรู้แยกตามหมวด'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () =>

@@ -114,6 +114,9 @@ void main() {
 
     final lesson = pythonCourse.lessons.first;
     await tap(find.byKey(ValueKey('lesson-${lesson.id}')).first);
+    while (find.text('เริ่มทำแบบฝึก').evaluate().isEmpty) {
+      await tap(find.text('ต่อไป'));
+    }
     await tap(find.text('เริ่มทำแบบฝึก'));
 
     for (final e in lesson.exercises) {

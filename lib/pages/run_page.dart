@@ -6,14 +6,78 @@ import 'package:flutter/services.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 
-const sampleCode = '''name = input("ชื่อของคุณ: ")
-for i in range(3):
-    print(f"สวัสดี {name} {i + 1}")
+const botTemplate = r'''import os
+import discord
+from discord.ext import commands
+
+intents = discord.Intents.default()
+intents.message_content = True
+bot = commands.Bot(command_prefix="!", intents=intents)
+
+
+@bot.event
+async def on_ready():
+    print(f"บอทออนไลน์แล้ว: {bot.user}")
+
+
+@bot.command()
+async def ping(ctx):
+    await ctx.send("pong")
+
+
+bot.run(os.environ["DISCORD_TOKEN"])
 ''';
+
+/// Ready-made discord.py pieces, inserted above `bot.run`.
+const botSnippets = {
+  'คำสั่ง': r'''@bot.command()
+async def hello(ctx):
+    await ctx.send(f"สวัสดี {ctx.author.mention}")
+''',
+  'ตอบข้อความ': r'''@bot.listen()
+async def on_message(message):
+    if not message.author.bot and "สวัสดี" in message.content:
+        await message.reply("ว่าไง!")
+''',
+  'Slash': r'''@bot.tree.command(description="ทักทาย")
+async def hi(interaction: discord.Interaction):
+    await interaction.response.send_message("hi!")
+
+
+@bot.command()
+async def sync(ctx):
+    # พิมพ์ !sync หนึ่งครั้ง เพื่อให้ Discord เห็นคำสั่ง /
+    await bot.tree.sync()
+    await ctx.send("sync แล้ว")
+''',
+  'Embed': r'''@bot.command()
+async def info(ctx):
+    embed = discord.Embed(title="razybot", description="บอทของฉัน")
+    embed.add_field(name="เซิร์ฟเวอร์", value=ctx.guild.name)
+    await ctx.send(embed=embed)
+''',
+  'ปุ่มกด': r'''class MyView(discord.ui.View):
+    @discord.ui.button(label="กดฉัน", style=discord.ButtonStyle.primary)
+    async def press(self, interaction, button):
+        await interaction.response.send_message("กดแล้ว!", ephemeral=True)
+
+
+@bot.command()
+async def button(ctx):
+    await ctx.send("ลองกดดู", view=MyView())
+''',
+};
+
+/// Puts [snippet] before the `bot.run` line, or at the end without one.
+String insertSnippet(String code, String snippet) {
+  final at = code.indexOf('bot.run(');
+  if (at < 0) return '$code\n\n$snippet';
+  return '${code.substring(0, at)}$snippet\n\n${code.substring(at)}';
+}
 
 /// Edit Python and run it with the interpreter built into the app.
 class RunPage extends StatefulWidget {
-  const RunPage({super.key, this.code = sampleCode});
+  const RunPage({super.key, this.code = botTemplate});
 
   final String code;
 
@@ -85,6 +149,10 @@ class _RunPageState extends State<RunPage> {
 
   Future<void> _run() async {
     FocusScope.of(context).unfocus();
+    if (_token.trim().isEmpty && _code.text.contains('DISCORD_TOKEN')) {
+      setState(() => _output = 'ใส่ Token ของบอทในช่องด้านบนก่อนรัน');
+      return;
+    }
     setState(() => _output = 'กำลังรัน...');
     await _call('run', arguments: {'code': _code.text, 'token': _token.trim()});
   }
@@ -112,28 +180,39 @@ class _RunPageState extends State<RunPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('รันโค้ด Python')),
+    appBar: AppBar(title: const Text('เขียนบอท discord.py')),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          ExpansionTile(
-            title: const Text('Token ของบอท (ถ้าจะรันบอท)'),
-            childrenPadding: const EdgeInsets.only(bottom: 8),
+          TextFormField(
+            key: const ValueKey('bot-token'),
+            initialValue: _token,
+            onChanged: (value) => _token = value,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(
+              labelText: 'Token ของบอท',
+              helperText: 'ไม่ถูกบันทึก ปิดแอปแล้วหาย',
+              prefixIcon: Icon(Icons.key_rounded),
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Text('แทรกโค้ด'),
+          Wrap(
+            spacing: 8,
             children: [
-              TextFormField(
-                initialValue: _token,
-                onChanged: (value) => _token = value,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: const InputDecoration(
-                  labelText: 'DISCORD_TOKEN',
-                  helperText: 'ไม่ถูกบันทึก ปิดแอปแล้วหาย',
+              for (final entry in botSnippets.entries)
+                ActionChip(
+                  avatar: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(entry.key),
+                  onPressed: () =>
+                      _code.text = insertSnippet(_code.text, entry.value),
                 ),
-              ),
             ],
           ),
+          const SizedBox(height: 8),
           _panel(
             TextField(
               key: const ValueKey('code-editor'),
@@ -151,7 +230,7 @@ class _RunPageState extends State<RunPage> {
             ),
           ),
           const SizedBox(height: 12),
-          PrimaryButton(label: 'รัน', onPressed: _run),
+          PrimaryButton(label: 'รันบอท', onPressed: _run),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _running ? () => _call('stop') : null,
@@ -159,10 +238,10 @@ class _RunPageState extends State<RunPage> {
             label: const Text('หยุด'),
           ),
           const SizedBox(height: 12),
-          const Text('ผลลัพธ์'),
+          const Text('คอนโซลของบอท'),
           const SizedBox(height: 6),
           _panel(SelectableText(_output.isEmpty ? '—' : _output, style: _mono)),
-          if (_running) ...[
+          if (_running && _code.text.contains('input(')) ...[
             const SizedBox(height: 8),
             TextField(
               controller: _line,

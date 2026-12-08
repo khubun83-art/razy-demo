@@ -43,11 +43,33 @@ void main() {
     }
 
     await tap(find.text('ต่อบล็อก'));
-    await tap(find.text('กดอีโมจิ'));
+    await tap(find.widgetWithText(ListTile, 'กดอีโมจิ'));
     await tap(find.text('ดูโค้ด'));
     expect(find.textContaining('add_reaction'), findsOneWidget);
     await tap(find.text('JavaScript'));
     expect(find.textContaining('message.react'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('drag a block from the palette onto the stack', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: BuilderPage())),
+    );
+
+    final from = tester.getCenter(find.text('ตอบกลับคนส่ง'));
+    final to = tester.getCenter(find.text('ต่อบล็อก')) - const Offset(0, 30);
+    final drag = await tester.startGesture(from);
+    await drag.moveBy(const Offset(0, -30));
+    await tester.pump();
+    await drag.moveTo(to);
+    await tester.pumpAndSettle();
+    await drag.up();
+    await tester.pumpAndSettle();
+
+    // One in the palette, one now in the stack.
+    expect(find.text('ตอบกลับคนส่ง'), findsNWidgets(2));
   });
 }

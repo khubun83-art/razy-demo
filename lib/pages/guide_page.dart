@@ -9,7 +9,7 @@ import '../widgets/smooth_page_route.dart';
 import 'lesson_page.dart';
 
 /// The document for one lesson, read before (or without) the exercises.
-class GuidePage extends StatelessWidget {
+class GuidePage extends StatefulWidget {
   const GuidePage({
     super.key,
     required this.course,
@@ -34,58 +34,145 @@ class GuidePage extends StatelessWidget {
   final bool canPractise;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title ?? lesson!.title)),
-    body: SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              children: [
-                for (final section in sections ?? guides[lesson!.id]!)
-                  _Section(section),
-              ],
-            ),
-          ),
-          if (canPractise)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: PrimaryButton(
-                label: 'เริ่มทำแบบฝึก',
-                onPressed: () {
-                  ProgressScope.read(context).markRead(lesson!.id);
-                  Navigator.of(context).pushReplacement(
-                    SmoothPageRoute(
-                      LessonPage(course: course!, lesson: lesson!),
-                    ),
-                  );
-                },
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
+  State<GuidePage> createState() => _GuidePageState();
 }
 
-class _Section extends StatelessWidget {
+/// One idea per screen, told by the razybot, instead of one long page.
+class _GuidePageState extends State<GuidePage> {
+  int _step = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = widget.sections ?? guides[widget.lesson!.id]!;
+    final last = _step == sections.length - 1;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title ?? widget.lesson!.title)),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: (_step + 1) / sections.length,
+                      minHeight: 10,
+                      borderRadius: BorderRadius.circular(8),
+                      color: AppColors.green,
+                      backgroundColor: context.colors.surfaceHigh,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('${_step + 1}/${sections.length}'),
+                ],
+              ),
+            ),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                child: ListView(
+                  key: ValueKey(_step),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                  children: [_Section(sections[_step])],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: Row(
+                children: [
+                  if (_step > 0) ...[
+                    IconButton.filledTonal(
+                      tooltip: 'ย้อนกลับ',
+                      onPressed: () => setState(() => _step--),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: PrimaryButton(
+                      label: !last
+                          ? 'ต่อไป'
+                          : widget.canPractise
+                          ? 'เริ่มทำแบบฝึก'
+                          : 'อ่านจบแล้ว',
+                      onPressed: () {
+                        if (!last) {
+                          setState(() => _step++);
+                        } else if (widget.canPractise) {
+                          ProgressScope.read(context)
+                              .markRead(widget.lesson!.id);
+                          Navigator.of(context).pushReplacement(
+                            SmoothPageRoute(
+                              LessonPage(
+                                course: widget.course!,
+                                lesson: widget.lesson!,
+                              ),
+                            ),
+                          );
+                        } else {
+                          Navigator.of(context).pop(true);
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Section extends StatefulWidget {
   const _Section(this.section);
 
   final GuideSection section;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 26),
-    child: Column(
+  State<_Section> createState() => _SectionState();
+}
+
+class _SectionState extends State<_Section> {
+  /// The code part the learner tapped.
+  int? _part;
+
+  @override
+  Widget build(BuildContext context) {
+    final section = widget.section;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          section.title,
-          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Image.asset(AppColors.logo, height: 72),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: cardDecoration(context),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      section.title,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(section.body, style: const TextStyle(height: 1.6)),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 6),
-        Text(section.body, style: const TextStyle(height: 1.6)),
         if (section.code != null) ...[
           const SizedBox(height: 12),
           Container(
@@ -110,31 +197,34 @@ class _Section extends StatelessWidget {
           ),
         ],
         if (section.parts.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          const Text(
-            'อธิบายแต่ละส่วน',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          for (final (code, meaning) in section.parts)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: code,
-                      style: const TextStyle(
-                        fontFamily: 'monospace',
-                        color: AppColors.purple,
-                      ),
-                    ),
-                    TextSpan(text: '  —  $meaning'),
-                  ],
+          const SizedBox(height: 16),
+          const Text('แตะดูว่าแต่ละส่วนทำอะไร'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < section.parts.length; i++)
+                ChoiceChip(
+                  label: Text(
+                    section.parts[i].$1,
+                    style: const TextStyle(fontFamily: 'monospace'),
+                  ),
+                  selected: _part == i,
+                  onSelected: (_) => setState(() => _part = i),
                 ),
+            ],
+          ),
+          if (_part != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                section.parts[_part!].$2,
+                style: const TextStyle(height: 1.6),
               ),
             ),
         ],
       ],
-    ),
-  );
+    );
+  }
 }

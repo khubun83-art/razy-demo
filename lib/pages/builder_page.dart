@@ -81,84 +81,320 @@ class _BuilderPageState extends State<BuilderPage> {
     }
   }
 
+  void _drop(TriggerBlock trigger, int index, Object data) => setState(() {
+    switch (data) {
+      case ActionType type:
+        trigger.actions.insert(index, ActionBlock(type));
+      case _Moving moving:
+        final old = moving.from.actions.indexOf(moving.block);
+        if (old < 0) return;
+        moving.from.actions.removeAt(old);
+        final shift = identical(moving.from, trigger) && old < index ? 1 : 0;
+        trigger.actions.insert(index - shift, moving.block);
+    }
+  });
+
+  bool _fits(TriggerBlock trigger, Object data) => switch (data) {
+    ActionType type => trigger.type.actions.contains(type),
+    _Moving moving => trigger.type.actions.contains(moving.block.type),
+    _ => false,
+  };
+
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+  Widget build(BuildContext context) => Column(
     children: [
-      Text(
-        'เลือกเหตุการณ์ แล้วต่อบล็อกคำสั่งข้างใต้ กดลูกศรเพื่อสลับลำดับ',
-        style: TextStyle(color: context.colors.muted),
+      Expanded(
+        // Dropping an event block anywhere here starts a new stack.
+        child: DragTarget<Object>(
+          onWillAcceptWithDetails: (d) => d.data is TriggerType,
+          onAcceptWithDetails: (d) =>
+              setState(() => _blocks.add(TriggerBlock(d.data as TriggerType))),
+          builder: (context, hovering, _) => ColoredBox(
+            color: hovering.isEmpty
+                ? Colors.transparent
+                : _triggerColor.withValues(alpha: .12),
+            // Not lazy: every stack stays built while dragging.
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'ลากบล็อกจากแถบด้านล่างมาต่อ กดค้างที่บล็อกเพื่อย้าย '
+                    'ลากกลับลงแถบเพื่อลบ',
+                    style: TextStyle(color: context.colors.muted),
+                  ),
+                  const SizedBox(height: 14),
+                  for (final trigger in _blocks) _buildStack(trigger),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context)
+                            .push(SmoothPageRoute(const RunPage())),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('เขียนบอท discord.py'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _addTrigger,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('เพิ่มเหตุการณ์'),
+                  ),
+                  const SizedBox(height: 14),
+                  PrimaryButton(
+                    label: 'ดูโค้ด',
+                    onPressed: _blocks.isEmpty
+                        ? null
+                        : () => Navigator.of(context)
+                              .push(SmoothPageRoute(CodePage(blocks: _blocks))),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      const SizedBox(height: 14),
-      for (final trigger in _blocks) _buildStack(trigger),
-      OutlinedButton.icon(
-        onPressed: () =>
-            Navigator.of(context).push(SmoothPageRoute(const RunPage())),
-        icon: const Icon(Icons.play_arrow_rounded),
-        label: const Text('เขียนและรันโค้ด Python'),
-      ),
-      const SizedBox(height: 8),
-      OutlinedButton.icon(
-        onPressed: _addTrigger,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('เพิ่มเหตุการณ์'),
-      ),
-      const SizedBox(height: 14),
-      PrimaryButton(
-        label: 'ดูโค้ด',
-        onPressed: _blocks.isEmpty
-            ? null
-            : () =>
-                  Navigator.of(context)
-                      .push(SmoothPageRoute(CodePage(blocks: _blocks))),
-      ),
+      _palette(),
     ],
   );
 
-  Widget _buildStack(TriggerBlock trigger) => Padding(
-    key: ObjectKey(trigger),
-    padding: const EdgeInsets.only(bottom: 20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _Block(
-          color: _triggerColor,
-          icon: trigger.type.icon,
-          label: trigger.type.label,
-          field: trigger.type.field,
-          value: trigger.value,
-          onChanged: (v) => trigger.value = v,
-          onDelete: () => setState(() => _blocks.remove(trigger)),
-        ),
-        for (var i = 0; i < trigger.actions.length; i++)
-          Padding(
-            key: ObjectKey(trigger.actions[i]),
-            padding: const EdgeInsets.only(left: 18, top: 4),
-            child: _Block(
-              color: _actionColors[trigger.actions[i].type]!,
-              icon: trigger.actions[i].type.icon,
-              label: trigger.actions[i].type.label,
-              field: trigger.actions[i].type.field,
-              value: trigger.actions[i].value,
-              onChanged: (v) => trigger.actions[i].value = v,
-              onMoveUp: i == 0
-                  ? null
-                  : () => setState(() {
-                      final a = trigger.actions.removeAt(i);
-                      trigger.actions.insert(i - 1, a);
-                    }),
-              onDelete: () => setState(() => trigger.actions.removeAt(i)),
+  /// Blocks to drag out. Also the bin for blocks dragged back.
+  Widget _palette() => DragTarget<Object>(
+    onWillAcceptWithDetails: (d) => d.data is _Moving || d.data is TriggerBlock,
+    onAcceptWithDetails: (d) => setState(() {
+      switch (d.data) {
+        case _Moving moving:
+          moving.from.actions.remove(moving.block);
+        case TriggerBlock trigger:
+          _blocks.remove(trigger);
+      }
+    }),
+    builder: (context, hovering, _) => Container(
+      height: 112,
+      width: double.infinity,
+      color: hovering.isEmpty ? context.colors.surface : AppColors.pink,
+      child: hovering.isNotEmpty
+          ? const Center(
+              child: Text(
+                'ปล่อยเพื่อลบ',
+                style: TextStyle(color: Colors.white, fontSize: 17),
+              ),
+            )
+          : Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _row([
+                  for (final t in TriggerType.values)
+                    _source(t, t.label, t.icon, _triggerColor),
+                ]),
+                const SizedBox(height: 8),
+                _row([
+                  for (final a in ActionType.values)
+                    _source(a, a.label, a.icon, _actionColors[a]!),
+                ]),
+              ],
+            ),
+    ),
+  );
+
+  Widget _row(List<Widget> children) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: Row(children: children),
+  );
+
+  Widget _source(Object data, String label, IconData icon, Color color) {
+    final chip = _Chip(label: label, icon: icon, color: color);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Draggable<Object>(
+        data: data,
+        // Sideways swipes scroll the row; dragging upwards takes a block.
+        affinity: Axis.vertical,
+        feedback: chip,
+        childWhenDragging: Opacity(opacity: .4, child: chip),
+        child: chip,
+      ),
+    );
+  }
+
+  Widget _slot(TriggerBlock trigger, int index) => DragTarget<Object>(
+    key: ValueKey('slot-${identityHashCode(trigger)}-$index'),
+    onWillAcceptWithDetails: (d) => _fits(trigger, d.data),
+    onAcceptWithDetails: (d) => _drop(trigger, index, d.data),
+    builder: (context, hovering, _) {
+      final empty = trigger.actions.isEmpty;
+      final active = hovering.isNotEmpty;
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        margin: const EdgeInsets.only(left: 18),
+        height: active || empty ? 46 : 12,
+        alignment: Alignment.center,
+        decoration: active || empty
+            ? BoxDecoration(
+                color: AppColors.purple.withValues(alpha: active ? .35 : .1),
+                borderRadius: BorderRadius.circular(10),
+              )
+            : null,
+        child: empty && !active ? const Text('วางบล็อกตรงนี้') : null,
+      );
+    },
+  );
+
+  Widget _buildStack(TriggerBlock trigger) {
+    Widget head = _Block(
+      color: _triggerColor,
+      icon: trigger.type.icon,
+      label: trigger.type.label,
+      field: trigger.type.field,
+      value: trigger.value,
+      onChanged: (v) => trigger.value = v,
+      onDelete: () => setState(() => _blocks.remove(trigger)),
+    );
+    head = LongPressDraggable<Object>(
+      data: trigger,
+      feedback: _Chip(
+        label: trigger.type.label,
+        icon: trigger.type.icon,
+        color: _triggerColor,
+      ),
+      childWhenDragging: Opacity(opacity: .4, child: head),
+      child: head,
+    );
+    return Padding(
+      key: ObjectKey(trigger),
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          head,
+          for (var i = 0; i < trigger.actions.length; i++) ...[
+            _slot(trigger, i),
+            _buildAction(trigger, trigger.actions[i]),
+          ],
+          _slot(trigger, trigger.actions.length),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _addAction(trigger),
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              label: const Text('ต่อบล็อก'),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.only(left: 18, top: 4),
-          child: TextButton.icon(
-            onPressed: () => _addAction(trigger),
-            icon: const Icon(Icons.add_circle_outline_rounded),
-            label: const Text('ต่อบล็อก'),
-          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAction(TriggerBlock trigger, ActionBlock action) {
+    final block = _Block(
+      color: _actionColors[action.type]!,
+      icon: action.type.icon,
+      label: action.type.label,
+      field: action.type.field,
+      value: action.value,
+      onChanged: (v) => action.value = v,
+      onDelete: () => setState(() => trigger.actions.remove(action)),
+    );
+    return Padding(
+      key: ObjectKey(action),
+      padding: const EdgeInsets.only(left: 18),
+      child: LongPressDraggable<Object>(
+        data: _Moving(trigger, action),
+        feedback: _Chip(
+          label: action.type.label,
+          icon: action.type.icon,
+          color: _actionColors[action.type]!,
         ),
-      ],
+        childWhenDragging: Opacity(opacity: .4, child: block),
+        child: block,
+      ),
+    );
+  }
+}
+
+/// An action block being dragged out of a stack.
+class _Moving {
+  const _Moving(this.from, this.block);
+
+  final TriggerBlock from;
+  final ActionBlock block;
+}
+
+/// Puzzle outline: a notch on top and a matching tab underneath.
+class _BlockShape extends ShapeBorder {
+  const _BlockShape();
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) {
+    const x = 20.0, wide = 30.0, deep = 7.0;
+    Path tab(double top) => Path()
+      ..addRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(rect.left + x, top, wide, deep),
+          bottomLeft: const Radius.circular(7),
+          bottomRight: const Radius.circular(7),
+        ),
+      );
+    final body = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(10)));
+    return Path.combine(
+      PathOperation.union,
+      Path.combine(PathOperation.difference, body, tab(rect.top)),
+      tab(rect.bottom),
+    );
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      getOuterPath(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => this;
+}
+
+ShapeDecoration _blockDecoration(Color color) => ShapeDecoration(
+  color: color,
+  shape: const _BlockShape(),
+  shadows: [
+    BoxShadow(color: AppColors.darken(color), offset: const Offset(0, 4)),
+  ],
+);
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.icon, required this.color});
+
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: _blockDecoration(color),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontFamily: 'Mitr',
+              fontSize: 13,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -172,7 +408,6 @@ class _Block extends StatelessWidget {
     required this.value,
     required this.onChanged,
     required this.onDelete,
-    this.onMoveUp,
   });
 
   final Color color;
@@ -182,18 +417,11 @@ class _Block extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final VoidCallback onDelete;
-  final VoidCallback? onMoveUp;
 
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(12, 4, 4, 10),
-    decoration: BoxDecoration(
-      color: color,
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: [
-        BoxShadow(color: AppColors.darken(color), offset: const Offset(0, 4)),
-      ],
-    ),
+    decoration: _blockDecoration(color),
     child: Theme(
       // Blocks are strong colours, so their contents stay light.
       data: ThemeData(brightness: Brightness.dark, fontFamily: 'Mitr'),
@@ -206,12 +434,6 @@ class _Block extends StatelessWidget {
                 Icon(icon, size: 20, color: Colors.white),
                 const SizedBox(width: 8),
                 Expanded(child: Text(label)),
-                if (onMoveUp != null)
-                  IconButton(
-                    tooltip: 'เลื่อนขึ้น',
-                    onPressed: onMoveUp,
-                    icon: const Icon(Icons.arrow_upward_rounded, size: 18),
-                  ),
                 IconButton(
                   tooltip: 'ลบบล็อก',
                   onPressed: onDelete,

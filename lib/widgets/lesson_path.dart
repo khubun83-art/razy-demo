@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
+import '../data/discord_docs.dart';
+import '../pages/docs_page.dart';
 import '../pages/guide_page.dart';
 import '../pages/lesson_page.dart';
 import '../state/progress.dart';
@@ -21,6 +23,25 @@ class LessonPath extends StatelessWidget {
     final progress = ProgressScope.of(context);
     final next = progress.nextLessonIndex(course);
     final stops = <_Stop>[];
+    if (course.id == pythonCourse.id) {
+      final readAll = List.generate(
+        discordDocs.length,
+        (i) => progress.hasRead('doc-$i'),
+      ).every((read) => read);
+      stops.add(
+        _Stop(
+          key: const ValueKey('chapter-0'),
+          icon: Icons.auto_stories_rounded,
+          title: 'บท 0: รู้จัก discord.py',
+          subtitle: 'อ่านทีละขั้น',
+          done: readAll,
+          unlocked: true,
+          current: false,
+          locked: '',
+          page: () => const DocsPage(),
+        ),
+      );
+    }
     for (var i = 0; i < course.lessons.length; i++) {
       final lesson = course.lessons[i];
       final unlocked = progress.isUnlocked(course, i);
