@@ -3,7 +3,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
+import '../main.dart';
 import '../state/progress.dart';
+import '../widgets/smooth_page_route.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -14,7 +16,11 @@ class ProfilePage extends StatelessWidget {
     if (Firebase.apps.isNotEmpty) await FirebaseAuth.instance.signOut();
     // Progress is not saved per account yet, so do not carry it over.
     await progress.reset();
-    navigator.popUntil((route) => route.isFirst);
+    navigator.pushAndRemoveUntil(
+      // Firebase start-up has long finished by the time anyone signs out.
+      SmoothPageRoute(WelcomePage(firebaseReady: Future<void>.value())),
+      (route) => false,
+    );
   }
 
   @override

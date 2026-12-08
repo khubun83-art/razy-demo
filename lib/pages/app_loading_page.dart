@@ -24,7 +24,10 @@ class _AppLoadingPageState extends State<AppLoadingPage>
     super.initState();
     Future<void>.delayed(const Duration(milliseconds: 1200), () {
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(SmoothPageRoute(const AppShell()));
+      // Drop the welcome and login pages, so tabs have no back arrow.
+      Navigator.of(
+        context,
+      ).pushAndRemoveUntil(SmoothPageRoute(const AppShell()), (route) => false);
     });
   }
 
