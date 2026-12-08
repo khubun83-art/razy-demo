@@ -2,7 +2,7 @@ name: flutter_application_1
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 0.10.0+11
+version: 0.11.0+12
 
 environment:
   sdk: ^3.13.7
@@ -32,6 +32,7 @@ flutter:
   uses-material-design: true
   assets:
     - image/Friendly blue-purple robot on transparency.png
+    - assets/discord_api.json
   fonts:
     - family: Mitr
       fonts:
