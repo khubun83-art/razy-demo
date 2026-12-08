@@ -71,7 +71,7 @@ This section replaces older status statements above.
 
 - Lessons: Python 17 plus chapter 0, JavaScript 11, read one step at a time. Placement check after first sign-in.
 - Bots: drag-and-drop blocks that generate Python/JavaScript; a discord.py editor that runs inside the app (Chaquopy, Python 3.11) with a foreground service and notification.
-- Accounts: Firebase email login, progress in Firestore `users/{uid}` (rules in `firestore.rules`). `android/app/google-services.json` is gitignored; get it from the Firebase console. Google and Facebook sign-in are not configured.
+- Accounts: Firebase email login, progress in Firestore `users/{uid}` (rules in `firestore.rules`). `android/app/google-services.json` is gitignored; get it from the Firebase console. Google sign-in was configured in Firebase on 2026-12-09 (v0.20.1) and is not yet confirmed on a device; Facebook is not configured.
 - Building needs Python 3.11 (`py -3.11`). `tool/gen_api.py` regenerates `assets/discord_api.json`.
 - Tested on an emulator up to v0.19.0. Not tested: v0.20.0 on a device, a bot with a real token, password change, a real phone.
 - Release only when the user says. Never open or commit `token,git.txt`.
