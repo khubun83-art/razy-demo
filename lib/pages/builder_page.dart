@@ -5,6 +5,7 @@ import '../data/blocks.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
+import 'run_page.dart';
 
 const _triggerColor = Color(0xFFB45309);
 
@@ -90,6 +91,13 @@ class _BuilderPageState extends State<BuilderPage> {
       ),
       const SizedBox(height: 14),
       for (final trigger in _blocks) _buildStack(trigger),
+      OutlinedButton.icon(
+        onPressed: () =>
+            Navigator.of(context).push(SmoothPageRoute(const RunPage())),
+        icon: const Icon(Icons.play_arrow_rounded),
+        label: const Text('เขียนและรันโค้ด Python'),
+      ),
+      const SizedBox(height: 8),
       OutlinedButton.icon(
         onPressed: _addTrigger,
         icon: const Icon(Icons.add_rounded),
@@ -302,6 +310,16 @@ class _CodePageState extends State<CodePage> {
                 style: TextStyle(color: context.colors.muted, fontSize: 12),
               ),
               const SizedBox(height: 10),
+              if (_python) ...[
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      Navigator.of(context)
+                          .push(SmoothPageRoute(RunPage(code: code))),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('แก้และรัน'),
+                ),
+                const SizedBox(height: 8),
+              ],
               PrimaryButton(
                 label: 'คัดลอกโค้ด',
                 onPressed: () async {

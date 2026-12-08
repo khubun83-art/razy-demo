@@ -87,3 +87,54 @@ BoxDecoration cardDecoration(BuildContext context, {Color? border}) =>
         ),
       ],
     );
+
+/// Colours of the raised button, when a screen overrides the purple one.
+class ButtonTone extends ThemeExtension<ButtonTone> {
+  const ButtonTone(this.face, this.edge, this.label);
+
+  final Color face;
+  final Color edge;
+  final Color label;
+
+  @override
+  ButtonTone copyWith() => this;
+
+  @override
+  ButtonTone lerp(ButtonTone? other, double t) => this;
+}
+
+/// Black and white look for the screens before sign-in.
+class MonoTone extends StatelessWidget {
+  const MonoTone({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final paper = dark ? Colors.black : Colors.white;
+    final ink = dark ? Colors.white : Colors.black;
+    final field = Color.lerp(paper, ink, .08)!;
+    final base = Theme.of(context);
+    return Theme(
+      data: base.copyWith(
+        scaffoldBackgroundColor: paper,
+        appBarTheme: base.appBarTheme.copyWith(
+          backgroundColor: paper,
+          foregroundColor: ink,
+        ),
+        colorScheme:
+            (dark ? const ColorScheme.dark() : const ColorScheme.light())
+                .copyWith(primary: ink, onPrimary: paper, surface: paper),
+        inputDecorationTheme: base.inputDecorationTheme.copyWith(
+          fillColor: field,
+        ),
+        extensions: [ButtonTone(ink, const Color(0xFF8A8A8A), paper)],
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: ink),
+        child: child,
+      ),
+    );
+  }
+}

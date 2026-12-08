@@ -125,67 +125,69 @@ class WelcomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
-              child: Column(
-                children: [
-                  const Spacer(flex: 2),
-                  Expanded(
-                    flex: 9,
-                    child: Image.asset(
-                      'image/Friendly blue-purple robot on transparency.png',
-                      fit: BoxFit.contain,
+    return MonoTone(
+      child: Scaffold(
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
+                child: Column(
+                  children: [
+                    const Spacer(flex: 2),
+                    Expanded(
+                      flex: 9,
+                      child: Image.asset(
+                        'image/Friendly blue-purple robot on transparency.png',
+                        fit: BoxFit.contain,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 22),
-                  const Text(
-                    'razybot',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 23,
-                      height: 1.55,
-                      fontWeight: FontWeight.w500,
+                    const SizedBox(height: 22),
+                    const Text(
+                      'razybot',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 23,
+                        height: 1.55,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'เรียนสร้าง Discord Bot\nทีละขั้น สนุกเหมือนเล่นเกม',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: context.colors.muted,
-                      fontSize: 14,
-                      height: 1.55,
-                      fontWeight: FontWeight.w300,
+                    const SizedBox(height: 10),
+                    Text(
+                      'เรียนสร้าง Discord Bot\nทีละขั้น สนุกเหมือนเล่นเกม',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: const Color(0xFF8A8A8A),
+                        fontSize: 14,
+                        height: 1.55,
+                        fontWeight: FontWeight.w300,
+                      ),
                     ),
-                  ),
-                  const Spacer(flex: 2),
-                  PrimaryButton(
-                    label: 'เริ่มเลย',
-                    onPressed: () async {
-                      final navigator = Navigator.of(context);
-                      await firebaseReady;
-                      // A learner who is still signed in skips the login page.
-                      final signedIn =
-                          Firebase.apps.isNotEmpty &&
-                          FirebaseAuth.instance.currentUser != null;
-                      navigator.push(
-                        SmoothPageRoute(
-                          signedIn
-                              ? const AppLoadingPage()
-                              : LoginPage(firebaseReady: firebaseReady),
-                        ),
-                      );
-                    },
-                  ),
-                  if (constraints.maxHeight < 600) const SizedBox(height: 2),
-                ],
-              ),
-            );
-          },
+                    const Spacer(flex: 2),
+                    PrimaryButton(
+                      label: 'เริ่มเลย',
+                      onPressed: () async {
+                        final navigator = Navigator.of(context);
+                        await firebaseReady;
+                        // A learner who is still signed in skips the login page.
+                        final signedIn =
+                            Firebase.apps.isNotEmpty &&
+                            FirebaseAuth.instance.currentUser != null;
+                        navigator.push(
+                          SmoothPageRoute(
+                            signedIn
+                                ? const AppLoadingPage()
+                                : LoginPage(firebaseReady: firebaseReady),
+                          ),
+                        );
+                      },
+                    ),
+                    if (constraints.maxHeight < 600) const SizedBox(height: 2),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

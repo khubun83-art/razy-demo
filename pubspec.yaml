@@ -2,7 +2,7 @@ name: flutter_application_1
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 0.11.0+12
+version: 0.12.0+13
 
 environment:
   sdk: ^3.13.7

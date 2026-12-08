@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'app_loading_page.dart';
@@ -80,7 +81,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
   InputDecoration _decoration(String hint, IconData icon) => InputDecoration(
     hintText: hint,
-    prefixIcon: Icon(icon, color: const Color(0xFF8490A3)),
+    prefixIcon: Icon(icon, color: const Color(0xFF8A8A8A)),
     filled: true,
     fillColor: Theme.of(context).inputDecorationTheme.fillColor,
     border: OutlineInputBorder(
@@ -90,7 +91,10 @@ class _RegisterPageState extends State<RegisterPage> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) =>
+      MonoTone(child: Builder(builder: _page));
+
+  Widget _page(BuildContext context) => Scaffold(
     extendBodyBehindAppBar: false,
     appBar: AppBar(leading: const BackButton()),
     body: SafeArea(
@@ -107,7 +111,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   const Icon(
                     Icons.person_add_alt_1_rounded,
                     size: 52,
-                    color: Color(0xFF8B5CF6),
+                    color: Color(0xFF8A8A8A),
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -119,7 +123,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   const Text(
                     'สมัครเพื่อบันทึกความคืบหน้าการเรียน',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF7C86A8), fontSize: 13),
+                    style: TextStyle(color: Color(0xFF8A8A8A), fontSize: 13),
                   ),
                   const SizedBox(height: 28),
                   TextFormField(

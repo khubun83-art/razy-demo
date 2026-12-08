@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'app_loading_page.dart';
@@ -165,7 +166,7 @@ class _LoginPageState extends State<LoginPage> {
   InputDecoration _decoration(String hint, IconData icon, {Widget? suffix}) =>
       InputDecoration(
         hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFF8490A3)),
+        prefixIcon: Icon(icon, color: const Color(0xFF8A8A8A)),
         suffixIcon: suffix,
         filled: true,
         fillColor: Theme.of(context).inputDecorationTheme.fillColor,
@@ -176,7 +177,10 @@ class _LoginPageState extends State<LoginPage> {
       );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) =>
+      MonoTone(child: Builder(builder: _page));
+
+  Widget _page(BuildContext context) => Scaffold(
     extendBodyBehindAppBar: false,
     appBar: AppBar(leading: const BackButton()),
     body: SafeArea(
@@ -204,7 +208,7 @@ class _LoginPageState extends State<LoginPage> {
                   const Text(
                     'เริ่มเรียน Python และ discord.py ไปด้วยกัน',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF7C86A8), fontSize: 13),
+                    style: TextStyle(color: Color(0xFF8A8A8A), fontSize: 13),
                   ),
                   const SizedBox(height: 28),
                   TextFormField(
@@ -246,18 +250,19 @@ class _LoginPageState extends State<LoginPage> {
                       child: const Text('ลืมรหัสผ่าน?'),
                     ),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      'บัญชีทดสอบ: learner หรือ learner@example.com\nรหัสผ่าน: BotStudy1',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xFF7C86A8),
-                        fontSize: 12,
-                        height: 1.5,
+                  if (Firebase.apps.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'บัญชีทดสอบ: learner หรือ learner@example.com\nรหัสผ่าน: BotStudy1',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xFF8A8A8A),
+                          fontSize: 12,
+                          height: 1.5,
+                        ),
                       ),
                     ),
-                  ),
                   PrimaryButton(
                     label: _busy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ',
                     onPressed: _busy ? null : _signInEmail,
@@ -276,16 +281,13 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 14),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _signInGoogle,
-                    icon: const Text(
-                      'G',
-                      style: TextStyle(color: Color(0xFF4285F4), fontSize: 18),
-                    ),
+                    icon: const Text('G', style: TextStyle(fontSize: 18)),
                     label: const Text('Google'),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _signInFacebook,
-                    icon: const Icon(Icons.facebook, color: Color(0xFF1877F2)),
+                    icon: const Icon(Icons.facebook),
                     label: const Text('Facebook'),
                   ),
                   const SizedBox(height: 18),

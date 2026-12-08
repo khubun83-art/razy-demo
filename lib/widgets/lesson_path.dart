@@ -212,84 +212,140 @@ class _Node extends StatelessWidget {
   }
 }
 
-/// Isometric block mountains repeated down both sides of the trail.
+/// Floating isometric islands with low-poly peaks, beside the trail.
 class _MountainPainter extends CustomPainter {
   const _MountainPainter(this.color, this.background);
 
   final Color color;
   final Color background;
 
-  /// Cells across one mountain, and the height of its summit.
-  static const _cells = 9;
-
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     var left = true;
     var variant = 0;
-    for (var y = 40.0; y < size.height - 120; y += 290) {
-      _mountain(canvas, Offset(left ? w * .16 : w * .84, y), w * .075, variant);
+    for (var y = 150.0; y < size.height - 90; y += 300) {
+      _island(canvas, Offset(left ? w * .17 : w * .83, y), w * .25, variant);
       left = !left;
       variant++;
     }
   }
 
-  /// [origin] is the far corner of the ground square.
-  void _mountain(Canvas canvas, Offset origin, double tile, int variant) {
-    final level = tile * .46;
-    const peak = _cells ~/ 2 + 1;
-
-    // Faces are mixed into the background so the trail stays readable.
-    Color shade(Color base, Color toward, double amount) =>
-        Color.lerp(background, Color.lerp(base, toward, amount), .62)!;
-
-    Offset point(int i, int j, int h) => origin.translate(
-      (i - j) * tile / 2,
-      (i + j) * tile / 4 - h * level + peak * level,
+  /// [c] is the middle of the island's top; [r] is half its width.
+  void _island(Canvas canvas, Offset c, double r, int variant) {
+    // Mixed into the background so the trail stays readable.
+    Color soft(Color base, [Color toward = Colors.black, double amount = 0]) =>
+        Color.lerp(background, Color.lerp(base, toward, amount), .7)!;
+    Offset at(double x, double y) => c.translate(x * r, y * r);
+    void shape(List<Offset> points, Color fill) => canvas.drawPath(
+      Path()..addPolygon(points, true),
+      Paint()
+        ..color = fill
+        ..isAntiAlias = true,
     );
 
-    void face(List<Offset> corners, Color fill) => canvas.drawPath(
-      Path()..addPolygon(corners, true),
-      Paint()..color = fill,
+    const grass = Color(0xFF5BBF8A);
+    const soil = Color(0xFF9A7B6A);
+
+    canvas.drawOval(
+      Rect.fromCenter(center: at(0, .98), width: r * 1.3, height: r * .22),
+      Paint()
+        ..color = Colors.black.withValues(alpha: .08)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
     );
 
-    // Back to front, so nearer blocks cover farther ones.
-    for (var depth = 0; depth <= (_cells - 1) * 2; depth++) {
-      for (var i = 0; i < _cells; i++) {
-        final j = depth - i;
-        if (j < 0 || j >= _cells) continue;
-        final di = (i - _cells ~/ 2).abs();
-        final dj = (j - _cells ~/ 2).abs();
-        // Stepped cone with a fixed pattern of dents.
-        var h = peak - (di > dj ? di : dj) - (di < dj ? di : dj) ~/ 2;
-        if (h < peak && (i * 7 + j * 5 + variant * 3) % 4 == 0) h--;
-        if (h <= 0) continue;
+    // Underside tapering to a point, then the grass slab.
+    shape([at(-1, .1), at(0, .6), at(-.05, .88), at(-.55, .52)], soft(soil));
+    shape([
+      at(0, .6),
+      at(1, .1),
+      at(.5, .54),
+      at(-.05, .88),
+    ], soft(soil, Colors.black, .28));
+    shape([
+      at(-1, 0),
+      at(0, .5),
+      at(0, .62),
+      at(-1, .12),
+    ], soft(grass, Colors.black, .12));
+    shape([
+      at(0, .5),
+      at(1, 0),
+      at(1, .12),
+      at(0, .62),
+    ], soft(grass, Colors.black, .32));
+    shape([
+      at(-1, 0),
+      at(0, -.5),
+      at(1, 0),
+      at(0, .5),
+    ], soft(grass, Colors.white, .18));
 
-        final base = h >= peak - 1
-            ? Colors.white
-            : h == 1
-            ? const Color(0xFF2FA36B)
-            : color;
-        face([
-          point(i, j, h),
-          point(i + 1, j, h),
-          point(i + 1, j + 1, h),
-          point(i, j + 1, h),
-        ], shade(base, Colors.white, .16));
-        face([
-          point(i, j + 1, h),
-          point(i + 1, j + 1, h),
-          point(i + 1, j + 1, 0),
-          point(i, j + 1, 0),
-        ], shade(base, Colors.black, .18));
-        face([
-          point(i + 1, j + 1, h),
-          point(i + 1, j, h),
-          point(i + 1, j, 0),
-          point(i + 1, j + 1, 0),
-        ], shade(base, Colors.black, .38));
+    void peak(double x, double base, double half, double height) {
+      final top = at(x, base - height);
+      final west = at(x - half, base);
+      final south = at(x + half * .08, base + half * .34);
+      final east = at(x + half, base);
+      shape([top, west, south], soft(color, Colors.white, .12));
+      shape([top, south, east], soft(color, Colors.black, .22));
+
+      // Jagged snow that follows both faces.
+      Offset down(Offset to, double t) => Offset.lerp(top, to, t)!;
+      shape([
+        top,
+        down(west, .36),
+        down(Offset.lerp(west, south, .45)!, .27),
+        down(south, .42),
+      ], soft(Colors.white));
+      shape([
+        top,
+        down(south, .42),
+        down(Offset.lerp(south, east, .5)!, .26),
+        down(east, .35),
+      ], soft(const Color(0xFFD5DDF2)));
+    }
+
+    final mirror = variant.isOdd ? -1.0 : 1.0;
+    peak(-.34 * mirror, -.04, .4, .72);
+    peak(.18 * mirror, .02, .56, 1.12);
+
+    void tree(double x, double y, double s) {
+      shape([
+        at(x - .016, y),
+        at(x + .016, y),
+        at(x + .016, y + s * .3),
+        at(x - .016, y + s * .3),
+      ], soft(soil, Colors.black, .2));
+      for (var i = 0; i < 2; i++) {
+        final base = y - i * s * .38;
+        final wide = s * (.42 - i * .1);
+        final tip = at(x, base - s * .7);
+        shape([tip, at(x - wide, base), at(x, base + s * .1)], soft(grass));
+        shape([
+          tip,
+          at(x, base + s * .1),
+          at(x + wide, base),
+        ], soft(grass, Colors.black, .35));
       }
     }
+
+    tree(-.62 * mirror, .06, .24);
+    tree(-.38 * mirror, .2, .3);
+    tree(.66 * mirror, .08, .22);
+
+    // A small cloud drifting past the summit.
+    final cloud = Paint()..color = soft(Colors.white);
+    final x = -.62 * mirror;
+    canvas.drawCircle(at(x, -.78), r * .1, cloud);
+    canvas.drawCircle(at(x + .13, -.83), r * .13, cloud);
+    canvas.drawCircle(at(x + .27, -.77), r * .09, cloud);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromPoints(at(x - .1, -.8), at(x + .36, -.68)),
+        Radius.circular(r * .06),
+      ),
+      cloud,
+    );
   }
 
   @override
