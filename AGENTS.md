@@ -64,3 +64,14 @@ This section replaces older statements above about static XP, sample cards, plac
 - Git: commit, push, and release only after the user has tested the demo and says so.
 - 2026-12-08: app renamed razybot, Android package `com.razybot`. Lesson documents (`lib/data/guides.dart`) and a dark redesign (`lib/theme.dart`) added; released as pre-release `v0.3.0-demo`. Project goal: teach Discord bots with connectable blocks, with code copy and later local bot running (not built yet).
 - 2026-12-08: block builder tab (`lib/data/blocks.dart`, `lib/pages/builder_page.dart`) generates Python/JavaScript with a copy button; released as `v0.4.0-demo`. Blocks are not saved, and generated code has not been run against a real bot.
+
+## Status at end of 2026-12-08 (v0.20.0-demo)
+
+This section replaces older status statements above.
+
+- Lessons: Python 17 plus chapter 0, JavaScript 11, read one step at a time. Placement check after first sign-in.
+- Bots: drag-and-drop blocks that generate Python/JavaScript; a discord.py editor that runs inside the app (Chaquopy, Python 3.11) with a foreground service and notification.
+- Accounts: Firebase email login, progress in Firestore `users/{uid}` (rules in `firestore.rules`). `android/app/google-services.json` is gitignored; get it from the Firebase console. Google and Facebook sign-in are not configured.
+- Building needs Python 3.11 (`py -3.11`). `tool/gen_api.py` regenerates `assets/discord_api.json`.
+- Tested on an emulator up to v0.19.0. Not tested: v0.20.0 on a device, a bot with a real token, password change, a real phone.
+- Release only when the user says. Never open or commit `token,git.txt`.
