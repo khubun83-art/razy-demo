@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:razybot/data/admin_stats.dart';
 import 'package:razybot/data/courses.dart';
 import 'package:razybot/pages/admin_page.dart';
+import 'package:razybot/widgets/bar_chart.dart';
 import 'package:razybot/pages/profile_page.dart';
 import 'package:razybot/pages/survey_page.dart';
 import 'package:razybot/state/progress.dart';
@@ -63,7 +64,7 @@ void main() {
   });
 
   testWidgets('the admin page shows the numbers', (tester) async {
-    tester.view.physicalSize = const Size(360, 740);
+    tester.view.physicalSize = const Size(360, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -108,11 +109,12 @@ void main() {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final sent = <(int, String)>[];
+    final sent = <(int, String, String)>[];
     await tester.pumpWidget(
       MaterialApp(
         home: SurveyPage(
-          submit: (rating, comment) async => sent.add((rating, comment)),
+          submit: (rating, kind, comment) async =>
+              sent.add((rating, kind, comment)),
         ),
       ),
     );
@@ -122,10 +124,11 @@ void main() {
     expect(find.textContaining('เลือกดาว'), findsOneWidget);
 
     await tester.tap(find.byTooltip('4 ดาว'));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'แจ้งบั๊ก'));
     await tester.enterText(find.byType(TextField), 'ใช้ง่าย');
     await tester.tap(find.text('ส่งความเห็น'));
     await tester.pumpAndSettle();
-    expect(sent, [(4, 'ใช้ง่าย')]);
+    expect(sent, [(4, 'bug', 'ใช้ง่าย')]);
     expect(find.textContaining('ขอบคุณ'), findsOneWidget);
   });
 
@@ -157,5 +160,115 @@ void main() {
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(progress.showInRanking, isFalse);
+  });
+  test('answers are counted by kind and learners by XP', () {
+    final stats = AdminStats.from(
+      [
+        {
+          'xp': 10,
+          'lessons': 1,
+          'courses': {'python': 1},
+        },
+        {
+          'xp': 60,
+          'lessons': 1,
+          'courses': {'python': 1},
+        },
+        {
+          'xp': 150,
+          'lessons': 1,
+          'courses': {'python': 1},
+        },
+        {
+          'xp': 300,
+          'lessons': 1,
+          'courses': {'python': 1},
+        },
+        {
+          'xp': 900,
+          'lessons': 1,
+          'courses': {'python': 1},
+        },
+        {
+          'xp': 99,
+          'lessons': 1,
+          'courses': {'python': 1},
+        },
+      ],
+      [
+        {'rating': 2, 'comment': 'แอปค้าง', 'kind': 'bug', 'at': '2026-12-09'},
+        {
+          'rating': 5,
+          'comment': 'เพิ่มด่าน',
+          'kind': 'suggestion',
+          'at': '2026-12-08',
+        },
+        {'rating': 4, 'comment': 'ชอบมาก', 'at': '2026-12-07'},
+      ],
+      DateTime(2026, 12, 9),
+    );
+    expect(stats.xpBuckets, [1, 2, 1, 1, 1]);
+    expect(stats.kindCounts, {
+      'suggestion': 1,
+      'bug': 1,
+      'praise': 0,
+      'other': 1,
+    });
+    expect(stats.comments.first.kind, 'bug');
+    expect(stats.comments.last.kind, 'other');
+  });
+
+  testWidgets('a bar chart labels every bar', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: BarChart(
+            labels: ['ก', 'ข', 'ค'],
+            values: [3, 0, 6],
+            unit: 'คน',
+          ),
+        ),
+      ),
+    );
+    expect(find.text('ก'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget);
+    expect(find.byTooltip('ค: 6 คน'), findsOneWidget);
+    expect(find.byTooltip('ข: 0 คน'), findsOneWidget);
+  });
+
+  testWidgets('the admin page filters comments by kind', (tester) async {
+    tester.view.physicalSize = const Size(360, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminPage(
+          load: () async => AdminStats.from([], [
+            {
+              'rating': 2,
+              'comment': 'แอปค้าง',
+              'kind': 'bug',
+              'at': '2026-12-09',
+            },
+            {
+              'rating': 5,
+              'comment': 'เพิ่มด่านเยอะ ๆ',
+              'kind': 'suggestion',
+              'at': '2026-12-08',
+            },
+          ], DateTime(2026, 12, 9)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('แอปค้าง'), 200);
+    expect(find.text('เพิ่มด่านเยอะ ๆ'), findsOneWidget);
+
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'แจ้งบั๊ก'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'แจ้งบั๊ก'));
+    await tester.pumpAndSettle();
+    expect(find.text('แอปค้าง'), findsOneWidget);
+    expect(find.text('เพิ่มด่านเยอะ ๆ'), findsNothing);
   });
 }

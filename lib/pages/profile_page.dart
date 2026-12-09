@@ -282,12 +282,12 @@ class _ProfilePageState extends State<ProfilePage> {
           if (user != null)
             _setting(
               Icons.sentiment_satisfied_rounded,
-              'ให้คะแนนความพึงพอใจ',
+              'ให้คะแนนและส่งความเห็น',
               () => Navigator.of(context).push(
                 SmoothPageRoute(
                   SurveyPage(
-                    submit: (rating, comment) =>
-                        submitSurvey(user.uid, rating, comment),
+                    submit: (rating, kind, comment) =>
+                        submitSurvey(user.uid, rating, kind, comment),
                   ),
                 ),
               ),

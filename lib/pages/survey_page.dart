@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/admin_stats.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 
@@ -7,7 +8,7 @@ import '../widgets/primary_button.dart';
 class SurveyPage extends StatefulWidget {
   const SurveyPage({super.key, required this.submit});
 
-  final Future<void> Function(int rating, String comment) submit;
+  final Future<void> Function(int rating, String kind, String comment) submit;
 
   @override
   State<SurveyPage> createState() => _SurveyPageState();
@@ -16,6 +17,7 @@ class SurveyPage extends StatefulWidget {
 class _SurveyPageState extends State<SurveyPage> {
   final _comment = TextEditingController();
   int _rating = 0;
+  String _kind = 'suggestion';
   bool _sent = false;
   bool _busy = false;
   String? _error;
@@ -36,7 +38,7 @@ class _SurveyPageState extends State<SurveyPage> {
       _error = null;
     });
     try {
-      await widget.submit(_rating, _comment.text.trim());
+      await widget.submit(_rating, _kind, _comment.text.trim());
       if (mounted) setState(() => _sent = true);
     } catch (_) {
       if (mounted) {
@@ -99,12 +101,26 @@ class _SurveyPageState extends State<SurveyPage> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                const Text('เรื่องที่อยากบอก'),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final entry in feedbackKinds.entries)
+                      ChoiceChip(
+                        label: Text(entry.value),
+                        selected: _kind == entry.key,
+                        onSelected: (_) => setState(() => _kind = entry.key),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: _comment,
                   maxLines: 4,
                   maxLength: 300,
                   decoration: const InputDecoration(
-                    hintText: 'อยากให้ปรับปรุงอะไร หรือชอบตรงไหน (ไม่บังคับ)',
+                    hintText: 'เล่ารายละเอียด เช่น เจอบั๊กที่หน้าไหน หรืออยากได้อะไรเพิ่ม (ไม่บังคับ)',
                     border: OutlineInputBorder(),
                   ),
                 ),

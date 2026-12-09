@@ -14,10 +14,12 @@ Future<void> publishStats(String uid, Map<String, dynamic> stats) async {
   }
 }
 
-/// Admins are the people with a document in `admins`, made in the console.
+/// Whether the signed-in learner may read everyone's numbers. The rules decide
+/// who that is, so this simply tries a read and sees whether it is allowed.
 Future<bool> isAdmin(String uid) async {
   try {
-    return (await _db.collection('admins').doc(uid).get()).exists;
+    await _db.collection('stats').limit(1).get();
+    return true;
   } catch (_) {
     return false;
   }
@@ -33,9 +35,14 @@ Future<AdminStats> loadAdminStats() async {
   );
 }
 
-Future<void> submitSurvey(String uid, int rating, String comment) =>
-    _db.collection('surveys').doc(uid).set({
-      'rating': rating,
-      'comment': comment.length > 300 ? comment.substring(0, 300) : comment,
-      'at': DateTime.now().toIso8601String(),
-    });
+Future<void> submitSurvey(
+  String uid,
+  int rating,
+  String kind,
+  String comment,
+) => _db.collection('surveys').doc(uid).set({
+  'rating': rating,
+  'kind': kind,
+  'comment': comment.length > 300 ? comment.substring(0, 300) : comment,
+  'at': DateTime.now().toIso8601String(),
+});

@@ -18,10 +18,22 @@ Map<String, dynamic> statsFrom(Map<String, dynamic> progress) {
   };
 }
 
+/// Kinds of feedback, in the order they are shown.
+const feedbackKinds = {
+  'suggestion': 'คำแนะนำ',
+  'bug': 'แจ้งบั๊ก',
+  'praise': 'คำชม',
+  'other': 'อื่น ๆ',
+};
+
+/// Learner XP ranges used by the admin's chart.
+const xpBucketLabels = ['0-49', '50-99', '100-199', '200-499', '500+'];
+
 class SurveyComment {
-  const SurveyComment(this.rating, this.text, this.at);
+  const SurveyComment(this.rating, this.text, this.at, [this.kind = 'other']);
 
   final int rating;
+  final String kind;
   final String text;
   final String at;
 }
@@ -38,6 +50,8 @@ class AdminStats {
     required this.averageRating,
     required this.ratingCounts,
     required this.comments,
+    required this.kindCounts,
+    required this.xpBuckets,
   });
 
   factory AdminStats.from(
@@ -73,6 +87,11 @@ class AdminStats {
     for (final r in ratings) {
       counts[r - 1]++;
     }
+    String kindOf(Map<String, dynamic> s) {
+      final kind = s['kind'];
+      return feedbackKinds.containsKey(kind) ? kind as String : 'other';
+    }
+
     final comments = [
       for (final s in surveys)
         if (((s['comment'] as String?) ?? '').trim().isNotEmpty)
@@ -80,8 +99,26 @@ class AdminStats {
             number(s, 'rating'),
             (s['comment'] as String).trim(),
             (s['at'] as String?) ?? '',
+            kindOf(s),
           ),
     ]..sort((a, b) => b.at.compareTo(a.at));
+    final kinds = {for (final k in feedbackKinds.keys) k: 0};
+    for (final s in surveys) {
+      kinds.update(kindOf(s), (n) => n + 1);
+    }
+    final buckets = List.filled(5, 0);
+    for (final l in learners) {
+      final xp = number(l, 'xp');
+      buckets[xp < 50
+          ? 0
+          : xp < 100
+          ? 1
+          : xp < 200
+          ? 2
+          : xp < 500
+          ? 3
+          : 4]++;
+    }
     return AdminStats(
       learners: learners.length,
       totalXp: learners.fold(0, (a, l) => a + number(l, 'xp')),
@@ -94,6 +131,8 @@ class AdminStats {
           : ratings.fold(0, (a, b) => a + b) / ratings.length,
       ratingCounts: counts,
       comments: comments,
+      kindCounts: kinds,
+      xpBuckets: buckets,
     );
   }
 
@@ -106,6 +145,8 @@ class AdminStats {
   final double? averageRating;
   final List<int> ratingCounts;
   final List<SurveyComment> comments;
+  final Map<String, int> kindCounts;
+  final List<int> xpBuckets;
 
   double get averageXp => learners == 0 ? 0 : totalXp / learners;
 }
