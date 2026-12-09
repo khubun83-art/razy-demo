@@ -159,6 +159,9 @@ class ActionBlock {
 }
 
 /// Every block in a list, including those inside if/else branches.
+Iterable<ActionBlock> allActions(Iterable<ActionBlock> actions) =>
+    _all(actions);
+
 Iterable<ActionBlock> _all(Iterable<ActionBlock> actions) =>
     actions.expand((a) => [a, ..._all(a.then), ..._all(a.otherwise)]);
 

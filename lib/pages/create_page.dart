@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
+import '../data/challenges.dart';
+import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
 import 'builder_page.dart';
+import 'challenges_page.dart';
 import 'run_page.dart';
 
 /// The "make a bot" tab: choose blocks or code, each on its own page.
@@ -39,6 +42,15 @@ class _CreatePageState extends State<CreatePage> {
             body: SafeArea(child: BuilderPage(blocks: _blocks)),
           ),
         ),
+      ),
+      const SizedBox(height: 18),
+      _choice(
+        icon: Icons.emoji_events_rounded,
+        color: const Color(0xFF0F766E),
+        title: 'ด่านฝึกต่อบล็อก',
+        text:
+            'ทำแล้ว ${ProgressScope.of(context).challengesDone}/${challenges.length} ด่าน ได้ XP ทุกด่าน',
+        onTap: () => _open(const ChallengesPage()),
       ),
       const SizedBox(height: 18),
       _choice(

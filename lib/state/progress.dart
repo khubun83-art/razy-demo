@@ -146,6 +146,21 @@ class LearnerProgress extends ChangeNotifier {
   String? _avatar;
   String? get avatar => _avatar;
 
+  /// Block-building stages the learner has passed.
+  final Set<String> _challenges = {};
+  static const challengeXp = 15;
+
+  bool isChallengeDone(String id) => _challenges.contains(id);
+  int get challengesDone => _challenges.length;
+
+  /// Marks a stage passed and returns the XP earned: only the first time.
+  int completeChallenge(String id) {
+    if (!_challenges.add(id)) return 0;
+    _xp += challengeXp;
+    _changed();
+    return challengeXp;
+  }
+
   /// Whether this learner's name and XP are shared in the ranking.
   bool _showInRanking = true;
   bool get showInRanking => _showInRanking;
@@ -340,6 +355,7 @@ class LearnerProgress extends ChangeNotifier {
     _avatar = null;
     _photo = null;
     _showInRanking = true;
+    _challenges.clear();
   }
 
   void _changed() {
@@ -358,6 +374,7 @@ class LearnerProgress extends ChangeNotifier {
     'read': _read.toList(),
     'theme': _themeMode.name,
     'avatar': _avatar,
+    'challenges': _challenges.toList(),
     'showInRanking': _showInRanking,
     if (_photo != null) 'photo': base64Encode(_photo!),
     'completed': {
@@ -374,6 +391,11 @@ class LearnerProgress extends ChangeNotifier {
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
     _avatar = data['avatar'] as String?;
+    _challenges
+      ..clear()
+      ..addAll([
+        for (final id in data['challenges'] as List? ?? []) id as String,
+      ]);
     _showInRanking = data['showInRanking'] as bool? ?? true;
     final photo = data['photo'];
     _photo = photo is String ? base64Decode(photo) : null;
