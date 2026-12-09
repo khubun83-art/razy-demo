@@ -1,5 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import 'data/app_fonts.dart';
+
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -50,12 +53,13 @@ class _MyAppState extends State<MyApp> {
   }
 
   ThemeData _theme(Brightness brightness) {
+    final font = appFontById(_progress.font);
     final colors = brightness == Brightness.dark
         ? AppPalette.dark
         : AppPalette.light;
     final base = ThemeData(
       useMaterial3: true,
-      fontFamily: 'Sarabun',
+      fontFamily: font.body,
       scaffoldBackgroundColor: colors.background,
       appBarTheme: AppBarTheme(
         backgroundColor: colors.background,
@@ -82,7 +86,8 @@ class _MyAppState extends State<MyApp> {
       ),
     );
     // Titles and buttons keep the rounder Mitr; reading text is Sarabun.
-    TextStyle? mitr(TextStyle? style) => style?.copyWith(fontFamily: 'Mitr');
+    TextStyle? mitr(TextStyle? style) =>
+        style?.copyWith(fontFamily: font.heading);
     final text = base.textTheme;
     return base.copyWith(
       textTheme: text.copyWith(

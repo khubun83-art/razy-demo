@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 
+import '../data/app_fonts.dart';
 import '../data/avatar_image.dart';
 import '../data/shop.dart';
 import '../widgets/avatar_frame.dart';
@@ -153,6 +154,37 @@ class _ProfilePageState extends State<ProfilePage> {
     if (picked != null) {
       progress.setReminder(minutes: picked.hour * 60 + picked.minute);
     }
+  }
+
+  Future<void> _pickFont(LearnerProgress progress) async {
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final f in appFonts)
+              ListTile(
+                key: ValueKey('font-${f.id}'),
+                selected: f.id == progress.font,
+                leading: Icon(
+                  f.id == progress.font
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                ),
+                title: Text(
+                  'สร้างบอทดิสคอร์ด',
+                  style: TextStyle(fontFamily: f.heading, fontSize: 18),
+                ),
+                subtitle: Text(f.name, style: TextStyle(fontFamily: f.body)),
+                onTap: () => Navigator.pop(context, f.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (id != null) progress.setFont(id);
   }
 
   Future<void> _pickAvatar(LearnerProgress progress) async {
@@ -397,6 +429,11 @@ class _ProfilePageState extends State<ProfilePage> {
               selected: {progress.themeMode},
               onSelectionChanged: (v) => progress.setThemeMode(v.first),
             ),
+          ),
+          _setting(
+            Icons.text_fields_rounded,
+            'รูปแบบตัวอักษร: ${appFontById(progress.font).name}',
+            () => _pickFont(progress),
           ),
           _setting(Icons.help_outline_rounded, 'คำแนะนำการใช้งาน', () {
             final navigator = Navigator.of(context);

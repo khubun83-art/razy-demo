@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../data/app_fonts.dart';
 import '../data/blocks.dart';
 import '../data/courses.dart';
 import '../data/shop.dart';
@@ -184,6 +185,17 @@ class LearnerProgress extends ChangeNotifier {
   final Map<String, Set<String>> _completed = {};
 
   ThemeMode _themeMode = ThemeMode.system;
+  String _font = 'mix';
+
+  /// Id of the chosen look for the Thai text (see appFonts).
+  String get font => _font;
+
+  void setFont(String id) {
+    if (_font == id) return;
+    _font = id;
+    _changed();
+  }
+
   ThemeMode get themeMode => _themeMode;
 
   /// Id of the chosen profile picture, or null for the initial letter.
@@ -578,6 +590,7 @@ class LearnerProgress extends ChangeNotifier {
     _startAt.clear();
     _read.clear();
     _themeMode = ThemeMode.system;
+    _font = 'mix';
     _avatar = null;
     _photo = null;
     _showInRanking = true;
@@ -616,6 +629,7 @@ class LearnerProgress extends ChangeNotifier {
     'startAt': Map<String, int>.of(_startAt),
     'read': _read.toList(),
     'theme': _themeMode.name,
+    'font': _font,
     'avatar': _avatar,
     'soundOn': _soundOn,
     'vibrationOn': _vibrationOn,
@@ -696,6 +710,7 @@ class LearnerProgress extends ChangeNotifier {
     _photo = photo is String ? base64Decode(photo) : null;
     _themeMode =
         ThemeMode.values.asNameMap()[data['theme']] ?? ThemeMode.system;
+    _font = appFontById(data['font'] as String?).id;
     _startAt.clear();
     _read
       ..clear()
