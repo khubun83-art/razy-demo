@@ -403,6 +403,114 @@ bot.setup_hook = setup_hook''',
       [(r'setup_hook', r'เตรียมของก่อนเริ่ม')],
     ),
   ],
+  'py-data': [
+    GuideSection(
+      r'dict เก็บข้อมูลเป็นคู่',
+      r'dict จับคู่ "คีย์" กับ "ค่า" ใช้เก็บคะแนนของสมาชิกแต่ละคนได้',
+      r'''scores = {}
+scores["123"] = scores.get("123", 0) + 1
+print(scores)''',
+      [
+        (r'{}', r'dict ว่าง'),
+        (r'scores.get("123", 0)', r'อ่านค่า ถ้ายังไม่มีให้ใช้ 0'),
+        (r'+ 1', r'เพิ่มคะแนนทีละหนึ่ง'),
+      ],
+    ),
+    GuideSection(
+      r'บันทึกลงไฟล์ JSON',
+      r'ข้อมูลใน dict หายเมื่อปิดบอท ถ้าอยากให้อยู่ต่อต้องเขียนลงไฟล์ คีย์ต้องเป็นข้อความ จึงใช้ str(member.id)',
+      r'''import json
+
+with open("scores.json", "w") as f:
+    json.dump(scores, f)
+
+with open("scores.json") as f:
+    scores = json.load(f)''',
+      [
+        (r'"w"', r'เปิดไฟล์เพื่อเขียน'),
+        (r'json.dump', r'เขียน dict ลงไฟล์'),
+        (r'json.load', r'อ่านไฟล์กลับมาเป็น dict'),
+      ],
+    ),
+  ],
+  'py-project-welcome': [
+    GuideSection(
+      r'เตรียมสิทธิ์ให้เห็นสมาชิกใหม่',
+      r'ต้องเปิด Server Members Intent ทั้งใน Developer Portal (หน้า Bot) และในโค้ด',
+      r'''intents = discord.Intents.default()
+intents.members = True
+bot = commands.Bot(command_prefix="!", intents=intents)''',
+      [
+        (r'intents.members = True', r'ขอรับข้อมูลสมาชิก'),
+        (r'Intents.default()', r'ชุดสิทธิ์พื้นฐาน'),
+      ],
+    ),
+    GuideSection(
+      r'ทักสมาชิกใหม่',
+      r'on_member_join ทำงานทุกครั้งที่มีคนเข้าเซิร์ฟเวอร์ ส่งข้อความไปที่ห้องระบบ (ถ้าเซิร์ฟเวอร์ไม่ได้ตั้งห้องไว้ ค่าจะเป็น None ควรเช็กก่อนส่ง)',
+      r'''@bot.event
+async def on_member_join(member):
+    channel = member.guild.system_channel
+    if channel:
+        await channel.send(f"ยินดีต้อนรับ {member.mention}")''',
+      [
+        (r'member.guild', r'เซิร์ฟเวอร์ที่สมาชิกเข้ามา'),
+        (r'system_channel', r'ห้องระบบ'),
+        (r'member.mention', r'แท็กชื่อสมาชิก'),
+      ],
+    ),
+  ],
+  'py-project-levels': [
+    GuideSection(
+      r'ให้ XP ทุกข้อความ',
+      r'ใช้ on_message เพิ่ม XP ให้ผู้ส่ง อย่านับข้อความของบอท และอย่าลืมส่งต่อให้คำสั่งทำงาน',
+      r'''xp = {}
+
+@bot.event
+async def on_message(message):
+    if message.author.bot:
+        return
+    xp[message.author.id] = xp.get(message.author.id, 0) + 5
+    await bot.process_commands(message)''',
+      [
+        (r'message.author.bot', r'เป็นจริงถ้าผู้ส่งเป็นบอท'),
+        (r'return', r'จบฟังก์ชันทันที'),
+        (r'process_commands', r'ให้คำสั่ง ! ทำงานต่อ'),
+      ],
+    ),
+    GuideSection(
+      r'คำนวณเลเวล',
+      r'หาเลเวลจาก XP ด้วยการหารเอาจำนวนเต็ม',
+      r'''@bot.command()
+async def level(ctx):
+    points = xp.get(ctx.author.id, 0)
+    await ctx.send(f"เลเวล {points // 100 + 1} ({points} XP)")''',
+      [(r'//', r'หารแล้วตัดทศนิยม'), (r'+ 1', r'เริ่มนับจากเลเวล 1')],
+    ),
+  ],
+  'py-project-game': [
+    GuideSection(
+      r'เกมทายเลข',
+      r'สุ่มเลขลับไว้ครั้งเดียว แล้วให้ผู้เล่นทายด้วยคำสั่ง ถ้าทายถูกให้สุ่มเลขใหม่เพื่อเริ่มรอบถัดไป',
+      r'''import random
+
+secret = random.randint(1, 10)
+
+@bot.command()
+async def guess(ctx, number: int):
+    global secret
+    if number == secret:
+        await ctx.send("ถูกต้อง!")
+        secret = random.randint(1, 10)
+    else:
+        await ctx.send("ผิด ลองใหม่")''',
+      [
+        (r'random.randint(1, 10)', r'สุ่มจำนวนเต็ม 1 ถึง 10'),
+        (r'number: int', r'แปลงที่ผู้เล่นพิมพ์เป็นตัวเลข'),
+        (r'global secret', r'บอกว่าจะแก้ตัวแปรนอกฟังก์ชัน'),
+      ],
+    ),
+  ],
   'py-forms': [
     GuideSection(
       r'เมนูเลือก',
@@ -585,6 +693,139 @@ await channel.send({ content: "ลองกด", components: [row] });''',
   await interaction.reply({ content: "กดแล้ว", flags: MessageFlags.Ephemeral });
 });''',
       [(r'isButton', r'เป็นการกดปุ่มไหม')],
+    ),
+  ],
+  'js-forms': [
+    GuideSection(
+      r'เมนูเลือก',
+      r'สร้างเมนู ใส่ในแถว แล้วส่งไปกับข้อความ เมื่อเลือกจะมา interaction',
+      r'''const menu = new StringSelectMenuBuilder()
+  .setCustomId("color")
+  .setPlaceholder("เลือกสี")
+  .addOptions({ label: "แดง", value: "red" }, { label: "ฟ้า", value: "blue" });
+const row = new ActionRowBuilder().addComponents(menu);
+await channel.send({ content: "เลือกเลย", components: [row] });
+
+// เมื่อมีคนเลือก
+if (interaction.isStringSelectMenu()) {
+  await interaction.reply(interaction.values[0]);
+}''',
+      [
+        (r'addOptions', r'ตัวเลือกในเมนู'),
+        (r'values[0]', r'ค่าที่ผู้ใช้เลือก'),
+      ],
+    ),
+    GuideSection(
+      r'ฟอร์ม',
+      r'Modal เปิดได้จาก interaction เท่านั้น ช่องกรอกต้องอยู่ในแถวของตัวเอง',
+      r'''const modal = new ModalBuilder().setCustomId("report").setTitle("แจ้งปัญหา");
+const input = new TextInputBuilder()
+  .setCustomId("detail").setLabel("รายละเอียด").setStyle(TextInputStyle.Paragraph);
+modal.addComponents(new ActionRowBuilder().addComponents(input));
+await interaction.showModal(modal);
+
+// เมื่อกดส่ง
+if (interaction.isModalSubmit()) {
+  const text = interaction.fields.getTextInputValue("detail");
+  await interaction.reply({ content: "รับแล้ว", flags: MessageFlags.Ephemeral });
+}''',
+      [
+        (r'showModal', r'เปิดฟอร์ม'),
+        (r'isModalSubmit', r'เป็นการกดส่งฟอร์มไหม'),
+        (r'getTextInputValue', r'อ่านค่าที่กรอก'),
+      ],
+    ),
+  ],
+  'js-data': [
+    GuideSection(
+      r'object เก็บข้อมูลเป็นคู่',
+      r'object จับคู่ "คีย์" กับ "ค่า" ใช้เก็บคะแนนของสมาชิกแต่ละคนได้',
+      r'''const scores = {};
+scores["123"] = (scores["123"] ?? 0) + 1;
+console.log(scores);''',
+      [(r'{}', r'object ว่าง'), (r'??', r'ถ้าไม่มีค่า ให้ใช้ค่าทางขวา')],
+    ),
+    GuideSection(
+      r'บันทึกลงไฟล์ JSON',
+      r'ข้อมูลหายเมื่อปิดบอท ถ้าอยากให้อยู่ต่อต้องเขียนลงไฟล์',
+      r'''const fs = require("node:fs");
+
+fs.writeFileSync("scores.json", JSON.stringify(scores));
+
+const data = JSON.parse(fs.readFileSync("scores.json", "utf8"));''',
+      [
+        (r'JSON.stringify', r'แปลง object เป็นข้อความ'),
+        (r'JSON.parse', r'แปลงข้อความกลับเป็น object'),
+        (r'writeFileSync', r'เขียนไฟล์'),
+      ],
+    ),
+  ],
+  'js-project-welcome': [
+    GuideSection(
+      r'เตรียมสิทธิ์ให้เห็นสมาชิกใหม่',
+      r'ต้องเปิด Server Members Intent ทั้งใน Developer Portal (หน้า Bot) และในโค้ด',
+      r'''const client = new Client({
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
+});''',
+      [(r'GuildMembers', r'ขอรับข้อมูลสมาชิก')],
+    ),
+    GuideSection(
+      r'ทักสมาชิกใหม่',
+      r'GuildMemberAdd ทำงานทุกครั้งที่มีคนเข้าเซิร์ฟเวอร์ ส่งข้อความไปที่ห้องระบบ (ถ้าไม่ได้ตั้งไว้จะเป็น null ควรเช็กก่อน)',
+      r'''client.on(Events.GuildMemberAdd, async (member) => {
+  const channel = member.guild.systemChannel;
+  if (channel) await channel.send(`ยินดีต้อนรับ ${member}`);
+});''',
+      [
+        (r'member.guild', r'เซิร์ฟเวอร์ที่สมาชิกเข้ามา'),
+        (r'systemChannel', r'ห้องระบบ'),
+        (r'${member}', r'แท็กชื่อสมาชิก'),
+      ],
+    ),
+  ],
+  'js-project-levels': [
+    GuideSection(
+      r'ให้ XP ทุกข้อความ',
+      r'ต้องเปิด Message Content Intent ทั้งในโค้ดและใน Developer Portal แล้วใช้ MessageCreate เพิ่ม XP ให้ผู้ส่ง อย่านับข้อความของบอท',
+      r'''const xp = {};
+
+client.on(Events.MessageCreate, (message) => {
+  if (message.author.bot) return;
+  const id = message.author.id;
+  xp[id] = (xp[id] ?? 0) + 5;
+});''',
+      [
+        (r'message.author.bot', r'เป็นจริงถ้าผู้ส่งเป็นบอท'),
+        (r'?? 0', r'ถ้ายังไม่มี XP เริ่มที่ 0'),
+      ],
+    ),
+    GuideSection(
+      r'คำนวณเลเวล',
+      r'หาเลเวลจาก XP ด้วยการหารแล้วตัดทศนิยม',
+      r'''const points = xp[message.author.id] ?? 0;
+const level = Math.floor(points / 100) + 1;''',
+      [(r'Math.floor', r'ตัดทศนิยมทิ้ง'), (r'+ 1', r'เริ่มนับจากเลเวล 1')],
+    ),
+  ],
+  'js-project-game': [
+    GuideSection(
+      r'เกมทายเลข',
+      r'สุ่มเลขลับไว้ครั้งเดียวนอกฟังก์ชัน แล้วให้ผู้เล่นทายด้วย /guess ถ้าทายถูกให้สุ่มเลขใหม่',
+      r'''let secret = Math.floor(Math.random() * 10) + 1;
+
+// ในตัวรับ slash command ชื่อ guess
+const n = interaction.options.getInteger("number");
+if (n === secret) {
+  await interaction.reply("ถูกต้อง!");
+  secret = Math.floor(Math.random() * 10) + 1;
+} else {
+  await interaction.reply("ผิด ลองใหม่");
+}''',
+      [
+        (r'Math.random()', r'ได้เลขทศนิยม 0 ถึงน้อยกว่า 1'),
+        (r'getInteger', r'อ่านตัวเลขที่ผู้เล่นพิมพ์'),
+        (r'let secret', r'ใช้ let เพราะค่าเปลี่ยนได้'),
+      ],
     ),
   ],
   'js-roles': [

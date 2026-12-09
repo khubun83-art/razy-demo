@@ -822,6 +822,213 @@ ____ ValueError:
         ),
       ],
     ),
+    Lesson(
+      id: 'py-data',
+      title: 'เก็บข้อมูลสมาชิก',
+      subtitle: 'dict และไฟล์ JSON',
+      icon: Icons.storage_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: r'จะเก็บคะแนนของสมาชิกแต่ละคน ควรใช้ชนิดข้อมูลไหน',
+          options: [r'dict (ชื่อคู่ค่า)', r'int', r'bool', r'str'],
+          answer: 0,
+          explanation: r'dict เก็บเป็นคู่ เช่น รหัสสมาชิก → คะแนน',
+        ),
+        FillExercise(
+          prompt: r'เพิ่มคะแนนทีละ 1 ถ้ายังไม่มีให้เริ่มที่ 0',
+          code: r'scores["123"] = scores.____("123", 0) + 1',
+          options: [r'get', r'add', r'find', r'read'],
+          answer: r'get',
+          explanation: r'get(คีย์, ค่าเริ่มต้น) ไม่พังถ้ายังไม่มีคีย์นั้น',
+        ),
+        ChoiceExercise(
+          prompt: r'ทำไมต้องใช้ str(member.id) เป็นคีย์ตอนเก็บลงไฟล์ JSON',
+          options: [
+            r'คีย์ใน JSON ต้องเป็นข้อความ',
+            r'เพื่อให้ไฟล์เล็กลง',
+            r'เพราะ id เป็นความลับ',
+            r'ไม่จำเป็นเลย',
+          ],
+          answer: 0,
+          explanation:
+              r'ถ้าใช้ตัวเลขเป็นคีย์ ตอนอ่านกลับมาจะกลายเป็นข้อความอยู่ดี',
+        ),
+        ChoiceExercise(
+          prompt: r'ฟังก์ชันไหนบันทึก dict ลงไฟล์ JSON',
+          options: [
+            r'json.dump(data, f)',
+            r'print(data)',
+            r'f.save(data)',
+            r'str(data)',
+          ],
+          answer: 0,
+          explanation: r'json.dump เขียนข้อมูลลงไฟล์ที่เปิดไว้',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดบันทึกคะแนนลงไฟล์',
+          lines: [
+            r'import json',
+            r'with open("scores.json", "w") as f:',
+            r'    json.dump(scores, f)',
+          ],
+          explanation: r'with open(...) ปิดไฟล์ให้เองเมื่อเขียนเสร็จ',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-project-welcome',
+      title: 'โปรเจกต์: บอทต้อนรับ',
+      subtitle: 'ทักสมาชิกใหม่',
+      icon: Icons.waving_hand_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: r'บอทจะเห็นสมาชิกใหม่ ต้องเปิดอะไรใน Developer Portal',
+          options: [
+            r'Server Members Intent',
+            r'Presence Intent',
+            r'Public Bot',
+            r'OAuth2 Code Grant',
+          ],
+          answer: 0,
+          explanation: r'เปิดที่หน้า Bot แล้วกด Save ด้วย',
+        ),
+        FillExercise(
+          prompt: r'เปิดสิทธิ์รับข้อมูลสมาชิกในโค้ด',
+          code: r'intents.____ = True',
+          options: [r'members', r'message_content', r'guilds', r'voice_states'],
+          answer: r'members',
+          explanation: r'ต้องเปิดทั้งในโค้ดและใน Developer Portal',
+        ),
+        FillExercise(
+          prompt: r'ฟังก์ชันที่ทำงานเมื่อมีสมาชิกเข้าเซิร์ฟเวอร์',
+          code: r'async def ____(member):',
+          options: [
+            r'on_member_join',
+            r'on_join',
+            r'on_ready',
+            r'on_member_add',
+          ],
+          answer: r'on_member_join',
+          explanation: r'discord.py เรียกชื่อนี้เมื่อมีคนใหม่เข้ามา',
+        ),
+        ChoiceExercise(
+          prompt: r'หาห้องระบบของเซิร์ฟเวอร์จาก member ใช้อะไร',
+          options: [
+            r'member.guild.system_channel',
+            r'member.channel',
+            r'bot.channel',
+            r'member.system',
+          ],
+          answer: 0,
+          explanation: r'system_channel คือห้องที่ Discord ใช้ประกาศคนเข้าใหม่ (อาจเป็น None ถ้าไม่ได้ตั้งไว้)',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดทักสมาชิกใหม่',
+          lines: [
+            r'@bot.event',
+            r'async def on_member_join(member):',
+            r'    channel = member.guild.system_channel',
+            r'    await channel.send(f"ยินดีต้อนรับ {member.mention}")',
+          ],
+          explanation: r'f-string ใส่ค่าตัวแปรในข้อความด้วย { }',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-project-levels',
+      title: 'โปรเจกต์: บอทเลเวล',
+      subtitle: 'XP จากการพิมพ์',
+      icon: Icons.trending_up_rounded,
+      exercises: [
+        FillExercise(
+          prompt: r'บอทไม่ควรให้ XP กับข้อความของบอทด้วยกัน',
+          code:
+              r'if message.author.____:'
+              '\n'
+              r'    return',
+          options: [r'bot', r'is_bot', r'robot', r'system'],
+          answer: r'bot',
+          explanation: r'message.author.bot เป็นจริงถ้าผู้ส่งเป็นบอท',
+        ),
+        ChoiceExercise(
+          prompt: r'ทุก 100 XP ขึ้น 1 เลเวล (เริ่มที่เลเวล 1) คำนวณอย่างไร',
+          options: [r'xp // 100 + 1', r'xp / 100', r'xp % 100', r'xp * 100'],
+          answer: 0,
+          explanation:
+              r'// หารแล้วตัดทศนิยมทิ้ง เช่น 250 // 100 = 2 จึงเป็นเลเวล 3',
+        ),
+        ChoiceExercise(
+          prompt: r'ถ้าเขียน on_message แล้วลืมเรียก bot.process_commands(message) จะเกิดอะไร',
+          options: [
+            r'คำสั่ง ! ของบอทใช้ไม่ได้',
+            r'บอทปิดตัวเอง',
+            r'ได้ XP สองเท่า',
+            r'ไม่มีอะไรเกิดขึ้น',
+          ],
+          answer: 0,
+          explanation:
+              r'on_message แทนที่ตัวจัดการคำสั่งเดิม จึงต้องส่งต่อให้เอง',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดให้ XP ทุกข้อความ',
+          lines: [
+            r'@bot.event',
+            r'async def on_message(message):',
+            r'    if message.author.bot:',
+            r'        return',
+            r'    xp[message.author.id] = xp.get(message.author.id, 0) + 5',
+            r'    await bot.process_commands(message)',
+          ],
+          explanation: r'ข้ามบอทก่อน แล้วเพิ่ม XP และส่งต่อให้คำสั่งทำงานต่อ',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-project-game',
+      title: 'โปรเจกต์: เกมทายเลข',
+      subtitle: 'random และคำสั่ง guess',
+      icon: Icons.casino_rounded,
+      exercises: [
+        FillExercise(
+          prompt: r'โมดูลสำหรับสุ่มตัวเลข',
+          code: r'import ____',
+          options: [r'random', r'math', r'dice', r'numbers'],
+          answer: r'random',
+          explanation: r'random.randint(1, 10) สุ่มจำนวนเต็ม 1 ถึง 10 (รวม 10)',
+        ),
+        ChoiceExercise(
+          prompt: r'ควรสุ่มเลขลับไว้ที่ไหน เพื่อไม่ให้เปลี่ยนทุกครั้งที่ทาย',
+          options: [
+            r'ตัวแปรนอกฟังก์ชันคำสั่ง ตอนเริ่มเกม',
+            r'ในฟังก์ชัน guess ทุกครั้ง',
+            r'ใน on_ready เท่านั้น แล้วลบทิ้ง',
+            r'ไม่ต้องเก็บ',
+          ],
+          answer: 0,
+          explanation: r'ถ้าสุ่มใหม่ในทุกคำสั่ง ก็ไม่มีทางทายถูกอย่างแน่นอน',
+        ),
+        FillExercise(
+          prompt: r'รับเลขที่ผู้เล่นทายเป็นจำนวนเต็ม',
+          code: r'async def guess(ctx, number: ____):',
+          options: [r'int', r'str', r'number', r'float'],
+          answer: r'int',
+          explanation:
+              r'ใส่ชนิดไว้ discord.py จะแปลงให้ และแจ้ง error ถ้าไม่ใช่ตัวเลข',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดตรวจคำตอบ',
+          lines: [
+            r'@bot.command()',
+            r'async def guess(ctx, number: int):',
+            r'    if number == secret:',
+            r'        await ctx.send("ถูกต้อง!")',
+            r'    else:',
+            r'        await ctx.send("ผิด ลองใหม่")',
+          ],
+          explanation: r'ส่งผลทั้งสองกรณี ผู้เล่นจะได้รู้ว่าทายผิดหรือถูก',
+        ),
+      ],
+    ),
   ],
 );
 
@@ -1330,6 +1537,252 @@ const javascriptCourse = Course(
             r'}',
           ],
           explanation: r'เช่น บอทไม่มีสิทธิ์ Manage Messages',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'js-forms',
+      title: 'เมนูและฟอร์ม',
+      subtitle: 'Select และ Modal',
+      icon: Icons.list_alt_rounded,
+      exercises: [
+        FillExercise(
+          prompt: r'สร้างเมนูเลือกแบบข้อความ',
+          code:
+              r'new ____()'
+              '\n'
+              r'  .setCustomId("color")',
+          options: [
+            r'StringSelectMenuBuilder',
+            r'SelectBuilder',
+            r'MenuBuilder',
+            r'DropdownBuilder',
+          ],
+          answer: r'StringSelectMenuBuilder',
+          explanation: r'เมนูต้องใส่ใน ActionRowBuilder เหมือนปุ่ม',
+        ),
+        ChoiceExercise(
+          prompt: r'อ่านสิ่งที่ผู้ใช้เลือกจากเมนูได้จากอะไร',
+          options: [
+            r'interaction.values[0]',
+            r'interaction.select',
+            r'interaction.content',
+            r'interaction.option',
+          ],
+          answer: 0,
+          explanation: r'values คืนรายการค่าที่เลือก (ต้องเช็ก interaction.isStringSelectMenu() ก่อน)',
+        ),
+        FillExercise(
+          prompt: r'เปิดฟอร์มให้กรอกข้อมูล',
+          code: r'await interaction.____(modal);',
+          options: [r'showModal', r'reply', r'openForm', r'send'],
+          answer: r'showModal',
+          explanation:
+              r'showModal ใช้ได้กับ interaction เช่นจากปุ่มหรือ slash command',
+        ),
+        ChoiceExercise(
+          prompt: r'อ่านข้อความที่ผู้ใช้กรอกในฟอร์ม ใช้อะไร',
+          options: [
+            r'interaction.fields.getTextInputValue("detail")',
+            r'interaction.value',
+            r'modal.text',
+            r'interaction.content',
+          ],
+          answer: 0,
+          explanation: r'ใช้ได้เมื่อ interaction.isModalSubmit() เป็นจริง และ "detail" คือ customId ของช่องกรอก',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'js-data',
+      title: 'เก็บข้อมูลสมาชิก',
+      subtitle: 'object และไฟล์ JSON',
+      icon: Icons.storage_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: r'จะเก็บคะแนนของสมาชิกแต่ละคน ควรใช้อะไร',
+          options: [
+            r'object ที่มีรหัสสมาชิกเป็นคีย์',
+            r'ตัวเลขตัวเดียว',
+            r'boolean',
+            r'ไม่ต้องเก็บ',
+          ],
+          answer: 0,
+          explanation: r'เช่น { "123": 10, "456": 3 }',
+        ),
+        FillExercise(
+          prompt: r'เพิ่มคะแนน ถ้ายังไม่มีให้เริ่มที่ 0',
+          code: r'scores["123"] = (scores["123"] ____ 0) + 1;',
+          options: [r'??', r'&&', r'==', r'=>'],
+          answer: r'??',
+          explanation: r'a ?? b ใช้ b เมื่อ a เป็น undefined หรือ null',
+        ),
+        ChoiceExercise(
+          prompt: r'แปลง object เป็นข้อความเพื่อเขียนลงไฟล์ ใช้อะไร',
+          options: [
+            r'JSON.stringify(scores)',
+            r'JSON.parse(scores)',
+            r'String.json(scores)',
+            r'scores.toFile()',
+          ],
+          answer: 0,
+          explanation: r'JSON.parse ทำย้อนกลับ คือแปลงข้อความเป็น object',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดบันทึกและอ่านไฟล์',
+          lines: [
+            r'const fs = require("node:fs");',
+            r'fs.writeFileSync("scores.json", JSON.stringify(scores));',
+            r'const data = JSON.parse(fs.readFileSync("scores.json", "utf8"));',
+          ],
+          explanation: r'เขียนเป็นข้อความ แล้วอ่านกลับมาแปลงเป็น object',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'js-project-welcome',
+      title: 'โปรเจกต์: บอทต้อนรับ',
+      subtitle: 'ทักสมาชิกใหม่',
+      icon: Icons.waving_hand_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: r'บอทจะเห็นสมาชิกใหม่ ต้องเปิดอะไรใน Developer Portal',
+          options: [
+            r'Server Members Intent',
+            r'Presence Intent',
+            r'Public Bot',
+            r'Message Content Intent',
+          ],
+          answer: 0,
+          explanation: r'เปิดที่หน้า Bot แล้วกด Save ด้วย',
+        ),
+        FillExercise(
+          prompt: r'ขอสิทธิ์รับข้อมูลสมาชิกในโค้ด',
+          code: r'intents: [GatewayIntentBits.____]',
+          options: [r'GuildMembers', r'Members', r'GuildUsers', r'Guilds'],
+          answer: r'GuildMembers',
+          explanation: r'ต้องเปิดทั้งในโค้ดและใน Developer Portal',
+        ),
+        FillExercise(
+          prompt: r'event ที่ทำงานเมื่อมีสมาชิกเข้าเซิร์ฟเวอร์',
+          code: r'client.on(Events.____, async (member) => {',
+          options: [
+            r'GuildMemberAdd',
+            r'MemberJoin',
+            r'UserJoin',
+            r'ClientReady',
+          ],
+          answer: r'GuildMemberAdd',
+          explanation: r'ส่ง member ที่เพิ่งเข้ามาให้ฟังก์ชัน',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดทักสมาชิกใหม่',
+          lines: [
+            r'client.on(Events.GuildMemberAdd, async (member) => {',
+            r'  const channel = member.guild.systemChannel;',
+            r'  if (channel) await channel.send(`ยินดีต้อนรับ ${member}`);',
+            r'});',
+          ],
+          explanation: r'systemChannel อาจเป็น null จึงเช็กก่อนส่ง และ ${member} จะกลายเป็นการแท็กชื่อ',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'js-project-levels',
+      title: 'โปรเจกต์: บอทเลเวล',
+      subtitle: 'XP จากการพิมพ์',
+      icon: Icons.trending_up_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: r'อ่านข้อความของสมาชิกได้ ต้องเปิดอะไรเพิ่ม',
+          options: [
+            r'Message Content Intent',
+            r'Server Members Intent',
+            r'Presence Intent',
+            r'ไม่ต้องเปิดอะไร',
+          ],
+          answer: 0,
+          explanation: r'เปิดใน Developer Portal และใส่ GatewayIntentBits.MessageContent ในโค้ด',
+        ),
+        FillExercise(
+          prompt: r'ข้ามข้อความที่ส่งโดยบอท',
+          code: r'if (message.author.____) return;',
+          options: [r'bot', r'isBot', r'robot', r'system'],
+          answer: r'bot',
+          explanation: r'ไม่งั้นบอทอาจให้ XP กันเองไม่จบ',
+        ),
+        ChoiceExercise(
+          prompt: r'ทุก 100 XP ขึ้น 1 เลเวล (เริ่มที่เลเวล 1) คำนวณอย่างไร',
+          options: [
+            r'Math.floor(xp / 100) + 1',
+            r'xp / 100',
+            r'xp % 100',
+            r'xp * 100',
+          ],
+          answer: 0,
+          explanation: r'Math.floor ตัดทศนิยมทิ้ง เช่น 250 / 100 = 2.5 → 2 จึงเป็นเลเวล 3',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดให้ XP ทุกข้อความ',
+          lines: [
+            r'client.on(Events.MessageCreate, (message) => {',
+            r'  if (message.author.bot) return;',
+            r'  const id = message.author.id;',
+            r'  xp[id] = (xp[id] ?? 0) + 5;',
+            r'});',
+          ],
+          explanation: r'ข้ามบอทก่อน แล้วค่อยบวก XP ให้ผู้ส่ง',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'js-project-game',
+      title: 'โปรเจกต์: เกมทายเลข',
+      subtitle: 'Math.random และ /guess',
+      icon: Icons.casino_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: r'สุ่มจำนวนเต็ม 1 ถึง 10 เขียนอย่างไร',
+          options: [
+            r'Math.floor(Math.random() * 10) + 1',
+            r'Math.random(10)',
+            r'random(1, 10)',
+            r'Math.random() * 10',
+          ],
+          answer: 0,
+          explanation:
+              r'Math.random() ได้ 0 ถึงน้อยกว่า 1 คูณ 10 แล้วตัดทศนิยม บวก 1',
+        ),
+        ChoiceExercise(
+          prompt: r'ควรสุ่มเลขลับไว้ที่ไหน เพื่อไม่ให้เปลี่ยนทุกครั้งที่ทาย',
+          options: [
+            r'ตัวแปร let นอกฟังก์ชันรับคำสั่ง',
+            r'ในฟังก์ชันรับคำสั่งทุกครั้ง',
+            r'ไม่ต้องเก็บ',
+            r'ใน console.log',
+          ],
+          answer: 0,
+          explanation: r'ถ้าสุ่มใหม่ในทุกคำสั่ง ก็ไม่มีทางทายถูกอย่างแน่นอน',
+        ),
+        FillExercise(
+          prompt: r'อ่านเลขที่ผู้เล่นทายจาก /guess',
+          code: r'const n = interaction.options.____("number");',
+          options: [r'getInteger', r'getString', r'getNumberValue', r'get'],
+          answer: r'getInteger',
+          explanation:
+              r'ตอนลงทะเบียนคำสั่งต้องตั้งตัวเลือกชื่อ number เป็นชนิด Integer',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดตรวจคำตอบ',
+          lines: [
+            r'if (n === secret) {',
+            r'  await interaction.reply("ถูกต้อง!");',
+            r'  secret = Math.floor(Math.random() * 10) + 1;',
+            r'} else {',
+            r'  await interaction.reply("ผิด ลองใหม่");',
+            r'}',
+          ],
+          explanation: r'ทายถูกแล้วสุ่มเลขใหม่ เพื่อเริ่มรอบต่อไป',
         ),
       ],
     ),
