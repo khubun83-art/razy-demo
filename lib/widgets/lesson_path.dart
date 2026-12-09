@@ -247,7 +247,8 @@ class _Node extends StatelessWidget {
   }
 }
 
-/// Floating isometric islands with low-poly peaks, beside the trail.
+/// Floating isometric islands beside the trail. They take turns being a green
+/// mountain, a snowy range and a desert.
 class _MountainPainter extends CustomPainter {
   const _MountainPainter(this.color, this.background);
 
@@ -279,8 +280,19 @@ class _MountainPainter extends CustomPainter {
         ..isAntiAlias = true,
     );
 
-    const grass = Color(0xFF5BBF8A);
-    const soil = Color(0xFF9A7B6A);
+    // 0 = green mountain, 1 = snow, 2 = desert.
+    final scene = variant % 3;
+    final grass = const [
+      Color(0xFF5BBF8A),
+      Color(0xFFE6F0FA),
+      Color(0xFFE8C468),
+    ][scene];
+    final soil = const [
+      Color(0xFF9A7B6A),
+      Color(0xFF7F95B3),
+      Color(0xFFB98550),
+    ][scene];
+    final rock = const [null, Color(0xFF7FA6D6), Color(0xFFC9784B)][scene];
 
     canvas.drawOval(
       Rect.fromCenter(center: at(0, .98), width: r * 1.3, height: r * .22),
@@ -321,8 +333,11 @@ class _MountainPainter extends CustomPainter {
       final west = at(x - half, base);
       final south = at(x + half * .08, base + half * .34);
       final east = at(x + half, base);
-      shape([top, west, south], soft(color, Colors.white, .12));
-      shape([top, south, east], soft(color, Colors.black, .22));
+      final stone = rock ?? color;
+      shape([top, west, south], soft(stone, Colors.white, .12));
+      shape([top, south, east], soft(stone, Colors.black, .22));
+      // Desert rock has no snow cap.
+      if (scene == 2) return;
 
       // Jagged snow that follows both faces.
       Offset down(Offset to, double t) => Offset.lerp(top, to, t)!;
@@ -341,10 +356,53 @@ class _MountainPainter extends CustomPainter {
     }
 
     final mirror = variant.isOdd ? -1.0 : 1.0;
-    peak(-.34 * mirror, -.04, .4, .72);
-    peak(.18 * mirror, .02, .56, 1.12);
+    if (scene == 2) {
+      // Dunes: two soft sand mounds, and a flat-topped mesa.
+      final dune = soft(grass, Colors.white, .1);
+      final shade = soft(grass, Colors.black, .22);
+      shape([at(-.9, .04), at(-.45, -.3), at(.05, .06), at(-.4, .22)], dune);
+      shape([at(-.45, -.3), at(.05, .06), at(-.4, .22)], shade);
+      peak(.38 * mirror, .02, .34, .5);
+    } else {
+      peak(-.34 * mirror, -.04, .4, .72);
+      peak(.18 * mirror, .02, .56, 1.12);
+    }
+
+    void cactus(double x, double y, double s) {
+      final body = Paint()..color = soft(const Color(0xFF4C9A5F));
+      final dark = Paint()
+        ..color = soft(const Color(0xFF4C9A5F), Colors.black, .3);
+      RRect bar(double cx, double top, double bottom, double half) =>
+          RRect.fromRectAndRadius(
+            Rect.fromPoints(at(cx - half, top), at(cx + half, bottom)),
+            Radius.circular(r * half),
+          );
+      canvas.drawRRect(bar(x, y - s * .9, y + s * .1, .045 * s * 3), body);
+      canvas.drawRRect(
+        bar(x - s * .32, y - s * .62, y - s * .3, .03 * s * 3),
+        body,
+      );
+      canvas.drawRRect(
+        bar(x + s * .32, y - s * .5, y - s * .2, .03 * s * 3),
+        dark,
+      );
+      shape([
+        at(x - s * .3, y - s * .34),
+        at(x - s * .3, y - s * .28),
+        at(x, y - s * .28),
+        at(x, y - s * .34),
+      ], body.color);
+      shape([
+        at(x, y - s * .24),
+        at(x, y - s * .18),
+        at(x + s * .3, y - s * .18),
+        at(x + s * .3, y - s * .24),
+      ], dark.color);
+    }
 
     void tree(double x, double y, double s) {
+      if (scene == 2) return cactus(x, y, s);
+      final needles = scene == 1 ? const Color(0xFF3E8E6A) : grass;
       shape([
         at(x - .016, y),
         at(x + .016, y),
@@ -355,12 +413,22 @@ class _MountainPainter extends CustomPainter {
         final base = y - i * s * .38;
         final wide = s * (.42 - i * .1);
         final tip = at(x, base - s * .7);
-        shape([tip, at(x - wide, base), at(x, base + s * .1)], soft(grass));
+        shape([tip, at(x - wide, base), at(x, base + s * .1)], soft(needles));
         shape([
           tip,
           at(x, base + s * .1),
           at(x + wide, base),
-        ], soft(grass, Colors.black, .35));
+        ], soft(needles, Colors.black, .35));
+      }
+      if (scene == 1) {
+        // A cap of snow on the top tier.
+        final tip = at(x, y - s * 1.08 + s * .1);
+        shape([
+          tip,
+          at(x - s * .16, y - s * .78),
+          at(x, y - s * .74),
+          at(x + s * .16, y - s * .78),
+        ], soft(Colors.white));
       }
     }
 
@@ -368,9 +436,44 @@ class _MountainPainter extends CustomPainter {
     tree(-.38 * mirror, .2, .3);
     tree(.66 * mirror, .08, .22);
 
+    final x = -.62 * mirror;
+    if (scene == 2) {
+      // The desert sun, with a soft glow.
+      canvas.drawCircle(
+        at(x + .1, -.74),
+        r * .2,
+        Paint()
+          ..color = soft(
+            const Color(0xFFFFD54F),
+            Colors.white,
+            .2,
+          ).withValues(alpha: .5),
+      );
+      canvas.drawCircle(
+        at(x + .1, -.74),
+        r * .13,
+        Paint()..color = soft(const Color(0xFFFFB300)),
+      );
+      return;
+    }
+    if (scene == 1) {
+      // Falling snowflakes.
+      final flake = Paint()..color = soft(Colors.white);
+      for (final f in const [
+        (-.7, -.9),
+        (-.45, -.7),
+        (-.2, -.95),
+        (.05, -.78),
+        (.3, -.92),
+        (.55, -.7),
+        (.8, -.88),
+      ]) {
+        canvas.drawCircle(at(f.$1 * mirror, f.$2), r * .035, flake);
+      }
+      return;
+    }
     // A small cloud drifting past the summit.
     final cloud = Paint()..color = soft(Colors.white);
-    final x = -.62 * mirror;
     canvas.drawCircle(at(x, -.78), r * .1, cloud);
     canvas.drawCircle(at(x + .13, -.83), r * .13, cloud);
     canvas.drawCircle(at(x + .27, -.77), r * .09, cloud);
