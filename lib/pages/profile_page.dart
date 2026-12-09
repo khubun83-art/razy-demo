@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/avatar_image.dart';
+import '../data/shop.dart';
+import '../widgets/avatar_frame.dart';
 import '../data/avatars.dart';
 import '../data/courses.dart';
 import '../main.dart';
@@ -436,7 +438,13 @@ class _ProfilePageState extends State<ProfilePage> {
       Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: AppColors.brand,
+          gradient: progress.equipped(ShopKind.card) == null
+              ? AppColors.brand
+              : LinearGradient(
+                  colors: progress.equipped(ShopKind.card)!.colors,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
           borderRadius: BorderRadius.circular(24),
           boxShadow: const [
             BoxShadow(color: Color(0xFF2E2A8A), offset: Offset(0, 6)),
@@ -453,16 +461,19 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      CircleAvatar(
-                        radius: 32,
-                        backgroundColor: Colors.white,
-                        foregroundImage: _avatarImage(progress),
-                        child: Text(
-                          avatarEmoji(progress.avatar) ??
-                              name.characters.first.toUpperCase(),
-                          style: const TextStyle(
-                            fontSize: 30,
-                            color: AppColors.purpleDark,
+                      AvatarFrame(
+                        frame: progress.equipped(ShopKind.frame),
+                        child: CircleAvatar(
+                          radius: 32,
+                          backgroundColor: Colors.white,
+                          foregroundImage: _avatarImage(progress),
+                          child: Text(
+                            avatarEmoji(progress.avatar) ??
+                                name.characters.first.toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 30,
+                              color: AppColors.purpleDark,
+                            ),
                           ),
                         ),
                       ),
@@ -491,7 +502,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     Text(name, style: const TextStyle(fontSize: 20)),
                     Text(email, overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 8),
-                    Text('เลเวล ${progress.level}'),
+                    Text(
+                      'เลเวล ${progress.level} · ${levelTitle(progress.level)}',
+                    ),
                     LinearProgressIndicator(
                       value: progress.xpIntoLevel / LearnerProgress.xpPerLevel,
                       color: AppColors.yellow,

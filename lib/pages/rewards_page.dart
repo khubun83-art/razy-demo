@@ -1,9 +1,15 @@
 import 'dart:math' as math;
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../data/courses.dart';
 import '../state/progress.dart';
 import '../theme.dart';
+import '../widgets/smooth_page_route.dart';
+import 'certificate_page.dart';
+import 'shop_page.dart';
 
 class RewardsPage extends StatelessWidget {
   const RewardsPage({super.key});
@@ -15,7 +21,11 @@ class RewardsPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        _shopCard(context, progress),
+        const SizedBox(height: 12),
         _goalCard(context, progress),
+        _title('ใบประกาศนียบัตร'),
+        for (final c in courses) _certificateRow(context, progress, c),
         _title('รางวัลเรียนต่อเนื่อง'),
         for (final m in LearnerProgress.streakMilestones.entries)
           Container(
@@ -71,9 +81,14 @@ class RewardsPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Text(a.title, textAlign: TextAlign.center),
                     Text(
-                      a.description,
+                      a.hidden && !unlocked.contains(a.id) ? '???' : a.title,
+                      textAlign: TextAlign.center,
+                    ),
+                    Text(
+                      a.hidden && !unlocked.contains(a.id)
+                          ? 'เหรียญตราลับ ลองค้นหาดู'
+                          : a.description,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       style: TextStyle(
@@ -87,6 +102,81 @@ class RewardsPage extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+
+  /// The learner's display name for the certificate.
+  static String _name() {
+    final name = Firebase.apps.isNotEmpty
+        ? FirebaseAuth.instance.currentUser?.displayName
+        : null;
+    return name != null && name.isNotEmpty ? name : 'ผู้เรียน';
+  }
+
+  Widget _shopCard(BuildContext context, LearnerProgress progress) => Semantics(
+    button: true,
+    child: GestureDetector(
+      onTap: () =>
+          Navigator.of(context).push(SmoothPageRoute(const ShopPage())),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: cardDecoration(context),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.storefront_rounded,
+              color: AppColors.purple,
+              size: 32,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('ร้านค้า', style: TextStyle(fontSize: 17)),
+                  Text(
+                    'ใช้เหรียญแลกกรอบรูปและสีการ์ดโปรไฟล์',
+                    style: TextStyle(color: context.colors.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.monetization_on_rounded, color: AppColors.yellow),
+            const SizedBox(width: 4),
+            Text('${progress.coins}', style: const TextStyle(fontSize: 17)),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _certificateRow(
+    BuildContext context,
+    LearnerProgress progress,
+    Course c,
+  ) {
+    final done = progress.completedCount(c.id) >= c.lessons.length;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: cardDecoration(context, border: done ? c.color : null),
+      child: ListTile(
+        leading: Icon(
+          done ? Icons.workspace_premium_rounded : Icons.lock_rounded,
+          color: done ? c.color : null,
+        ),
+        title: Text('${c.name} · ${c.lessons.length} บท'),
+        subtitle: Text(
+          done
+              ? 'จบคอร์สแล้ว ดูและแชร์ใบประกาศ'
+              : 'เรียนให้ครบ ${progress.completedCount(c.id)}/${c.lessons.length} บท',
+        ),
+        trailing: done ? const Icon(Icons.chevron_right_rounded) : null,
+        onTap: done
+            ? () => Navigator.of(
+                context,
+              ).push(SmoothPageRoute(CertificatePage(course: c, name: _name())))
+            : null,
+      ),
     );
   }
 

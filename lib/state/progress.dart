@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
 import '../data/courses.dart';
+import '../data/shop.dart';
 
 /// Where learner progress is kept. The demo uses [MemoryProgressStore];
 /// a Firestore-backed store can replace it once Firebase is configured.
@@ -36,8 +37,11 @@ class Achievement {
     required this.icon,
     required this.color,
     required this.isUnlocked,
+    this.hidden = false,
   });
 
+  /// A secret badge shows as "???" until it is earned.
+  final bool hidden;
   final String id;
   final String title;
   final String description;
@@ -103,6 +107,33 @@ final achievements = <Achievement>[
     color: const Color(0xFFDB2777),
     isUnlocked: (p) =>
         courses.any((c) => p.completedCount(c.id) == c.lessons.length),
+  ),
+  Achievement(
+    id: 'night-owl',
+    title: 'นกฮูกเที่ยงคืน',
+    description: 'เรียนจบบทเรียนระหว่าง 00:00-04:59',
+    icon: Icons.nightlight_round,
+    color: const Color(0xFF3949AB),
+    hidden: true,
+    isUnlocked: (p) => p.studiedAtNight,
+  ),
+  Achievement(
+    id: 'early-bird',
+    title: 'นกตื่นเช้า',
+    description: 'เรียนจบบทเรียนระหว่าง 05:00-06:59',
+    icon: Icons.wb_twilight_rounded,
+    color: const Color(0xFFFB8C00),
+    hidden: true,
+    isUnlocked: (p) => p.studiedInMorning,
+  ),
+  Achievement(
+    id: 'perfect-5',
+    title: 'ไร้ที่ติ',
+    description: 'จบบทเรียนโดยไม่ตอบผิด 5 บท',
+    icon: Icons.diamond_rounded,
+    color: const Color(0xFF00ACC1),
+    hidden: true,
+    isUnlocked: (p) => p.perfectLessons >= 5,
   ),
 ];
 
@@ -188,6 +219,7 @@ class LearnerProgress extends ChangeNotifier {
   /// reached the goal for the first time today, otherwise 0.
   int _addXp(int amount) {
     _xp += amount;
+    _coins += amount;
     final today = _todayKey;
     if (_xpDay != today) {
       _xpDay = today;
@@ -198,6 +230,7 @@ class LearnerProgress extends ChangeNotifier {
       _goalPaidDay = today;
       // The bonus is not counted toward the goal itself.
       _xp += dailyBonus;
+      _coins += dailyBonus;
       return dailyBonus;
     }
     return 0;
@@ -221,6 +254,41 @@ class LearnerProgress extends ChangeNotifier {
     _reminderOn = on ?? _reminderOn;
     _reminderMinutes = newMinutes;
     _changed();
+  }
+
+  int _coins = 0;
+  final Set<String> _owned = {};
+  final Map<String, String> _equipped = {};
+  bool _night = false;
+  bool _morning = false;
+
+  /// Coins to spend in the shop: one for every XP earned, never taken away.
+  int get coins => _coins;
+  bool get studiedAtNight => _night;
+  bool get studiedInMorning => _morning;
+
+  bool owns(String id) => _owned.contains(id);
+
+  ShopItem? equipped(ShopKind kind) => shopItem(_equipped[kind.name]);
+
+  /// Buys [item] if there are enough coins and it is not owned yet.
+  bool buy(ShopItem item) {
+    if (owns(item.id) || _coins < item.price) return false;
+    _coins -= item.price;
+    _owned.add(item.id);
+    _equipped[item.kind.name] = item.id;
+    _changed();
+    return true;
+  }
+
+  void equip(ShopItem item) {
+    if (!owns(item.id)) return;
+    _equipped[item.kind.name] = item.id;
+    _changed();
+  }
+
+  void unequip(ShopKind kind) {
+    if (_equipped.remove(kind.name) != null) _changed();
   }
 
   bool _soundOn = true;
@@ -458,6 +526,9 @@ class LearnerProgress extends ChangeNotifier {
     }
     final bonus = _addXp(earned);
     _completed.putIfAbsent(course.id, () => {}).add(lesson.id);
+    final hour = _clock().hour;
+    if (hour < 5) _night = true;
+    if (hour >= 5 && hour < 7) _morning = true;
 
     final today = _today();
     if (_lastStudyDay != today) {
@@ -468,6 +539,7 @@ class LearnerProgress extends ChangeNotifier {
     for (final m in streakMilestones.entries) {
       if (streak >= m.key && _paidStreaks.add(m.key)) {
         _xp += m.value;
+        _coins += m.value;
         rewards.add((m.key, m.value));
       }
     }
@@ -492,6 +564,11 @@ class LearnerProgress extends ChangeNotifier {
 
   void _clearMemory() {
     _xp = 0;
+    _coins = 0;
+    _owned.clear();
+    _equipped.clear();
+    _night = false;
+    _morning = false;
     _hearts = maxHearts;
     _streak = 0;
     _perfectLessons = 0;
@@ -526,6 +603,11 @@ class LearnerProgress extends ChangeNotifier {
 
   Map<String, dynamic> toJson() => {
     'xp': _xp,
+    'coins': _coins,
+    'owned': _owned.toList(),
+    'equipped': Map<String, String>.of(_equipped),
+    'night': _night,
+    'morning': _morning,
     'hearts': _hearts,
     'streak': _streak,
     'perfectLessons': _perfectLessons,
@@ -558,6 +640,20 @@ class LearnerProgress extends ChangeNotifier {
 
   void _applyJson(Map<String, dynamic> data) {
     _xp = (data['xp'] as num?)?.toInt() ?? 0;
+    // Older saves had no coins: start them with as many as their XP.
+    _coins = (data['coins'] as num?)?.toInt() ?? _xp;
+    _owned
+      ..clear()
+      ..addAll((data['owned'] as List?)?.whereType<String>() ?? const []);
+    _equipped
+      ..clear()
+      ..addAll({
+        for (final e in ((data['equipped'] as Map?) ?? const {}).entries)
+          if (e.key is String && e.value is String)
+            e.key as String: e.value as String,
+      });
+    _night = data['night'] as bool? ?? false;
+    _morning = data['morning'] as bool? ?? false;
     _hearts = (data['hearts'] as num?)?.toInt() ?? maxHearts;
     _streak = (data['streak'] as num?)?.toInt() ?? 0;
     _perfectLessons = (data['perfectLessons'] as num?)?.toInt() ?? 0;

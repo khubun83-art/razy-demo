@@ -2,7 +2,7 @@ name: razybot
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 0.31.0+37
+version: 0.32.0+38
 
 environment:
   sdk: ^3.13.7
@@ -21,6 +21,8 @@ dependencies:
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
   audioplayers: ^6.8.1
+  share_plus: ^13.3.1
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
