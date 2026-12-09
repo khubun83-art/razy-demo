@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../data/avatars.dart';
 import '../data/courses.dart';
 import '../main.dart';
 import '../state/leaderboard.dart';
@@ -73,6 +74,49 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _pickAvatar(LearnerProgress progress) async {
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: context.colors.surface,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('เลือกรูปโปรไฟล์', style: TextStyle(fontSize: 17)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final a in avatars)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(32),
+                      onTap: () => Navigator.of(context).pop(a.id),
+                      child: CircleAvatar(
+                        radius: 28,
+                        backgroundColor: a.id == progress.avatar
+                            ? AppColors.purple
+                            : context.colors.surfaceHigh,
+                        child: Text(
+                          a.emoji,
+                          style: const TextStyle(fontSize: 28),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (id != null) progress.setAvatar(id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final progress = ProgressScope.of(context);
@@ -117,7 +161,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     myId: user.uid,
                     // Put this learner on the board before reading it.
                     load: () async {
-                      await publishRank(user.uid, progress.xp);
+                      await publishRank(user.uid, progress.xp, progress.avatar);
                       return topRanks();
                     },
                   ),
@@ -208,14 +252,39 @@ class _ProfilePageState extends State<ProfilePage> {
           style: const TextStyle(color: Colors.white),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 32,
-                backgroundColor: Colors.white,
-                child: Text(
-                  name.characters.first.toUpperCase(),
-                  style: const TextStyle(
-                    fontSize: 28,
-                    color: AppColors.purpleDark,
+              Tooltip(
+                message: 'เปลี่ยนรูปโปรไฟล์',
+                child: GestureDetector(
+                  onTap: () => _pickAvatar(progress),
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      CircleAvatar(
+                        radius: 32,
+                        backgroundColor: Colors.white,
+                        child: Text(
+                          avatarEmoji(progress.avatar) ??
+                              name.characters.first.toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 30,
+                            color: AppColors.purpleDark,
+                          ),
+                        ),
+                      ),
+                      const Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: CircleAvatar(
+                          radius: 11,
+                          backgroundColor: AppColors.yellow,
+                          child: Icon(
+                            Icons.edit_rounded,
+                            size: 13,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

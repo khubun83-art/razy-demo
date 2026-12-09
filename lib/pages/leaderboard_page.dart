@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../data/avatars.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 
 /// One learner's public line in the ranking. No email is stored.
 class Rank {
-  const Rank(this.id, this.name, this.xp);
+  const Rank(this.id, this.name, this.xp, [this.avatar]);
 
   final String id;
   final String name;
   final int xp;
+  final String? avatar;
 }
 
 /// Learners ordered by XP.
@@ -92,7 +94,11 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                   : Text('${index + 1}', textAlign: TextAlign.center),
             ),
             const SizedBox(width: 8),
-            CircleAvatar(child: Text(name.characters.first.toUpperCase())),
+            CircleAvatar(
+              child: Text(
+                avatarEmoji(rank.avatar) ?? name.characters.first.toUpperCase(),
+              ),
+            ),
           ],
         ),
         title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),

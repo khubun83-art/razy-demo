@@ -139,6 +139,16 @@ class LearnerProgress extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
   ThemeMode get themeMode => _themeMode;
 
+  /// Id of the chosen profile picture, or null for the initial letter.
+  String? _avatar;
+  String? get avatar => _avatar;
+
+  void setAvatar(String id) {
+    if (_avatar == id) return;
+    _avatar = id;
+    _changed();
+  }
+
   void setThemeMode(ThemeMode mode) {
     if (_themeMode == mode) return;
     _themeMode = mode;
@@ -304,6 +314,7 @@ class LearnerProgress extends ChangeNotifier {
     _startAt.clear();
     _read.clear();
     _themeMode = ThemeMode.system;
+    _avatar = null;
   }
 
   void _changed() {
@@ -321,6 +332,7 @@ class LearnerProgress extends ChangeNotifier {
     'startAt': Map<String, int>.of(_startAt),
     'read': _read.toList(),
     'theme': _themeMode.name,
+    'avatar': _avatar,
     'completed': {
       for (final entry in _completed.entries) entry.key: entry.value.toList(),
     },
@@ -334,6 +346,7 @@ class LearnerProgress extends ChangeNotifier {
     final day = data['lastStudyDay'] as String?;
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
+    _avatar = data['avatar'] as String?;
     _themeMode =
         ThemeMode.values.asNameMap()[data['theme']] ?? ThemeMode.system;
     _startAt.clear();

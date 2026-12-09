@@ -19,7 +19,11 @@ class FirestoreProgressStore implements ProgressStore {
   Future<void> save(Map<String, dynamic> data) async {
     try {
       await _doc.set(data);
-      await publishRank(uid, (data['xp'] as num?)?.toInt() ?? 0);
+      await publishRank(
+        uid,
+        (data['xp'] as num?)?.toInt() ?? 0,
+        data['avatar'] as String?,
+      );
     } catch (error) {
       debugPrint('Could not save progress: $error');
     }
