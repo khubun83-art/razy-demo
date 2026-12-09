@@ -5,7 +5,7 @@ import '../data/challenges.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
-import 'builder_page.dart';
+import 'blocks_page.dart';
 import 'challenges_page.dart';
 import 'run_page.dart';
 
@@ -19,9 +19,15 @@ class CreatePage extends StatefulWidget {
 
 class _CreatePageState extends State<CreatePage> {
   // Held here so leaving the block page does not throw the blocks away.
-  final _blocks = <TriggerBlock>[
-    TriggerBlock(TriggerType.command, actions: [ActionBlock(ActionType.send)]),
-  ];
+  // The saved draft comes back when the app is opened again.
+  late final List<TriggerBlock> _blocks =
+      ProgressScope.read(context).draft ??
+      [
+        TriggerBlock(
+          TriggerType.command,
+          actions: [ActionBlock(ActionType.send)],
+        ),
+      ];
 
   void _open(Widget page) => Navigator.of(context).push(SmoothPageRoute(page));
 
@@ -36,12 +42,7 @@ class _CreatePageState extends State<CreatePage> {
         color: const Color(0xFFB45309),
         title: 'ต่อบล็อก',
         text: 'ลากบล็อกมาต่อกัน ไม่ต้องพิมพ์โค้ด',
-        onTap: () => _open(
-          Scaffold(
-            appBar: AppBar(title: const Text('ต่อบล็อก')),
-            body: SafeArea(child: BuilderPage(blocks: _blocks)),
-          ),
-        ),
+        onTap: () => _open(BlocksPage(blocks: _blocks)),
       ),
       const SizedBox(height: 18),
       _choice(

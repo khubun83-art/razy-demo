@@ -30,6 +30,7 @@ void main() {
     await tap(find.text('เข้าสู่ระบบ'));
     await tap(find.text('Python'));
     await tap(find.text('เพิ่งเริ่มต้น'));
+    await tap(find.text('ข้าม'));
     await tap(find.text('บทเรียน').last);
     expect(find.byType(BackButton), findsNothing);
 

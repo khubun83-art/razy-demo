@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/error_help.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 
@@ -241,6 +242,24 @@ class _RunPageState extends State<RunPage> {
           const Text('คอนโซลของบอท'),
           const SizedBox(height: 6),
           _panel(SelectableText(_output.isEmpty ? '—' : _output, style: _mono)),
+          for (final tip in explainErrors(_output))
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.yellow.withValues(alpha: .15),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.yellow),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.lightbulb_rounded, color: AppColors.yellow),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(tip)),
+                ],
+              ),
+            ),
           if (_running && _code.text.contains('input(')) ...[
             const SizedBox(height: 8),
             TextField(

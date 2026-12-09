@@ -6,6 +6,7 @@ import '../state/firestore_progress_store.dart';
 import '../state/progress.dart';
 import '../widgets/smooth_page_route.dart';
 import 'app_shell.dart';
+import 'onboarding_page.dart';
 import 'placement_page.dart';
 
 class AppLoadingPage extends StatefulWidget {
@@ -64,11 +65,24 @@ class _AppLoadingPageState extends State<AppLoadingPage>
       SmoothPageRoute(const AppShell()),
       (route) => false,
     );
-    if (ProgressScope.read(context).placed) {
-      openApp();
+    final progress = ProgressScope.read(context);
+    // The first-run tour comes once, after the level check.
+    void guideThenApp() {
+      if (progress.onboarded) {
+        openApp();
+      } else {
+        navigator.pushAndRemoveUntil(
+          SmoothPageRoute(OnboardingPage(onDone: openApp)),
+          (route) => false,
+        );
+      }
+    }
+
+    if (progress.placed) {
+      guideThenApp();
     } else {
       navigator.pushAndRemoveUntil(
-        SmoothPageRoute(PlacementPage(onDone: openApp)),
+        SmoothPageRoute(PlacementPage(onDone: guideThenApp)),
         (route) => false,
       );
     }

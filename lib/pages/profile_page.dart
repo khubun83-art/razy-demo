@@ -18,6 +18,7 @@ import '../state/stats.dart';
 import 'admin_page.dart';
 import 'avatar_crop_page.dart';
 import 'change_password_page.dart';
+import 'onboarding_page.dart';
 import 'survey_page.dart';
 import 'leaderboard_page.dart';
 import 'placement_page.dart';
@@ -321,6 +322,12 @@ class _ProfilePageState extends State<ProfilePage> {
               onSelectionChanged: (v) => progress.setThemeMode(v.first),
             ),
           ),
+          _setting(Icons.help_outline_rounded, 'คำแนะนำการใช้งาน', () {
+            final navigator = Navigator.of(context);
+            navigator.push(
+              SmoothPageRoute(OnboardingPage(onDone: navigator.pop)),
+            );
+          }),
           _setting(Icons.straighten_rounded, 'วัดระดับใหม่', () {
             final navigator = Navigator.of(context);
             navigator.push(

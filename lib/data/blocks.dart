@@ -158,6 +158,61 @@ class ActionBlock {
             ].fold(0, (d, a) => a.depth > d ? a.depth : d);
 }
 
+Map<String, dynamic> _actionToJson(ActionBlock a) => {
+  'type': a.type.name,
+  'value': a.value,
+  if (a.type == ActionType.when) 'condition': a.condition.name,
+  if (a.isContainer) 'then': [for (final b in a.then) _actionToJson(b)],
+  if (a.type == ActionType.when)
+    'otherwise': [for (final b in a.otherwise) _actionToJson(b)],
+};
+
+/// Blocks as plain data, to save with the learner's progress.
+List<Map<String, dynamic>> blocksToJson(List<TriggerBlock> blocks) => [
+  for (final t in blocks)
+    {
+      'type': t.type.name,
+      'value': t.value,
+      'actions': [for (final a in t.actions) _actionToJson(a)],
+    },
+];
+
+ActionBlock? _actionFromJson(Object? json) {
+  if (json is! Map) return null;
+  final type = ActionType.values.asNameMap()[json['type']];
+  if (type == null) return null;
+  final value = json['value'] is String ? json['value'] as String : null;
+  List<ActionBlock> list(Object? raw) => [
+    if (raw is List)
+      for (final item in raw) ?_actionFromJson(item),
+  ];
+  return switch (type) {
+    ActionType.when => ActionBlock.when(
+      Condition.values.asNameMap()[json['condition']] ?? Condition.contains,
+      value,
+      list(json['then']),
+      list(json['otherwise']),
+    ),
+    ActionType.repeat => ActionBlock.repeat(value, list(json['then'])),
+    _ => ActionBlock(type, value),
+  };
+}
+
+/// Reads saved blocks back. Anything unreadable is skipped.
+List<TriggerBlock> blocksFromJson(Object? json) => [
+  if (json is List)
+    for (final item in json)
+      if (item is Map && TriggerType.values.asNameMap()[item['type']] != null)
+        TriggerBlock(
+          TriggerType.values.asNameMap()[item['type']]!,
+          value: item['value'] is String ? item['value'] as String : null,
+          actions: [
+            if (item['actions'] is List)
+              for (final a in item['actions'] as List) ?_actionFromJson(a),
+          ],
+        ),
+];
+
 /// Every block in a list, including those inside if/else branches.
 Iterable<ActionBlock> allActions(Iterable<ActionBlock> actions) =>
     _all(actions);

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../data/blocks.dart';
 import '../data/courses.dart';
 
 /// Where learner progress is kept. The demo uses [MemoryProgressStore];
@@ -145,6 +146,50 @@ class LearnerProgress extends ChangeNotifier {
   /// Id of the chosen profile picture, or null for the initial letter.
   String? _avatar;
   String? get avatar => _avatar;
+
+  /// Whether the first-run tour has been seen.
+  bool _onboarded = false;
+  bool get onboarded => _onboarded;
+
+  void setOnboarded() {
+    if (_onboarded) return;
+    _onboarded = true;
+    _changed();
+  }
+
+  /// Saved block projects, by name, and the work in progress.
+  final Map<String, List<dynamic>> _projects = {};
+  List<dynamic>? _draft;
+  static const maxProjects = 10;
+
+  List<String> get projectNames => _projects.keys.toList();
+
+  /// Saves under [name]. False when the name is empty or ten are already kept.
+  bool saveProject(String name, List<TriggerBlock> blocks) {
+    final key = name.trim();
+    if (key.isEmpty) return false;
+    if (!_projects.containsKey(key) && _projects.length >= maxProjects) {
+      return false;
+    }
+    _projects[key] = blocksToJson(blocks);
+    _changed();
+    return true;
+  }
+
+  List<TriggerBlock>? loadProject(String name) =>
+      _projects.containsKey(name) ? blocksFromJson(_projects[name]) : null;
+
+  void deleteProject(String name) {
+    if (_projects.remove(name) != null) _changed();
+  }
+
+  List<TriggerBlock>? get draft =>
+      _draft == null ? null : blocksFromJson(_draft);
+
+  void saveDraft(List<TriggerBlock> blocks) {
+    _draft = blocksToJson(blocks);
+    _changed();
+  }
 
   /// Block-building stages the learner has passed.
   final Set<String> _challenges = {};
@@ -356,6 +401,9 @@ class LearnerProgress extends ChangeNotifier {
     _photo = null;
     _showInRanking = true;
     _challenges.clear();
+    _projects.clear();
+    _draft = null;
+    _onboarded = false;
   }
 
   void _changed() {
@@ -374,6 +422,10 @@ class LearnerProgress extends ChangeNotifier {
     'read': _read.toList(),
     'theme': _themeMode.name,
     'avatar': _avatar,
+    'onboarded': _onboarded,
+    // Copied: the store must not see this map cleared on sign-out.
+    'projects': {for (final e in _projects.entries) e.key: e.value},
+    if (_draft != null) 'draft': _draft,
     'challenges': _challenges.toList(),
     'showInRanking': _showInRanking,
     if (_photo != null) 'photo': base64Encode(_photo!),
@@ -391,6 +443,15 @@ class LearnerProgress extends ChangeNotifier {
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
     _avatar = data['avatar'] as String?;
+    _onboarded = data['onboarded'] as bool? ?? false;
+    _projects.clear();
+    final projects = data['projects'];
+    if (projects is Map) {
+      for (final e in projects.entries) {
+        if (e.value is List) _projects[e.key as String] = e.value as List;
+      }
+    }
+    _draft = data['draft'] is List ? data['draft'] as List : null;
     _challenges
       ..clear()
       ..addAll([
