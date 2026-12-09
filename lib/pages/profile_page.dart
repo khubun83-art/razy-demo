@@ -2,6 +2,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+
+import '../data/avatar_image.dart';
 import '../data/avatars.dart';
 import '../data/courses.dart';
 import '../main.dart';
@@ -14,8 +19,19 @@ import 'leaderboard_page.dart';
 import 'placement_page.dart';
 
 /// Who is signed in, how far they got, and the settings.
+Future<Uint8List?> _pickFromGallery() async {
+  final file = await ImagePicker().pickImage(
+    source: ImageSource.gallery,
+    maxWidth: 1024,
+  );
+  return file?.readAsBytes();
+}
+
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.pickImage = _pickFromGallery});
+
+  /// Returns the bytes of a picture chosen on the device, or null.
+  final Future<Uint8List?> Function() pickImage;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -74,18 +90,53 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _uploadPhoto(LearnerProgress progress) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) =>
+        messenger.showSnackBar(SnackBar(content: Text(text)));
+    try {
+      final raw = await widget.pickImage();
+      if (raw == null) return;
+      progress.setPhoto(await prepareAvatar(raw));
+    } on AvatarImageException catch (error) {
+      say(error.message);
+    } catch (_) {
+      say('เปิดรูปไม่สำเร็จ ลองใหม่อีกครั้ง');
+    }
+  }
+
   Future<void> _pickAvatar(LearnerProgress progress) async {
+    final googlePhoto = _user?.photoURL;
     final id = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       backgroundColor: context.colors.surface,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text('เลือกรูปโปรไฟล์', style: TextStyle(fontSize: 17)),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded),
+                title: const Text('เลือกรูปจากเครื่อง'),
+                subtitle: const Text('เห็นเฉพาะคุณ ไม่แสดงในอันดับ'),
+                onTap: () => Navigator.of(context).pop('_gallery'),
+              ),
+              if (googlePhoto != null)
+                ListTile(
+                  leading: CircleAvatar(
+                    radius: 14,
+                    backgroundImage: NetworkImage(googlePhoto),
+                  ),
+                  title: const Text('ใช้รูปจากบัญชี Google'),
+                  subtitle: const Text('เห็นเฉพาะคุณ ไม่แสดงในอันดับ'),
+                  onTap: () => Navigator.of(context).pop('google'),
+                ),
+              const Divider(),
+              const Text('หรือเลือกรูปสัตว์'),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 10,
@@ -114,7 +165,11 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
-    if (id != null) progress.setAvatar(id);
+    if (id == '_gallery') {
+      await _uploadPhoto(progress);
+    } else if (id != null) {
+      progress.setAvatar(id);
+    }
   }
 
   @override
@@ -161,7 +216,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     myId: user.uid,
                     // Put this learner on the board before reading it.
                     load: () async {
-                      await publishRank(user.uid, progress.xp, progress.avatar);
+                      await publishRank(
+                        user.uid,
+                        progress.xp,
+                        rankAvatar(progress.avatar),
+                      );
                       return topRanks();
                     },
                   ),
@@ -238,6 +297,17 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// A device or Google picture, when that is what the learner chose.
+  ImageProvider? _avatarImage(LearnerProgress progress) {
+    final photo = progress.photo;
+    if (progress.avatar == 'photo' && photo != null) return MemoryImage(photo);
+    final google = _user?.photoURL;
+    if (progress.avatar == 'google' && google != null) {
+      return NetworkImage(google);
+    }
+    return null;
+  }
+
   Widget _header(String name, String email, LearnerProgress progress) =>
       Container(
         padding: const EdgeInsets.all(18),
@@ -262,6 +332,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       CircleAvatar(
                         radius: 32,
                         backgroundColor: Colors.white,
+                        foregroundImage: _avatarImage(progress),
                         child: Text(
                           avatarEmoji(progress.avatar) ??
                               name.characters.first.toUpperCase(),

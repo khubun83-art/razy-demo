@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+import '../data/avatar_image.dart';
 import 'leaderboard.dart';
 import 'progress.dart';
 
@@ -22,7 +23,7 @@ class FirestoreProgressStore implements ProgressStore {
       await publishRank(
         uid,
         (data['xp'] as num?)?.toInt() ?? 0,
-        data['avatar'] as String?,
+        rankAvatar(data['avatar'] as String?),
       );
     } catch (error) {
       debugPrint('Could not save progress: $error');

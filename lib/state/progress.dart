@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
@@ -143,9 +146,19 @@ class LearnerProgress extends ChangeNotifier {
   String? _avatar;
   String? get avatar => _avatar;
 
+  /// A picture chosen from the device, kept as a small PNG.
+  Uint8List? _photo;
+  Uint8List? get photo => _photo;
+
   void setAvatar(String id) {
     if (_avatar == id) return;
     _avatar = id;
+    _changed();
+  }
+
+  void setPhoto(Uint8List png) {
+    _photo = png;
+    _avatar = 'photo';
     _changed();
   }
 
@@ -315,6 +328,7 @@ class LearnerProgress extends ChangeNotifier {
     _read.clear();
     _themeMode = ThemeMode.system;
     _avatar = null;
+    _photo = null;
   }
 
   void _changed() {
@@ -333,6 +347,7 @@ class LearnerProgress extends ChangeNotifier {
     'read': _read.toList(),
     'theme': _themeMode.name,
     'avatar': _avatar,
+    if (_photo != null) 'photo': base64Encode(_photo!),
     'completed': {
       for (final entry in _completed.entries) entry.key: entry.value.toList(),
     },
@@ -347,6 +362,8 @@ class LearnerProgress extends ChangeNotifier {
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
     _avatar = data['avatar'] as String?;
+    final photo = data['photo'];
+    _photo = photo is String ? base64Decode(photo) : null;
     _themeMode =
         ThemeMode.values.asNameMap()[data['theme']] ?? ThemeMode.system;
     _startAt.clear();
