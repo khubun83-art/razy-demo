@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../state/progress.dart';
@@ -85,7 +87,7 @@ class _GoalBar extends StatelessWidget {
       ),
       const SizedBox(width: 8),
       Text(
-        'เป้าหมาย ${progress.xpToday}/${progress.dailyGoal} XP',
+        'เป้าหมาย ${math.min(progress.xpToday, progress.dailyGoal)}/${progress.dailyGoal} XP',
         style: TextStyle(color: context.colors.muted, fontSize: 12),
       ),
     ],

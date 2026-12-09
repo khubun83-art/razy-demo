@@ -283,11 +283,19 @@ class _ProfilePageState extends State<ProfilePage> {
             ListTile(
               leading: Icon(course.icon, color: course.color),
               title: Text(course.name),
-              subtitle: LinearProgressIndicator(
-                value:
-                    progress.completedCount(course.id) / course.lessons.length,
-                color: course.color,
-                backgroundColor: context.colors.surfaceHigh,
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    minHeight: 6,
+                    value:
+                        progress.completedCount(course.id) /
+                        course.lessons.length,
+                    color: course.color,
+                    backgroundColor: context.colors.surfaceHigh,
+                  ),
+                ),
               ),
               trailing: Text(
                 '${progress.completedCount(course.id)}/${course.lessons.length}',

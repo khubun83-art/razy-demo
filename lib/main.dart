@@ -165,9 +165,10 @@ class WelcomePage extends StatelessWidget {
                       'razybot',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 23,
-                        height: 1.55,
-                        fontWeight: FontWeight.w500,
+                        fontFamily: 'Mitr',
+                        fontSize: 30,
+                        height: 1.4,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 10),

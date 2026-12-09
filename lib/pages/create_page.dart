@@ -61,6 +61,25 @@ class _CreatePageState extends State<CreatePage> {
         text: 'เขียน discord.py แล้วรันบอทในมือถือ',
         onTap: () => _open(const RunPage()),
       ),
+      const SizedBox(height: 28),
+      // A friendly note under the choices instead of an empty screen.
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Image.asset(
+            'image/Friendly blue-purple robot on transparency.png',
+            width: 64,
+            height: 64,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'เริ่มจาก "ต่อบล็อก" ถ้ายังไม่เคยเขียนโค้ด แล้วค่อยลองเขียนเองทีหลัง',
+              style: TextStyle(color: context.colors.muted, height: 1.5),
+            ),
+          ),
+        ],
+      ),
     ],
   );
 

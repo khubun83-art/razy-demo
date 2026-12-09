@@ -224,13 +224,18 @@ class _Node extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: colors.text,
-                      fontSize: 12,
+                      fontSize: 13,
+                      height: 1.35,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   Text(
                     stop.subtitle,
-                    style: TextStyle(color: colors.muted, fontSize: 11),
+                    style: TextStyle(
+                      color: colors.muted,
+                      fontSize: 12,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),

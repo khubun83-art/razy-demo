@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../state/progress.dart';
@@ -149,7 +151,7 @@ class RewardsPage extends StatelessWidget {
                       style: TextStyle(fontSize: 17),
                     ),
                     Text(
-                      '${progress.xpToday} / ${progress.dailyGoal} XP',
+                      '${math.min(progress.xpToday, progress.dailyGoal)} / ${progress.dailyGoal} XP',
                       style: const TextStyle(fontSize: 20),
                     ),
                     Text(
