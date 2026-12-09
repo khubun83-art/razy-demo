@@ -188,7 +188,8 @@ class _SectionState extends State<_Section> {
                 section.code!,
                 style: const TextStyle(
                   color: AppColors.codeText,
-                  fontFamily: 'monospace',
+                  fontFamily: codeFont,
+                  fontFamilyFallback: codeFontFallback,
                   fontSize: 12,
                   height: 1.6,
                 ),
@@ -208,7 +209,10 @@ class _SectionState extends State<_Section> {
                 ChoiceChip(
                   label: Text(
                     section.parts[i].$1,
-                    style: const TextStyle(fontFamily: 'monospace'),
+                    style: const TextStyle(
+                      fontFamily: codeFont,
+                      fontFamilyFallback: codeFontFallback,
+                    ),
                   ),
                   selected: _part == i,
                   onSelected: (_) => setState(() => _part = i),

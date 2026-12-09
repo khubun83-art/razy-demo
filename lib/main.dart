@@ -53,9 +53,9 @@ class _MyAppState extends State<MyApp> {
     final colors = brightness == Brightness.dark
         ? AppPalette.dark
         : AppPalette.light;
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
-      fontFamily: 'Mitr',
+      fontFamily: 'Sarabun',
       scaffoldBackgroundColor: colors.background,
       appBarTheme: AppBarTheme(
         backgroundColor: colors.background,
@@ -79,6 +79,21 @@ class _MyAppState extends State<MyApp> {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.surface,
+      ),
+    );
+    // Titles and buttons keep the rounder Mitr; reading text is Sarabun.
+    TextStyle? mitr(TextStyle? style) => style?.copyWith(fontFamily: 'Mitr');
+    final text = base.textTheme;
+    return base.copyWith(
+      textTheme: text.copyWith(
+        displayLarge: mitr(text.displayLarge),
+        displayMedium: mitr(text.displayMedium),
+        displaySmall: mitr(text.displaySmall),
+        headlineLarge: mitr(text.headlineLarge),
+        headlineMedium: mitr(text.headlineMedium),
+        headlineSmall: mitr(text.headlineSmall),
+        titleLarge: mitr(text.titleLarge),
+        labelLarge: mitr(text.labelLarge),
       ),
     );
   }

@@ -161,7 +161,11 @@ class _PlacementPageState extends State<PlacementPage> {
           decoration: cardDecoration(context),
           child: Text(
             exercise.code!,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+            style: const TextStyle(
+              fontFamily: codeFont,
+              fontFamilyFallback: codeFontFallback,
+              fontSize: 13,
+            ),
           ),
         ),
       for (var i = 0; i < options.length; i++)

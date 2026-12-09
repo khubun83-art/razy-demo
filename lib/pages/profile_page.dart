@@ -318,6 +318,22 @@ class _ProfilePageState extends State<ProfilePage> {
             onChanged: progress.setShowInRanking,
           ),
           SwitchListTile(
+            secondary: const Icon(Icons.volume_up_rounded),
+            title: const Text('เสียงเอฟเฟกต์'),
+            subtitle: const Text('เสียงตอนตอบถูก ตอบผิด และจบบทเรียน'),
+            value: progress.soundOn,
+            onChanged: progress.setSound,
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.vibration_rounded),
+            title: const Text('สั่นเมื่อตอบผิด'),
+            subtitle: const Text(
+              'จอสั่นและเครื่องสั่น (บางเครื่องปิดการสั่นไว้ในตั้งค่าระบบ)',
+            ),
+            value: progress.vibrationOn,
+            onChanged: progress.setVibration,
+          ),
+          SwitchListTile(
             secondary: const Icon(Icons.notifications_active_rounded),
             title: const Text('เตือนให้เรียนทุกวัน'),
             subtitle: const Text('ถ้าวันนั้นเรียนแล้ว จะไม่เตือน'),

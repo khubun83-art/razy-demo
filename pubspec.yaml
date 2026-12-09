@@ -2,7 +2,7 @@ name: razybot
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 0.28.0+34
+version: 0.29.0+35
 
 environment:
   sdk: ^3.13.7
@@ -20,6 +20,7 @@ dependencies:
   flutter_local_notifications: ^23.0.4
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -36,6 +37,7 @@ flutter:
   assets:
     - image/Friendly blue-purple robot on transparency.png
     - assets/discord_api.json
+    - assets/sounds/
   fonts:
     - family: Mitr
       fonts:
@@ -51,3 +53,16 @@ flutter:
           weight: 600
         - asset: assets/fonts/Mitr-Bold.ttf
           weight: 700
+    - family: Sarabun
+      fonts:
+        - asset: assets/fonts/Sarabun-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Sarabun-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Sarabun-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Sarabun-Bold.ttf
+          weight: 700
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf

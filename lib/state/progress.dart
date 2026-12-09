@@ -223,6 +223,25 @@ class LearnerProgress extends ChangeNotifier {
     _changed();
   }
 
+  bool _soundOn = true;
+  bool _vibrationOn = true;
+  bool get soundOn => _soundOn;
+
+  /// Whether a wrong answer shakes the screen and buzzes the phone.
+  bool get vibrationOn => _vibrationOn;
+
+  void setSound(bool on) {
+    if (_soundOn == on) return;
+    _soundOn = on;
+    _changed();
+  }
+
+  void setVibration(bool on) {
+    if (_vibrationOn == on) return;
+    _vibrationOn = on;
+    _changed();
+  }
+
   /// Whether the first-run tour has been seen.
   bool _onboarded = false;
   bool get onboarded => _onboarded;
@@ -489,6 +508,8 @@ class LearnerProgress extends ChangeNotifier {
     _projects.clear();
     _draft = null;
     _onboarded = false;
+    _soundOn = true;
+    _vibrationOn = true;
     _reminderOn = false;
     _reminderMinutes = 19 * 60;
     _dailyGoal = 20;
@@ -514,6 +535,8 @@ class LearnerProgress extends ChangeNotifier {
     'read': _read.toList(),
     'theme': _themeMode.name,
     'avatar': _avatar,
+    'soundOn': _soundOn,
+    'vibrationOn': _vibrationOn,
     'reminderOn': _reminderOn,
     'reminderMinutes': _reminderMinutes,
     'dailyGoal': _dailyGoal,
@@ -542,6 +565,8 @@ class LearnerProgress extends ChangeNotifier {
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
     _avatar = data['avatar'] as String?;
+    _soundOn = data['soundOn'] as bool? ?? true;
+    _vibrationOn = data['vibrationOn'] as bool? ?? true;
     _reminderOn = data['reminderOn'] as bool? ?? false;
     _reminderMinutes = ((data['reminderMinutes'] as num?)?.toInt() ?? 19 * 60)
         .clamp(0, 1439);

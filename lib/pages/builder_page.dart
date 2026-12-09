@@ -682,7 +682,8 @@ class _CodePageState extends State<CodePage> {
                       child: SelectableText(
                         code,
                         style: const TextStyle(
-                          fontFamily: 'monospace',
+                          fontFamily: codeFont,
+                          fontFamilyFallback: codeFontFallback,
                           fontSize: 12,
                           height: 1.6,
                         ),

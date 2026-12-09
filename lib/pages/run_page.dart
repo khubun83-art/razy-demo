@@ -175,7 +175,8 @@ class _RunPageState extends State<RunPage> {
 
   static const _mono = TextStyle(
     color: AppColors.codeText,
-    fontFamily: 'monospace',
+    fontFamily: codeFont,
+    fontFamilyFallback: codeFontFallback,
     fontSize: 13,
   );
 

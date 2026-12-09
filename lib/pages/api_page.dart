@@ -125,7 +125,13 @@ class _ItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
-      title: Text(item.name, style: const TextStyle(fontFamily: 'monospace')),
+      title: Text(
+        item.name,
+        style: const TextStyle(
+          fontFamily: codeFont,
+          fontFamilyFallback: codeFontFallback,
+        ),
+      ),
       subtitle: item.doc.isEmpty
           ? null
           : Text(item.doc, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -206,7 +212,8 @@ class _Syntax extends StatelessWidget {
             code,
             style: const TextStyle(
               color: AppColors.codeText,
-              fontFamily: 'monospace',
+              fontFamily: codeFont,
+              fontFamilyFallback: codeFontFallback,
               fontSize: 12,
             ),
           ),

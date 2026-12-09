@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+/// Fonts: Sarabun for reading, Mitr for titles and buttons, JetBrains Mono
+/// for code (Sarabun fills in Thai letters it lacks).
+const codeFont = 'JetBrainsMono';
+const codeFontFallback = ['Sarabun', 'monospace'];
+
 /// Surfaces and text that change with the phone's light or dark mode.
 class AppPalette {
   const AppPalette._({

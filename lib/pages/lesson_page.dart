@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
+import '../data/feedback_phrases.dart';
+import '../state/effects.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/confetti.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/shake_box.dart';
 
 /// Runs the exercises of one lesson. Wrong answers cost a heart and the
 /// question comes back at the end of the queue.
@@ -23,6 +28,8 @@ class _LessonPageState extends State<LessonPage> {
   int _solved = 0;
   int _mistakes = 0;
   int _attempt = 0;
+  int _combo = 0;
+  int _wrongs = 0;
 
   /// Selected option for choice and fill exercises.
   int? _selected;
@@ -75,10 +82,22 @@ class _LessonPageState extends State<LessonPage> {
 
   void _check() {
     final right = _isAnswerRight();
-    setState(() => _correct = right);
-    if (!right) {
+    final progress = ProgressScope.of(context);
+    setState(() {
+      _correct = right;
+      if (right) {
+        _combo++;
+      } else {
+        _combo = 0;
+        _wrongs++;
+      }
+    });
+    if (right) {
+      effectCorrect(progress);
+    } else {
       _mistakes++;
-      ProgressScope.of(context).loseHeart();
+      progress.loseHeart();
+      effectWrong(progress);
     }
   }
 
@@ -98,6 +117,7 @@ class _LessonPageState extends State<LessonPage> {
           widget.lesson,
           mistakes: _mistakes,
         );
+        effectComplete(progress);
       } else {
         _prepare();
       }
@@ -140,17 +160,23 @@ class _LessonPageState extends State<LessonPage> {
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          SafeArea(
-            child: outOfHearts ? _buildOutOfHearts(progress) : _buildExercise(),
-          ),
-          // A short burst for each right answer.
-          if (_correct == true)
-            Positioned.fill(
-              child: ConfettiBurst(key: ValueKey(_attempt), pieces: 22),
+      body: ShakeBox(
+        shakes: _wrongs,
+        enabled: progress.vibrationOn,
+        child: Stack(
+          children: [
+            SafeArea(
+              child: outOfHearts
+                  ? _buildOutOfHearts(progress)
+                  : _buildExercise(),
             ),
-        ],
+            // A short burst for each right answer.
+            if (_correct == true)
+              Positioned.fill(
+                child: ConfettiBurst(key: ValueKey(_attempt), pieces: 22),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -217,39 +243,92 @@ class _LessonPageState extends State<LessonPage> {
             ],
           ),
         ),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-          color: switch (_correct) {
-            true => const Color(0xFF14532D),
-            false => const Color(0xFF7F1D1D),
-            null => Colors.transparent,
-          },
-          child: DefaultTextStyle.merge(
-            style: TextStyle(color: checked ? Colors.white : null),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (checked) ...[
-                  Text(
-                    _correct! ? 'ถูกต้อง!' : 'ยังไม่ถูก ลองใหม่อีกครั้งภายหลัง',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(exercise.explanation),
-                  const SizedBox(height: 10),
-                ],
-                PrimaryButton(
-                  label: checked ? 'ต่อไป' : 'ตรวจคำตอบ',
-                  onPressed: checked ? _next : (_canCheck ? _check : null),
-                ),
-              ],
-            ),
-          ),
-        ),
+        _buildAnswerCard(exercise, checked),
       ],
+    );
+  }
+
+  /// The card at the bottom: razybot reacts, says a few words, and explains.
+  Widget _buildAnswerCard(Exercise exercise, bool checked) {
+    final right = _correct == true;
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+      decoration: BoxDecoration(
+        color: switch (_correct) {
+          true => const Color(0xFF14532D),
+          false => const Color(0xFF7F1D1D),
+          null => Colors.transparent,
+        },
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: checked ? Colors.white : null),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (checked)
+              TweenAnimationBuilder<double>(
+                key: ValueKey('card-$_attempt-$right'),
+                tween: Tween(begin: still ? 1 : 0, end: 1),
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutBack,
+                builder: (context, t, child) => Opacity(
+                  opacity: t.clamp(0.0, 1.0),
+                  child: Transform.translate(
+                    offset: Offset(0, (1 - t) * 36),
+                    child: child,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _RobotReaction(
+                        key: const ValueKey('feedback-robot'),
+                        right: right,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .14),
+                            borderRadius: const BorderRadius.only(
+                              topLeft: Radius.circular(4),
+                              topRight: Radius.circular(16),
+                              bottomLeft: Radius.circular(16),
+                              bottomRight: Radius.circular(16),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                feedbackPhrase(right, _attempt, _combo),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(exercise.explanation),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            PrimaryButton(
+              label: checked ? 'ต่อไป' : 'ตรวจคำตอบ',
+              onPressed: checked ? _next : (_canCheck ? _check : null),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -334,7 +413,8 @@ class _CodeBox extends StatelessWidget {
         code,
         style: const TextStyle(
           color: AppColors.codeText,
-          fontFamily: 'monospace',
+          fontFamily: codeFont,
+          fontFamilyFallback: codeFontFallback,
           fontSize: 13,
           height: 1.6,
         ),
@@ -376,7 +456,7 @@ class _Tile extends StatelessWidget {
           text,
           style: TextStyle(
             color: selected ? Colors.white : null,
-            fontFamily: code ? 'monospace' : null,
+            fontFamily: code ? codeFont : null,
             fontSize: code ? 12 : 14,
           ),
         ),
@@ -492,4 +572,37 @@ class LessonSummary extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// razybot hops when the answer is right and wobbles when it is wrong.
+class _RobotReaction extends StatelessWidget {
+  const _RobotReaction({super.key, required this.right});
+
+  final bool right;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: still ? 1 : 0, end: 1),
+      duration: const Duration(milliseconds: 800),
+      builder: (context, t, child) {
+        final calm = 1 - t;
+        return right
+            ? Transform.translate(
+                offset: Offset(0, -math.sin(t * math.pi * 3).abs() * 14 * calm),
+                child: child,
+              )
+            : Transform.rotate(
+                angle: math.sin(t * math.pi * 6) * .3 * calm,
+                child: child,
+              );
+      },
+      child: Image.asset(
+        'image/Friendly blue-purple robot on transparency.png',
+        width: 58,
+        height: 58,
+      ),
+    );
+  }
 }

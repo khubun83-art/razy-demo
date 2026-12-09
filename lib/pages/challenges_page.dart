@@ -117,7 +117,11 @@ class _ChallengePageState extends State<ChallengePage> {
                 scrollDirection: Axis.horizontal,
                 child: SelectableText(
                   code,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                  style: const TextStyle(
+                    fontFamily: codeFont,
+                    fontFamilyFallback: codeFontFallback,
+                    fontSize: 11,
+                  ),
                 ),
               ),
             ],
