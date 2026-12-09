@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/data/discord_docs.dart';
-import 'package:flutter_application_1/pages/docs_page.dart';
-import 'package:flutter_application_1/state/progress.dart';
+import 'package:razybot/data/discord_docs.dart';
+import 'package:razybot/pages/docs_page.dart';
+import 'package:razybot/state/progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_application_1/pages/api_page.dart';
+import 'package:razybot/pages/api_page.dart';
 
 void main() {
   test('the generated API reference covers the common syntax', () {

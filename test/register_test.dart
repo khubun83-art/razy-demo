@@ -1,4 +1,4 @@
-import 'package:flutter_application_1/pages/register_page.dart';
+import 'package:razybot/pages/register_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

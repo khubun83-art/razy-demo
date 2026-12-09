@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/data/courses.dart';
-import 'package:flutter_application_1/data/guides.dart';
-import 'package:flutter_application_1/pages/app_shell.dart';
-import 'package:flutter_application_1/state/progress.dart';
+import 'package:razybot/data/courses.dart';
+import 'package:razybot/data/guides.dart';
+import 'package:razybot/pages/app_shell.dart';
+import 'package:razybot/state/progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/data/blocks.dart';
-import 'package:flutter_application_1/pages/builder_page.dart';
+import 'package:razybot/data/blocks.dart';
+import 'package:razybot/pages/builder_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 List<TriggerBlock> _stack(ActionBlock block) => [
