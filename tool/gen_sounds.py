@@ -27,6 +27,10 @@ def tone(freq, seconds, volume=0.5, square=False, decay=4.0):
 
 def write(name, samples):
     OUT.mkdir(parents=True, exist_ok=True)
+    # Make every effect as loud as a 16-bit file allows (peak at 97%), then
+    # soften the peaks a little so the average level is higher still.
+    peak = max(abs(v) for v in samples) or 1.0
+    samples = [math.tanh(1.6 * v / peak) / math.tanh(1.6) * 0.97 for v in samples]
     with wave.open(str(OUT / name), "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)

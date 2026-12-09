@@ -35,7 +35,7 @@ class AudioSfx implements Sfx {
       final player = _player ??= AudioPlayer()
         ..setReleaseMode(ReleaseMode.stop);
       await player.stop();
-      await player.play(AssetSource(effect.asset));
+      await player.play(AssetSource(effect.asset), volume: 1.0);
     } catch (error) {
       debugPrint('Could not play a sound: $error');
     }
