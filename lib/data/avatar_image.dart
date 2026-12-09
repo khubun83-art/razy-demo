@@ -16,8 +16,8 @@ class AvatarImageException implements Exception {
   final String message;
 }
 
-/// Checks a picked file, then crops it to a small square PNG for the profile.
-Future<Uint8List> prepareAvatar(Uint8List raw) async {
+/// Checks a picked file and reads it, shrunk if it is large.
+Future<ui.Image> decodeAvatarSource(Uint8List raw) async {
   if (raw.length > _maxPickBytes) {
     throw const AvatarImageException('รูปใหญ่เกิน 8 MB เลือกรูปที่เล็กกว่านี้');
   }
@@ -38,16 +38,29 @@ Future<Uint8List> prepareAvatar(Uint8List raw) async {
       'รูปเล็กเกิน ต้องกว้างและสูงอย่างน้อย 64 พิกเซล',
     );
   }
-  final side = math.min(image.width, image.height).toDouble();
+  return image;
+}
+
+/// Crops a picked file to a small square PNG for the profile.
+///
+/// [crop] is a square part of the picture as fractions of its width and
+/// height; without it the middle is kept.
+Future<Uint8List> prepareAvatar(Uint8List raw, {ui.Rect? crop}) async {
+  final image = await decodeAvatarSource(raw);
+  final w = image.width.toDouble(), h = image.height.toDouble();
+  final side = math.min(w, h);
+  final source = crop == null
+      ? ui.Rect.fromLTWH((w - side) / 2, (h - side) / 2, side, side)
+      : ui.Rect.fromLTWH(
+          (crop.left * w).clamp(0, w - 1),
+          (crop.top * h).clamp(0, h - 1),
+          crop.width * w,
+          crop.height * h,
+        );
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawImageRect(
     image,
-    ui.Rect.fromLTWH(
-      (image.width - side) / 2,
-      (image.height - side) / 2,
-      side,
-      side,
-    ),
+    source,
     ui.Rect.fromLTWH(0, 0, _outSide.toDouble(), _outSide.toDouble()),
     ui.Paint()..filterQuality = ui.FilterQuality.high,
   );

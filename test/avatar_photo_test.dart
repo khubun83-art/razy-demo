@@ -78,14 +78,20 @@ void main() {
     await tester.tap(find.byTooltip('เปลี่ยนรูปโปรไฟล์'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('เลือกรูปจากเครื่อง'));
-    // The engine prepares the picture in real time; futures finish on pump.
-    for (var i = 0; i < 50 && progress.avatar == null; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump();
+    // The engine decodes in real time; futures finish on pump.
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 50 && !done(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
     }
-    await tester.pumpAndSettle();
+
+    await until(() => find.text('ใช้รูปนี้').evaluate().isNotEmpty);
+    await tester.tap(find.text('ใช้รูปนี้'));
+    await until(() => progress.avatar != null);
 
     expect(progress.avatar, 'photo');
     expect(progress.photo, isNotNull);

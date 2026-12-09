@@ -146,6 +146,16 @@ class LearnerProgress extends ChangeNotifier {
   String? _avatar;
   String? get avatar => _avatar;
 
+  /// Whether this learner's name and XP are shared in the ranking.
+  bool _showInRanking = true;
+  bool get showInRanking => _showInRanking;
+
+  void setShowInRanking(bool value) {
+    if (_showInRanking == value) return;
+    _showInRanking = value;
+    _changed();
+  }
+
   /// A picture chosen from the device, kept as a small PNG.
   Uint8List? _photo;
   Uint8List? get photo => _photo;
@@ -329,6 +339,7 @@ class LearnerProgress extends ChangeNotifier {
     _themeMode = ThemeMode.system;
     _avatar = null;
     _photo = null;
+    _showInRanking = true;
   }
 
   void _changed() {
@@ -347,6 +358,7 @@ class LearnerProgress extends ChangeNotifier {
     'read': _read.toList(),
     'theme': _themeMode.name,
     'avatar': _avatar,
+    'showInRanking': _showInRanking,
     if (_photo != null) 'photo': base64Encode(_photo!),
     'completed': {
       for (final entry in _completed.entries) entry.key: entry.value.toList(),
@@ -362,6 +374,7 @@ class LearnerProgress extends ChangeNotifier {
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
     _avatar = data['avatar'] as String?;
+    _showInRanking = data['showInRanking'] as bool? ?? true;
     final photo = data['photo'];
     _photo = photo is String ? base64Decode(photo) : null;
     _themeMode =

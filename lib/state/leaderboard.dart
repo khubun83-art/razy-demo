@@ -21,7 +21,13 @@ Future<void> publishRank(String uid, int xp, String? avatar) async {
   }
 }
 
-Future<void> removeRank(String uid) => _board.doc(uid).delete();
+Future<void> removeRank(String uid) async {
+  try {
+    await _board.doc(uid).delete();
+  } catch (error) {
+    debugPrint('Could not remove rank: $error');
+  }
+}
 
 Future<List<Rank>> topRanks() async {
   final result = await _board.orderBy('xp', descending: true).limit(50).get();

@@ -42,6 +42,8 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(find.text('มืด'), 200);
+    await tester.ensureVisible(find.text('มืด'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('มืด'));
     await tester.pumpAndSettle();
 

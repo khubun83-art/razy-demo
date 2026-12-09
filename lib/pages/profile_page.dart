@@ -14,7 +14,11 @@ import '../state/leaderboard.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
+import '../state/stats.dart';
+import 'admin_page.dart';
+import 'avatar_crop_page.dart';
 import 'change_password_page.dart';
+import 'survey_page.dart';
 import 'leaderboard_page.dart';
 import 'placement_page.dart';
 
@@ -97,7 +101,13 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final raw = await widget.pickImage();
       if (raw == null) return;
-      progress.setPhoto(await prepareAvatar(raw));
+      final image = await decodeAvatarSource(raw);
+      if (!mounted) return;
+      final crop = await Navigator.of(context).push<Rect>(
+        MaterialPageRoute(builder: (_) => AvatarCropPage(image: image)),
+      );
+      if (crop == null) return;
+      progress.setPhoto(await prepareAvatar(raw, crop: crop));
     } on AvatarImageException catch (error) {
       say(error.message);
     } catch (_) {
@@ -262,6 +272,39 @@ class _ProfilePageState extends State<ProfilePage> {
         ]),
         _title('การตั้งค่า'),
         _group([
+          SwitchListTile(
+            secondary: const Icon(Icons.leaderboard_rounded),
+            title: const Text('แสดงชื่อฉันในอันดับ'),
+            subtitle: const Text('ปิดแล้วชื่อและ XP จะไม่ปรากฏให้คนอื่นเห็น'),
+            value: progress.showInRanking,
+            onChanged: progress.setShowInRanking,
+          ),
+          if (user != null)
+            _setting(
+              Icons.sentiment_satisfied_rounded,
+              'ให้คะแนนความพึงพอใจ',
+              () => Navigator.of(context).push(
+                SmoothPageRoute(
+                  SurveyPage(
+                    submit: (rating, comment) =>
+                        submitSurvey(user.uid, rating, comment),
+                  ),
+                ),
+              ),
+            ),
+          if (user != null)
+            FutureBuilder<bool>(
+              future: isAdmin(user.uid),
+              builder: (context, snapshot) => snapshot.data == true
+                  ? _setting(
+                      Icons.insights_rounded,
+                      'สถิติผู้ดูแล',
+                      () => Navigator.of(
+                        context,
+                      ).push(SmoothPageRoute(AdminPage(load: loadAdminStats))),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           Padding(
             padding: const EdgeInsets.all(12),
             child: SegmentedButton<ThemeMode>(
