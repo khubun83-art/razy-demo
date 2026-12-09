@@ -111,8 +111,15 @@ class LessonResult {
     required this.xpEarned,
     required this.streak,
     required this.newAchievements,
+    this.goalBonus = 0,
+    this.streakRewards = const [],
   });
 
+  /// Extra XP for reaching the daily goal with this lesson.
+  final int goalBonus;
+
+  /// Streak milestones reached with this lesson: (days, XP).
+  final List<(int, int)> streakRewards;
   final int xpEarned;
   final int streak;
   final List<Achievement> newAchievements;
@@ -128,6 +135,11 @@ class LearnerProgress extends ChangeNotifier {
   static const xpPerLevel = 100;
   static const xpPerLesson = 10;
   static const perfectBonus = 5;
+  static const dailyBonus = 10;
+  static const goalChoices = [10, 20, 50];
+
+  /// Days of studying in a row that pay a one-time reward, and the XP.
+  static const streakMilestones = {3: 10, 7: 25, 14: 50, 30: 100};
 
   ProgressStore _store;
   final DateTime Function() _clock;
@@ -146,6 +158,50 @@ class LearnerProgress extends ChangeNotifier {
   /// Id of the chosen profile picture, or null for the initial letter.
   String? _avatar;
   String? get avatar => _avatar;
+
+  int _dailyGoal = 20;
+  int _xpTodayRaw = 0;
+  String _xpDay = '';
+  String _goalPaidDay = '';
+  final Set<int> _paidStreaks = {};
+
+  int get dailyGoal => _dailyGoal;
+  bool isStreakPaid(int days) => _paidStreaks.contains(days);
+
+  String get _todayKey {
+    final t = _today();
+    return '${t.year}-${t.month.toString().padLeft(2, '0')}-'
+        '${t.day.toString().padLeft(2, '0')}';
+  }
+
+  /// XP earned today; starts again from 0 each day.
+  int get xpToday => _xpDay == _todayKey ? _xpTodayRaw : 0;
+  bool get goalReachedToday => xpToday >= _dailyGoal;
+
+  void setDailyGoal(int xp) {
+    if (!goalChoices.contains(xp) || xp == _dailyGoal) return;
+    _dailyGoal = xp;
+    _changed();
+  }
+
+  /// Adds XP, counting it for today. Returns the daily-goal bonus if this
+  /// reached the goal for the first time today, otherwise 0.
+  int _addXp(int amount) {
+    _xp += amount;
+    final today = _todayKey;
+    if (_xpDay != today) {
+      _xpDay = today;
+      _xpTodayRaw = 0;
+    }
+    _xpTodayRaw += amount;
+    if (_xpTodayRaw >= _dailyGoal && _goalPaidDay != today) {
+      _goalPaidDay = today;
+      // The bonus is not counted toward the goal itself.
+      _xp += dailyBonus;
+      return dailyBonus;
+    }
+    return 0;
+  }
 
   /// Whether the first-run tour has been seen.
   bool _onboarded = false;
@@ -201,7 +257,7 @@ class LearnerProgress extends ChangeNotifier {
   /// Marks a stage passed and returns the XP earned: only the first time.
   int completeChallenge(String id) {
     if (!_challenges.add(id)) return 0;
-    _xp += challengeXp;
+    _addXp(challengeXp);
     _changed();
     return challengeXp;
   }
@@ -361,7 +417,7 @@ class LearnerProgress extends ChangeNotifier {
       earned += perfectBonus;
       _perfectLessons++;
     }
-    _xp += earned;
+    final bonus = _addXp(earned);
     _completed.putIfAbsent(course.id, () => {}).add(lesson.id);
 
     final today = _today();
@@ -369,9 +425,18 @@ class LearnerProgress extends ChangeNotifier {
       _streak = streak + 1;
       _lastStudyDay = today;
     }
+    final rewards = <(int, int)>[];
+    for (final m in streakMilestones.entries) {
+      if (streak >= m.key && _paidStreaks.add(m.key)) {
+        _xp += m.value;
+        rewards.add((m.key, m.value));
+      }
+    }
     _changed();
 
     return LessonResult(
+      goalBonus: bonus,
+      streakRewards: rewards,
       xpEarned: earned,
       streak: streak,
       newAchievements: unlockedAchievements
@@ -404,6 +469,11 @@ class LearnerProgress extends ChangeNotifier {
     _projects.clear();
     _draft = null;
     _onboarded = false;
+    _dailyGoal = 20;
+    _xpTodayRaw = 0;
+    _xpDay = '';
+    _goalPaidDay = '';
+    _paidStreaks.clear();
   }
 
   void _changed() {
@@ -422,6 +492,11 @@ class LearnerProgress extends ChangeNotifier {
     'read': _read.toList(),
     'theme': _themeMode.name,
     'avatar': _avatar,
+    'dailyGoal': _dailyGoal,
+    'xpToday': _xpTodayRaw,
+    'xpDay': _xpDay,
+    'goalPaidDay': _goalPaidDay,
+    'paidStreaks': _paidStreaks.toList(),
     'onboarded': _onboarded,
     // Copied: the store must not see this map cleared on sign-out.
     'projects': {for (final e in _projects.entries) e.key: e.value},
@@ -443,6 +518,17 @@ class LearnerProgress extends ChangeNotifier {
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
     _avatar = data['avatar'] as String?;
+    _dailyGoal = goalChoices.contains(data['dailyGoal'])
+        ? data['dailyGoal'] as int
+        : 20;
+    _xpTodayRaw = (data['xpToday'] as num?)?.toInt() ?? 0;
+    _xpDay = data['xpDay'] as String? ?? '';
+    _goalPaidDay = data['goalPaidDay'] as String? ?? '';
+    _paidStreaks
+      ..clear()
+      ..addAll([
+        for (final d in data['paidStreaks'] as List? ?? []) (d as num).toInt(),
+      ]);
     _onboarded = data['onboarded'] as bool? ?? false;
     _projects.clear();
     final projects = data['projects'];

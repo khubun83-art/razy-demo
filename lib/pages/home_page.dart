@@ -33,6 +33,8 @@ class HomePage extends StatelessWidget {
             _Pill(Icons.bolt_rounded, AppColors.yellow, '${progress.xp} XP'),
           ],
         ),
+        const SizedBox(height: 10),
+        _GoalBar(progress: progress),
         const SizedBox(height: 14),
         _Hero(progress: progress),
         const SizedBox(height: 14),
@@ -42,6 +44,52 @@ class HomePage extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Today's XP against the daily goal.
+class _GoalBar extends StatelessWidget {
+  const _GoalBar({required this.progress});
+
+  final LearnerProgress progress;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(
+        progress.goalReachedToday
+            ? Icons.check_circle_rounded
+            : Icons.flag_rounded,
+        size: 18,
+        color: progress.goalReachedToday ? AppColors.green : AppColors.purple,
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(
+            begin: 0,
+            end: (progress.xpToday / progress.dailyGoal).clamp(0.0, 1.0),
+          ),
+          duration: const Duration(milliseconds: 600),
+          builder: (context, v, _) => ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: v,
+              minHeight: 8,
+              color: progress.goalReachedToday
+                  ? AppColors.green
+                  : AppColors.purple,
+              backgroundColor: context.colors.surfaceHigh,
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Text(
+        'เป้าหมาย ${progress.xpToday}/${progress.dailyGoal} XP',
+        style: TextStyle(color: context.colors.muted, fontSize: 12),
+      ),
+    ],
+  );
 }
 
 class _Pill extends StatelessWidget {

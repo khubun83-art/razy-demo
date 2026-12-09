@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
 import '../data/courses.dart';
 import '../state/progress.dart';
+import '../theme.dart';
+import '../widgets/confetti.dart';
 import '../widgets/primary_button.dart';
 
 /// Runs the exercises of one lesson. Wrong answers cost a heart and the
@@ -107,7 +108,7 @@ class _LessonPageState extends State<LessonPage> {
   Widget build(BuildContext context) {
     final progress = ProgressScope.of(context);
     final result = _result;
-    if (result != null) return _Summary(result: result);
+    if (result != null) return LessonSummary(result: result);
 
     final outOfHearts = progress.hearts == 0 && _correct == null;
     return Scaffold(
@@ -139,8 +140,17 @@ class _LessonPageState extends State<LessonPage> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: outOfHearts ? _buildOutOfHearts(progress) : _buildExercise(),
+      body: Stack(
+        children: [
+          SafeArea(
+            child: outOfHearts ? _buildOutOfHearts(progress) : _buildExercise(),
+          ),
+          // A short burst for each right answer.
+          if (_correct == true)
+            Positioned.fill(
+              child: ConfettiBurst(key: ValueKey(_attempt), pieces: 22),
+            ),
+        ],
       ),
     );
   }
@@ -375,58 +385,111 @@ class _Tile extends StatelessWidget {
   );
 }
 
-class _Summary extends StatelessWidget {
-  const _Summary({required this.result});
+/// The end of a lesson: confetti, the XP counting up, and any rewards.
+class LessonSummary extends StatelessWidget {
+  const LessonSummary({super.key, required this.result});
 
   final LessonResult result;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      Image.asset(
-                        'image/Friendly blue-purple robot on transparency.png',
-                        height: 160,
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'จบบทเรียนแล้ว!',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Scaffold(
+      body: Stack(
+        children: [
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            TweenAnimationBuilder<double>(
+                              tween: Tween(begin: still ? 1 : .3, end: 1),
+                              duration: const Duration(milliseconds: 700),
+                              curve: Curves.elasticOut,
+                              builder: (context, scale, child) =>
+                                  Transform.scale(scale: scale, child: child),
+                              child: Image.asset(
+                                'image/Friendly blue-purple robot on transparency.png',
+                                height: 160,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'จบบทเรียนแล้ว!',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            TweenAnimationBuilder<double>(
+                              tween: Tween(
+                                begin: still ? result.xpEarned.toDouble() : 0,
+                                end: result.xpEarned.toDouble(),
+                              ),
+                              duration: const Duration(milliseconds: 900),
+                              builder: (context, value, _) => Text(
+                                '+${value.round()} XP',
+                                style: const TextStyle(
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.yellow,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'เรียนต่อเนื่อง ${result.streak} วัน',
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                            if (result.goalBonus > 0)
+                              _reward(
+                                Icons.flag_rounded,
+                                'โบนัสเป้าหมายรายวัน +${result.goalBonus} XP',
+                              ),
+                            for (final (days, xp) in result.streakRewards)
+                              _reward(
+                                Icons.local_fire_department_rounded,
+                                'รางวัลเรียนต่อเนื่อง $days วัน +$xp XP',
+                              ),
+                            for (final a in result.newAchievements)
+                              ListTile(
+                                leading: Icon(a.icon, color: a.color, size: 32),
+                                title: Text('ปลดล็อก: ${a.title}'),
+                                subtitle: Text(a.description),
+                              ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      Text(
-                        '+${result.xpEarned} XP  •  เรียนต่อเนื่อง ${result.streak} วัน',
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      for (final a in result.newAchievements)
-                        ListTile(
-                          leading: Icon(a.icon, color: a.color, size: 32),
-                          title: Text('ปลดล็อก: ${a.title}'),
-                          subtitle: Text(a.description),
-                        ),
-                    ],
+                    ),
                   ),
-                ),
+                  PrimaryButton(
+                    label: 'กลับไปเส้นทางเรียน',
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
               ),
             ),
-            PrimaryButton(
-              label: 'กลับไปเส้นทางเรียน',
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
+          ),
+          const Positioned.fill(child: ConfettiBurst()),
+        ],
       ),
+    );
+  }
+
+  Widget _reward(IconData icon, String text) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: AppColors.orange),
+        const SizedBox(width: 8),
+        Flexible(child: Text(text)),
+      ],
     ),
   );
 }
