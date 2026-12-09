@@ -203,6 +203,26 @@ class LearnerProgress extends ChangeNotifier {
     return 0;
   }
 
+  bool _reminderOn = false;
+  int _reminderMinutes = 19 * 60;
+
+  bool get reminderOn => _reminderOn;
+
+  /// Minutes after midnight for the daily reminder.
+  int get reminderMinutes => _reminderMinutes;
+
+  void setReminder({bool? on, int? minutes}) {
+    final newMinutes = minutes == null
+        ? _reminderMinutes
+        : minutes.clamp(0, 1439);
+    if ((on ?? _reminderOn) == _reminderOn && newMinutes == _reminderMinutes) {
+      return;
+    }
+    _reminderOn = on ?? _reminderOn;
+    _reminderMinutes = newMinutes;
+    _changed();
+  }
+
   /// Whether the first-run tour has been seen.
   bool _onboarded = false;
   bool get onboarded => _onboarded;
@@ -469,6 +489,8 @@ class LearnerProgress extends ChangeNotifier {
     _projects.clear();
     _draft = null;
     _onboarded = false;
+    _reminderOn = false;
+    _reminderMinutes = 19 * 60;
     _dailyGoal = 20;
     _xpTodayRaw = 0;
     _xpDay = '';
@@ -492,6 +514,8 @@ class LearnerProgress extends ChangeNotifier {
     'read': _read.toList(),
     'theme': _themeMode.name,
     'avatar': _avatar,
+    'reminderOn': _reminderOn,
+    'reminderMinutes': _reminderMinutes,
     'dailyGoal': _dailyGoal,
     'xpToday': _xpTodayRaw,
     'xpDay': _xpDay,
@@ -518,6 +542,9 @@ class LearnerProgress extends ChangeNotifier {
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
     _courseId = data['courseId'] as String? ?? courses.first.id;
     _avatar = data['avatar'] as String?;
+    _reminderOn = data['reminderOn'] as bool? ?? false;
+    _reminderMinutes = ((data['reminderMinutes'] as num?)?.toInt() ?? 19 * 60)
+        .clamp(0, 1439);
     _dailyGoal = goalChoices.contains(data['dailyGoal'])
         ? data['dailyGoal'] as int
         : 20;

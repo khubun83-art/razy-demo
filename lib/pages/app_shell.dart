@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../state/progress.dart';
+import '../state/reminders.dart';
 import '../widgets/app_bottom_navigation.dart';
 import 'create_page.dart';
 import 'home_page.dart';
@@ -16,6 +18,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
+  ReminderSync? _reminderSync;
 
   static const _titles = [
     'หน้าหลัก',
@@ -24,6 +27,20 @@ class _AppShellState extends State<AppShell> {
     'รางวัล',
     'โปรไฟล์',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Keeps the daily reminder matching the learner's settings.
+    _reminderSync = ReminderSync(ProgressScope.read(context), reminders)
+      ..start();
+  }
+
+  @override
+  void dispose() {
+    _reminderSync?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

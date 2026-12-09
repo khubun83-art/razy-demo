@@ -157,7 +157,7 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(find.text('แสดงชื่อฉันในอันดับ'), 200);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('แสดงชื่อฉันในอันดับ'));
     await tester.pumpAndSettle();
     expect(progress.showInRanking, isFalse);
   });

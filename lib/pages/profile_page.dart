@@ -20,6 +20,7 @@ import 'avatar_crop_page.dart';
 import 'change_password_page.dart';
 import 'onboarding_page.dart';
 import 'survey_page.dart';
+import '../state/reminders.dart' as reminders_state;
 import 'leaderboard_page.dart';
 import 'placement_page.dart';
 
@@ -113,6 +114,42 @@ class _ProfilePageState extends State<ProfilePage> {
       say(error.message);
     } catch (_) {
       say('เปิดรูปไม่สำเร็จ ลองใหม่อีกครั้ง');
+    }
+  }
+
+  static String _clock(int minutes) =>
+      '${(minutes ~/ 60).toString().padLeft(2, '0')}:'
+      '${(minutes % 60).toString().padLeft(2, '0')}';
+
+  Future<void> _toggleReminder(LearnerProgress progress, bool on) async {
+    if (!on) {
+      progress.setReminder(on: false);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    if (await reminders_state.reminders.requestPermission()) {
+      progress.setReminder(on: true);
+    } else {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'ไม่ได้รับอนุญาตแจ้งเตือน เปิดได้ที่ตั้งค่าเครื่อง → แอป → การแจ้งเตือน',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _pickReminderTime(LearnerProgress progress) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: progress.reminderMinutes ~/ 60,
+        minute: progress.reminderMinutes % 60,
+      ),
+    );
+    if (picked != null) {
+      progress.setReminder(minutes: picked.hour * 60 + picked.minute);
     }
   }
 
@@ -280,6 +317,19 @@ class _ProfilePageState extends State<ProfilePage> {
             value: progress.showInRanking,
             onChanged: progress.setShowInRanking,
           ),
+          SwitchListTile(
+            secondary: const Icon(Icons.notifications_active_rounded),
+            title: const Text('เตือนให้เรียนทุกวัน'),
+            subtitle: const Text('ถ้าวันนั้นเรียนแล้ว จะไม่เตือน'),
+            value: progress.reminderOn,
+            onChanged: (on) => _toggleReminder(progress, on),
+          ),
+          if (progress.reminderOn)
+            _setting(
+              Icons.schedule_rounded,
+              'เวลา ${_clock(progress.reminderMinutes)}',
+              () => _pickReminderTime(progress),
+            ),
           if (user != null)
             _setting(
               Icons.sentiment_satisfied_rounded,
