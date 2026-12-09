@@ -13,6 +13,7 @@ enum TriggerType {
   ),
   contains('เมื่อข้อความมีคำว่า', 'คำ', 'สวัสดี', Icons.search_rounded),
   join('เมื่อมีสมาชิกใหม่เข้า', null, '', Icons.person_add_rounded),
+  leave('เมื่อมีสมาชิกออก', null, '', Icons.person_remove_rounded),
   ready('เมื่อบอทออนไลน์', null, '', Icons.power_settings_new_rounded);
 
   const TriggerType(this.label, this.field, this.initial, this.icon);
@@ -29,21 +30,41 @@ enum TriggerType {
 
   /// Actions that make sense under this trigger.
   List<ActionType> get actions => switch (this) {
-    startsWith => ActionType.values,
     // Only a "starts with" trigger has text left over to repeat.
+    startsWith => [
+      for (final a in ActionType.values)
+        if (a != ActionType.status) a,
+    ],
     command || contains => [
       for (final a in ActionType.values)
-        if (a != ActionType.echo) a,
+        if (a != ActionType.echo && a != ActionType.status) a,
     ],
     join => const [
       ActionType.send,
+      ActionType.mention,
       ActionType.embed,
       ActionType.random,
       ActionType.dm,
       ActionType.role,
+      ActionType.nick,
+      ActionType.repeat,
       ActionType.wait,
     ],
-    ready => const [ActionType.log, ActionType.wait],
+    // A member who left cannot be messaged or given anything.
+    leave => const [
+      ActionType.send,
+      ActionType.mention,
+      ActionType.embed,
+      ActionType.random,
+      ActionType.repeat,
+      ActionType.wait,
+    ],
+    ready => const [
+      ActionType.log,
+      ActionType.status,
+      ActionType.repeat,
+      ActionType.wait,
+    ],
   };
 }
 
@@ -60,7 +81,13 @@ enum ActionType {
   dm('ส่งข้อความส่วนตัว', 'ข้อความ', 'สวัสดี', Icons.mail_rounded),
   role('ให้ยศ', 'ชื่อยศ', 'สมาชิก', Icons.shield_rounded),
   delete('ลบข้อความนั้น', null, '', Icons.delete_rounded),
-  echo('พูดตามที่พิมพ์', null, '', Icons.record_voice_over_rounded);
+  echo('พูดตามที่พิมพ์', null, '', Icons.record_voice_over_rounded),
+  mention('เมนชั่นคนพิมพ์', 'ข้อความ', 'สวัสดี', Icons.alternate_email_rounded),
+  nick('ตั้งชื่อเล่นให้', 'ชื่อเล่น', 'นักเรียนดี', Icons.badge_rounded),
+  pin('ปักหมุดข้อความนั้น', null, '', Icons.push_pin_rounded),
+  typing('แสดงกำลังพิมพ์', 'วินาที', '2', Icons.more_horiz_rounded),
+  repeat('ทำซ้ำ', 'ครั้ง', '3', Icons.repeat_rounded),
+  status('ตั้งสถานะบอท', 'กำลังเล่น', 'razybot', Icons.circle_rounded);
 
   const ActionType(this.label, this.field, this.initial, this.icon);
 
@@ -90,6 +117,10 @@ class ActionBlock {
   ActionBlock(ActionType type, [String? value])
     : this._(type, value, Condition.contains, null, null);
 
+  /// A block that does its [then] blocks several times.
+  ActionBlock.repeat([String? times, List<ActionBlock>? then])
+    : this._(ActionType.repeat, times, Condition.contains, then, null);
+
   /// An if/else block; its [value] belongs to the condition.
   ActionBlock.when(
     Condition condition, [
@@ -115,8 +146,10 @@ class ActionBlock {
   final List<ActionBlock> then;
   final List<ActionBlock> otherwise;
 
-  /// How many if/else levels this block holds, itself included.
-  int get depth => type != ActionType.when
+  bool get isContainer => type == ActionType.when || type == ActionType.repeat;
+
+  /// How many nested levels this block holds, itself included.
+  int get depth => !isContainer
       ? 0
       : 1 +
             [
@@ -160,6 +193,11 @@ List<String> _choices(String text) {
   return items.isEmpty ? ['...'] : items;
 }
 
+int _times(String text) {
+  final n = int.tryParse(text.trim());
+  return n == null ? 1 : n.clamp(1, 10);
+}
+
 String _title(String text) => text.trim().isEmpty ? 'razybot' : text.trim();
 
 /// A message block with an empty text would match every message.
@@ -188,8 +226,10 @@ String generatePython(List<TriggerBlock> blocks) {
   final messages = used.where((b) => b.type.isMessage).toList();
   final joins = used.where((b) => b.type == TriggerType.join).toList();
   final readies = used.where((b) => b.type == TriggerType.ready).toList();
+  final leaves = used.where((b) => b.type == TriggerType.leave).toList();
   final waits = used.any(
-    (b) => _all(b.actions).any((a) => a.type == ActionType.wait),
+    (b) => _all(b.actions)
+        .any((a) => a.type == ActionType.wait || a.type == ActionType.typing),
   );
 
   // A server may have no system channel, so sends there are guarded.
@@ -239,6 +279,37 @@ String generatePython(List<TriggerBlock> blocks) {
         ],
         ActionType.wait => ['await asyncio.sleep(${_seconds(a.value)})'],
         ActionType.log => ['print(${_quote(a.value)})'],
+        ActionType.mention => post(
+          channel,
+          '${channel == 'message.channel' ? 'message.author' : 'member'}'
+          '.mention + ${_quote(' ${a.value}')}',
+        ),
+        ActionType.nick when channel == 'message.channel' => [
+          'if message.guild:',
+          '    try:',
+          '        await message.author.edit(nick=${_quote(a.value)})',
+          '    except discord.Forbidden:',
+          '        pass',
+        ],
+        ActionType.nick => [
+          'try:',
+          '    await member.edit(nick=${_quote(a.value)})',
+          'except discord.Forbidden:',
+          '    pass',
+        ],
+        ActionType.pin => ['await message.pin()'],
+        ActionType.typing => [
+          'async with message.channel.typing():',
+          '    await asyncio.sleep(${_seconds(a.value)})',
+        ],
+        ActionType.status => [
+          'await client.change_presence(activity=discord.Game(name=${_quote(a.value)}))',
+        ],
+        ActionType.repeat => [
+          'for _ in range(${_times(a.value)}):',
+          for (final line in body(a.then, channel, prefix)) '    $line',
+          if (a.then.isEmpty) '    pass',
+        ],
         ActionType.when => [
           'if ${_pyTest(a)}:',
           for (final line in body(a.then, channel, prefix)) '    $line',
@@ -270,7 +341,7 @@ String generatePython(List<TriggerBlock> blocks) {
     '',
     'intents = discord.Intents.default()',
     if (messages.isNotEmpty) 'intents.message_content = True',
-    if (joins.isNotEmpty) 'intents.members = True',
+    if (joins.isNotEmpty || leaves.isNotEmpty) 'intents.members = True',
     'client = discord.Client(intents=intents)',
   ];
   if (readies.isNotEmpty) {
@@ -314,6 +385,18 @@ String generatePython(List<TriggerBlock> blocks) {
       ),
     ]);
   }
+  if (leaves.isNotEmpty) {
+    out.addAll([
+      '',
+      '',
+      '@client.event',
+      'async def on_member_remove(member):',
+      ...indent(
+        body(leaves.expand((b) => b.actions), 'member.guild.system_channel'),
+        1,
+      ),
+    ]);
+  }
   out.addAll(['', '', 'client.run(os.environ["DISCORD_TOKEN"])', '']);
   return out.join('\n');
 }
@@ -323,8 +406,10 @@ String generateJavaScript(List<TriggerBlock> blocks) {
   final messages = used.where((b) => b.type.isMessage).toList();
   final joins = used.where((b) => b.type == TriggerType.join).toList();
   final readies = used.where((b) => b.type == TriggerType.ready).toList();
+  final leaves = used.where((b) => b.type == TriggerType.leave).toList();
   final waits = used.any(
-    (b) => _all(b.actions).any((a) => a.type == ActionType.wait),
+    (b) => _all(b.actions)
+        .any((a) => a.type == ActionType.wait || a.type == ActionType.typing),
   );
 
   List<String> body(
@@ -358,6 +443,26 @@ String generateJavaScript(List<TriggerBlock> blocks) {
           'await sleep(${(_seconds(a.value) * 1000).round()});',
         ],
         ActionType.log => ['console.log(${_quote(a.value)});'],
+        ActionType.mention => [
+          'await $channel.send('
+              '${channel == 'message.channel' ? 'message.author' : 'member'}'
+              '.toString() + ${_quote(' ${a.value}')});',
+        ],
+        ActionType.nick => [
+          'await ${channel == 'message.channel' ? 'message.member?' : 'member'}'
+              '.setNickname(${_quote(a.value)}).catch(() => {});',
+        ],
+        ActionType.pin => ['await message.pin();'],
+        ActionType.typing => [
+          'await message.channel.sendTyping();',
+          'await sleep(${(_seconds(a.value) * 1000).round()});',
+        ],
+        ActionType.status => ['client.user.setActivity(${_quote(a.value)});'],
+        ActionType.repeat => [
+          'for (let i = 0; i < ${_times(a.value)}; i++) {',
+          for (final line in body(a.then, channel, prefix)) '  $line',
+          '}',
+        ],
         ActionType.when => [
           'if (${_jsTest(a)}) {',
           for (final line in body(a.then, channel, prefix)) '  $line',
@@ -371,7 +476,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
   final intents = [
     'Guilds',
     if (messages.isNotEmpty) ...['GuildMessages', 'MessageContent'],
-    if (joins.isNotEmpty) 'GuildMembers',
+    if (joins.isNotEmpty || leaves.isNotEmpty) 'GuildMembers',
   ].map((name) => 'GatewayIntentBits.$name').join(', ');
 
   final out = <String>[
@@ -419,6 +524,18 @@ String generateJavaScript(List<TriggerBlock> blocks) {
       'client.on(Events.GuildMemberAdd, async (member) => {',
       for (final line in body(
         joins.expand((b) => b.actions),
+        'member.guild.systemChannel?',
+      ))
+        '  $line',
+      '});',
+    ]);
+  }
+  if (leaves.isNotEmpty) {
+    out.addAll([
+      '',
+      'client.on(Events.GuildMemberRemove, async (member) => {',
+      for (final line in body(
+        leaves.expand((b) => b.actions),
         'member.guild.systemChannel?',
       ))
         '  $line',

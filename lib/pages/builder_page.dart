@@ -23,6 +23,12 @@ const _actionColors = {
   ActionType.role: Color(0xFF15803D),
   ActionType.delete: Color(0xFFB91C1C),
   ActionType.echo: Color(0xFFA21CAF),
+  ActionType.mention: Color(0xFF2563EB),
+  ActionType.nick: Color(0xFF0D9488),
+  ActionType.pin: Color(0xFFD97706),
+  ActionType.typing: Color(0xFF64748B),
+  ActionType.repeat: Color(0xFFEA580C),
+  ActionType.status: Color(0xFF7E22CE),
 };
 
 /// Snap blocks together, then turn them into bot code.
@@ -93,7 +99,7 @@ class _BuilderPageState extends State<BuilderPage> {
       'ต่อบล็อกคำสั่ง',
       [
         for (final a in trigger.type.actions)
-          if (a != ActionType.when || depth < _maxDepth) a,
+          if (!_container(a) || depth < _maxDepth) a,
       ],
       (a) => a.label,
       (a) => a.icon,
@@ -125,7 +131,7 @@ class _BuilderPageState extends State<BuilderPage> {
   ) => switch (data) {
     ActionType type =>
       trigger.type.actions.contains(type) &&
-          (type != ActionType.when || depth < _maxDepth),
+          (!_container(type) || depth < _maxDepth),
     // A block cannot go inside itself.
     _Moving moving =>
       _allowed(trigger, moving.block) &&
@@ -133,6 +139,19 @@ class _BuilderPageState extends State<BuilderPage> {
           !_holds(moving.block, list),
     _ => false,
   };
+
+  bool _container(ActionType type) =>
+      type == ActionType.when || type == ActionType.repeat;
+
+  /// Swaps two blocks of one list when one is dropped onto the other.
+  void _swap(List<ActionBlock> list, ActionBlock a, ActionBlock b) {
+    final i = list.indexOf(a), j = list.indexOf(b);
+    if (i < 0 || j < 0) return;
+    setState(() {
+      list[i] = b;
+      list[j] = a;
+    });
+  }
 
   bool _allowed(TriggerBlock trigger, ActionBlock block) =>
       trigger.type.actions.contains(block.type) &&
@@ -343,6 +362,7 @@ class _BuilderPageState extends State<BuilderPage> {
     ActionBlock action,
   ) {
     final isWhen = action.type == ActionType.when;
+    final container = action.isContainer;
     final color = _actionColors[action.type]!;
     final block = _Block(
       // A new condition starts with its own default text.
@@ -372,17 +392,34 @@ class _BuilderPageState extends State<BuilderPage> {
             )
           : null,
     );
-    final draggable = LongPressDraggable<Object>(
-      data: _Moving(list, action),
-      feedback: _Chip(
-        label: action.type.label,
-        icon: action.type.icon,
-        color: color,
+    final draggable = DragTarget<Object>(
+      onWillAcceptWithDetails: (d) =>
+          d.data is _Moving &&
+          identical((d.data as _Moving).from, list) &&
+          (d.data as _Moving).block != action,
+      onAcceptWithDetails: (d) =>
+          _swap(list, (d.data as _Moving).block, action),
+      builder: (context, hovering, _) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: hovering.isEmpty
+              ? null
+              : Border.all(color: Colors.white, width: 3),
+        ),
+        child: LongPressDraggable<Object>(
+          data: _Moving(list, action),
+          feedback: _Chip(
+            label: action.type.label,
+            icon: action.type.icon,
+            color: color,
+          ),
+          childWhenDragging: Opacity(opacity: .4, child: block),
+          child: block,
+        ),
       ),
-      childWhenDragging: Opacity(opacity: .4, child: block),
-      child: block,
     );
-    if (!isWhen) {
+    if (!container) {
       return KeyedSubtree(key: ObjectKey(action), child: draggable);
     }
     return Column(
@@ -400,8 +437,8 @@ class _BuilderPageState extends State<BuilderPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (name, branch) in [
-                ('ให้ทำ', action.then),
-                ('ไม่งั้นให้ทำ', action.otherwise),
+                (isWhen ? 'ให้ทำ' : 'ทำสิ่งเหล่านี้ซ้ำ', action.then),
+                if (isWhen) ('ไม่งั้นให้ทำ', action.otherwise),
               ]) ...[
                 Row(
                   children: [
@@ -576,7 +613,8 @@ class _Block extends StatelessWidget {
                 child: TextFormField(
                   initialValue: value,
                   onChanged: onChanged,
-                  keyboardType: field == 'วินาที' || field == 'เปอร์เซ็นต์'
+                  keyboardType:
+                      const ['วินาที', 'เปอร์เซ็นต์', 'ครั้ง'].contains(field)
                       ? TextInputType.number
                       : TextInputType.text,
                   decoration: InputDecoration(
