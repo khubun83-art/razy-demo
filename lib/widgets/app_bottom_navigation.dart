@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'sunny_scene.dart';
 
 class AppBottomNavigation extends StatelessWidget {
   const AppBottomNavigation({
@@ -18,7 +19,7 @@ class AppBottomNavigation extends StatelessWidget {
     onDestinationSelected: onSelected,
     height: 72,
     backgroundColor: context.colors.surface,
-    indicatorColor: AppColors.purple,
+    indicatorColor: HomeColors.sun,
     destinations: const [
       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'หน้าหลัก'),
       NavigationDestination(

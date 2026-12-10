@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/course_picker.dart';
 import '../widgets/lesson_path.dart';
 import '../widgets/smooth_page_route.dart';
+import '../widgets/sunny_scene.dart';
 import 'guide_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -22,23 +23,23 @@ class HomePage extends StatelessWidget {
           children: [
             _Pill(
               Icons.local_fire_department_rounded,
-              AppColors.orange,
+              HomeColors.coral,
               '${progress.streak} วัน',
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             _Pill(
               Icons.favorite_rounded,
-              AppColors.pink,
+              HomeColors.rose,
               '${progress.hearts}/${LearnerProgress.maxHearts}',
             ),
-            const SizedBox(width: 8),
-            _Pill(Icons.bolt_rounded, AppColors.yellow, '${progress.xp} XP'),
+            const SizedBox(width: 10),
+            _Pill(Icons.bolt_rounded, HomeColors.teal, '${progress.xp} XP'),
           ],
         ),
-        const SizedBox(height: 10),
-        _GoalBar(progress: progress),
         const SizedBox(height: 14),
         _Hero(progress: progress),
+        const SizedBox(height: 14),
+        _GoalCard(progress: progress),
         const SizedBox(height: 14),
         const CoursePicker(),
         const SizedBox(height: 24),
@@ -48,50 +49,73 @@ class HomePage extends StatelessWidget {
   }
 }
 
+/// A chunky block with a darker bottom edge, like a game button.
+BoxDecoration _block(Color color, {double radius = 18}) => BoxDecoration(
+  color: color,
+  borderRadius: BorderRadius.circular(radius),
+  boxShadow: [
+    BoxShadow(color: AppColors.darken(color), offset: const Offset(0, 5)),
+  ],
+);
+
 /// Today's XP against the daily goal.
-class _GoalBar extends StatelessWidget {
-  const _GoalBar({required this.progress});
+class _GoalCard extends StatelessWidget {
+  const _GoalCard({required this.progress});
 
   final LearnerProgress progress;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Icon(
-        progress.goalReachedToday
-            ? Icons.check_circle_rounded
-            : Icons.flag_rounded,
-        size: 18,
-        color: progress.goalReachedToday ? AppColors.green : AppColors.purple,
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(
-            begin: 0,
-            end: (progress.xpToday / progress.dailyGoal).clamp(0.0, 1.0),
-          ),
-          duration: const Duration(milliseconds: 600),
-          builder: (context, v, _) => ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: v,
-              minHeight: 8,
-              color: progress.goalReachedToday
-                  ? AppColors.green
-                  : AppColors.purple,
-              backgroundColor: context.colors.surfaceHigh,
+  Widget build(BuildContext context) {
+    final done = progress.goalReachedToday;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _block(done ? HomeColors.teal : HomeColors.sun),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: done ? Colors.white : HomeColors.ink),
+        child: Row(
+          children: [
+            Icon(
+              done ? Icons.emoji_events_rounded : Icons.flag_rounded,
+              size: 34,
+              color: done ? Colors.white : HomeColors.ink,
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'เป้าหมาย ${math.min(progress.xpToday, progress.dailyGoal)}/${progress.dailyGoal} XP',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 6),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(
+                      begin: 0,
+                      end: (progress.xpToday / progress.dailyGoal).clamp(
+                        0.0,
+                        1.0,
+                      ),
+                    ),
+                    duration: const Duration(milliseconds: 600),
+                    builder: (context, v, _) => ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: LinearProgressIndicator(
+                        value: v,
+                        minHeight: 12,
+                        color: done ? Colors.white : HomeColors.coral,
+                        backgroundColor: Colors.black.withValues(alpha: .18),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      const SizedBox(width: 8),
-      Text(
-        'เป้าหมาย ${math.min(progress.xpToday, progress.dailyGoal)}/${progress.dailyGoal} XP',
-        style: TextStyle(color: context.colors.muted, fontSize: 12),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 class _Pill extends StatelessWidget {
@@ -104,18 +128,21 @@ class _Pill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
     child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: cardDecoration(context),
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: _block(color, radius: 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: color, size: 20),
+          Icon(icon, color: Colors.white, size: 22),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               value,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -124,6 +151,7 @@ class _Pill extends StatelessWidget {
   );
 }
 
+/// razybot out in the sun, with what to do next in a speech bubble.
 class _Hero extends StatelessWidget {
   const _Hero({required this.progress});
 
@@ -133,96 +161,153 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final course = progress.course;
     final next = progress.nextLessonIndex(course);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: AppColors.brand,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white24, width: 2),
-        boxShadow: const [
-          BoxShadow(color: Color(0xFF2E2A8A), offset: Offset(0, 7)),
-          BoxShadow(
-            color: Color(0x554F46E5),
-            blurRadius: 22,
-            offset: Offset(0, 16),
-          ),
-        ],
-      ),
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(color: Colors.white),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        progress.studiedToday
-                            ? 'วันนี้เรียนแล้ว เก่งมาก!'
-                            : 'มาสร้างบอทกันต่อ!',
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: CustomPaint(
+        painter: SunnyScenePainter(
+          night: Theme.of(context).brightness == Brightness.dark,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 44, 14, 14),
+          child: Column(
+            children: [
+              // razybot beside its speech bubble keeps the scene short, so the
+              // lesson path stays in reach.
+              Row(
+                children: [
+                  Image.asset(AppColors.logo, width: 108, height: 108),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(20),
+                          topRight: Radius.circular(20),
+                          bottomRight: Radius.circular(20),
+                          bottomLeft: Radius.circular(4),
                         ),
                       ),
+                      child: DefaultTextStyle.merge(
+                        style: const TextStyle(color: HomeColors.ink),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              progress.studiedToday
+                                  ? 'วันนี้เรียนแล้ว เก่งมาก!'
+                                  : 'มาสร้างบอทกันต่อ!',
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              next < 0
+                                  ? 'เรียนครบคอร์สแล้ว'
+                                  : 'บทต่อไป: ${course.lessons[next].title}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: HomeColors.ink,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(color: Colors.white),
+                  child: Row(
+                    children: [
+                      Text('เลเวล ${progress.level}'),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: LinearProgressIndicator(
+                            value:
+                                progress.xpIntoLevel /
+                                LearnerProgress.xpPerLevel,
+                            minHeight: 12,
+                            color: HomeColors.sun,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Text(
-                        next < 0
-                            ? 'เรียนครบคอร์สแล้ว'
-                            : 'บทต่อไป: ${course.lessons[next].title}',
-                        style: const TextStyle(fontSize: 13),
+                        '${progress.xpIntoLevel}/${LearnerProgress.xpPerLevel}',
                       ),
                     ],
                   ),
                 ),
-                Image.asset(
-                  'image/Friendly blue-purple robot on transparency.png',
-                  width: 92,
-                  height: 92,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Text('เลเวล ${progress.level}'),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: LinearProgressIndicator(
-                      value: progress.xpIntoLevel / LearnerProgress.xpPerLevel,
-                      minHeight: 10,
-                      color: AppColors.yellow,
-                      backgroundColor: Colors.black26,
+              ),
+              if (next >= 0) ...[
+                const SizedBox(height: 14),
+                _BigButton(
+                  label: 'เรียนต่อ',
+                  onTap: () => Navigator.of(context).push(
+                    SmoothPageRoute(
+                      GuidePage(course: course, lesson: course.lessons[next]),
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Text('${progress.xpIntoLevel}/${LearnerProgress.xpPerLevel}'),
               ],
-            ),
-            if (next >= 0) ...[
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.purpleDark,
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                onPressed: () => Navigator.of(context).push(
-                  SmoothPageRoute(
-                    GuidePage(course: course, lesson: course.lessons[next]),
-                  ),
-                ),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('เรียนต่อ'),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _BigButton extends StatelessWidget {
+  const _BigButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: _block(HomeColors.coral),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 28),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

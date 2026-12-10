@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../state/progress.dart';
 import '../state/reminders.dart';
 import '../widgets/app_bottom_navigation.dart';
+import '../widgets/sunny_scene.dart';
 import 'create_page.dart';
 import 'home_page.dart';
 import 'lessons_page.dart';
@@ -53,6 +54,10 @@ class _AppShellState extends State<AppShell> {
     ];
 
     return Scaffold(
+      // The home tab has its own warm background.
+      backgroundColor: _selectedIndex == 0
+          ? HomeColors.paper(Theme.of(context).brightness)
+          : null,
       appBar: _selectedIndex == 0
           ? null
           : AppBar(title: Text(_titles[_selectedIndex])),
