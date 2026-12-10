@@ -79,34 +79,42 @@ class LessonPath extends StatelessWidget {
     }
 
     double offset(int i) => _offsets[i % _offsets.length];
-    return CustomPaint(
-      painter: _MountainPainter(
-        context.colors.mountain,
-        context.colors.background,
-      ),
-      child: Column(
-        children: [
-          for (var i = 0; i < stops.length; i++) ...[
-            if (i > 0)
-              _Connector(
-                from: offset(i - 1),
-                to: offset(i),
-                done: stops[i - 1].done,
+    // Its own layer, so scrolling does not repaint the scenery.
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _MountainPainter(
+          context.colors.mountain,
+          context.colors.background,
+          night: Theme.of(context).brightness == Brightness.dark,
+        ),
+        child: Column(
+          children: [
+            for (var i = 0; i < stops.length; i++) ...[
+              if (i > 0)
+                _Connector(
+                  from: offset(i - 1),
+                  to: offset(i),
+                  done: stops[i - 1].done,
+                ),
+              Align(
+                alignment: Alignment(offset(i), 0),
+                child: _Node(stop: stops[i], color: course.color),
               ),
-            Align(
-              alignment: Alignment(offset(i), 0),
-              child: _Node(stop: stops[i], color: course.color),
+            ],
+            const SizedBox(height: 18),
+            Image.asset(AppColors.logo, height: 84),
+            const Icon(Icons.flag_rounded, color: AppColors.pink, size: 32),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: cardDecoration(context),
+              child: Text(
+                'ยอดเขา ${course.name}',
+                style: TextStyle(color: context.colors.muted),
+              ),
             ),
+            const SizedBox(height: 12),
           ],
-          const SizedBox(height: 18),
-          Image.asset(AppColors.logo, height: 84),
-          const Icon(Icons.flag_rounded, color: AppColors.pink, size: 32),
-          Text(
-            'ยอดเขา ${course.name}',
-            style: TextStyle(color: context.colors.muted),
-          ),
-          const SizedBox(height: 12),
-        ],
+        ),
       ),
     );
   }
@@ -231,13 +239,64 @@ class _Node extends StatelessWidget {
 /// Floating isometric islands beside the trail. They take turns being a green
 /// mountain, a snowy range and a desert.
 class _MountainPainter extends CustomPainter {
-  const _MountainPainter(this.color, this.background);
+  const _MountainPainter(this.color, this.background, {required this.night});
 
   final Color color;
   final Color background;
 
+  /// Dark theme: every sky is deeper.
+  final bool night;
+
+  /// The sky behind each island changes with the map: a bright day over the
+  /// mountains, night over the snow, dusk over the desert.
+  void _sky(Canvas canvas, Size size) {
+    final zones = night
+        ? const [Color(0xFF1B3240), Color(0xFF080C22), Color(0xFF3A2618)]
+        : const [Color(0xFFD6EFFF), Color(0xFF34436B), Color(0xFFFFD9AE)];
+    final colors = <Color>[background];
+    final stops = <double>[0];
+    var i = 0;
+    for (var y = 150.0; y < size.height - 90; y += 300) {
+      colors.addAll([zones[i % 3], zones[i % 3]]);
+      stops.addAll([(y - 90) / size.height, (y + 90) / size.height]);
+      i++;
+    }
+    colors.add(background);
+    stops.add(1);
+    // Reaches past the list padding to the edges of the screen.
+    final area = Rect.fromLTRB(-24, 0, size.width + 24, size.height);
+    canvas.drawRect(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: colors,
+          stops: stops,
+        ).createShader(area),
+    );
+
+    // Stars and a moon over the snow.
+    final star = Paint()..color = Colors.white.withValues(alpha: .8);
+    for (var y = 450.0; y < size.height - 90; y += 900) {
+      for (var n = 0; n < 24; n++) {
+        canvas.drawCircle(
+          Offset((n * 97 % 101) / 101 * size.width, y - 100 + (n * 53 % 200)),
+          n % 4 == 0 ? 2.2 : 1.2,
+          star,
+        );
+      }
+      canvas.drawCircle(
+        Offset(size.width * .12, y - 75),
+        16,
+        Paint()..color = const Color(0xFFF4F0D0),
+      );
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
+    _sky(canvas, size);
     final w = size.width;
     var left = true;
     var variant = 0;
@@ -469,7 +528,7 @@ class _MountainPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MountainPainter old) =>
-      old.color != color || old.background != background;
+      old.color != color || old.background != background || old.night != night;
 }
 
 /// Dotted trail between two stops.
@@ -489,17 +548,21 @@ class _Connector extends StatelessWidget {
         from,
         to,
         done ? AppColors.green : context.colors.muted,
+        context.colors.surface,
       ),
     ),
   );
 }
 
 class _ConnectorPainter extends CustomPainter {
-  const _ConnectorPainter(this.from, this.to, this.color);
+  const _ConnectorPainter(this.from, this.to, this.color, this.halo);
 
   final double from;
   final double to;
   final Color color;
+
+  /// Ring that keeps the dots visible on both bright and dark sky.
+  final Color halo;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -518,12 +581,17 @@ class _ConnectorPainter extends CustomPainter {
     final paint = Paint()..color = color;
     for (final metric in path.computeMetrics()) {
       for (var d = 4.0; d < metric.length; d += 12) {
-        canvas.drawCircle(metric.getTangentForOffset(d)!.position, 3.5, paint);
+        final at = metric.getTangentForOffset(d)!.position;
+        canvas.drawCircle(at, 5, Paint()..color = halo);
+        canvas.drawCircle(at, 3.5, paint);
       }
     }
   }
 
   @override
   bool shouldRepaint(_ConnectorPainter old) =>
-      old.from != from || old.to != to || old.color != color;
+      old.from != from ||
+      old.to != to ||
+      old.color != color ||
+      old.halo != halo;
 }

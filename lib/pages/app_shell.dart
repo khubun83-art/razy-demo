@@ -16,8 +16,16 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell>
+    with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+
+  /// Fades a tab in when it is chosen.
+  late final _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1,
+  );
   ReminderSync? _reminderSync;
 
   static const _titles = [
@@ -39,6 +47,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     _reminderSync?.dispose();
+    _fade.dispose();
     super.dispose();
   }
 
@@ -60,11 +69,18 @@ class _AppShellState extends State<AppShell> {
         // Home has no AppBar, so keep content below the status bar there.
         // Other tabs use an AppBar that already handles the top system inset.
         top: _selectedIndex == 0,
-        child: IndexedStack(index: _selectedIndex, children: pages),
+        child: FadeTransition(
+          opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
+          child: IndexedStack(index: _selectedIndex, children: pages),
+        ),
       ),
       bottomNavigationBar: AppBottomNavigation(
         currentIndex: _selectedIndex,
-        onSelected: (index) => setState(() => _selectedIndex = index),
+        onSelected: (index) {
+          if (index == _selectedIndex) return;
+          setState(() => _selectedIndex = index);
+          _fade.forward(from: 0);
+        },
       ),
     );
   }
