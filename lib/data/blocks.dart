@@ -47,6 +47,9 @@ enum TriggerType {
       ActionType.dm,
       ActionType.role,
       ActionType.nick,
+      ActionType.dice,
+      ActionType.count,
+      ActionType.timeout,
       ActionType.repeat,
       ActionType.wait,
     ],
@@ -56,6 +59,8 @@ enum TriggerType {
       ActionType.mention,
       ActionType.embed,
       ActionType.random,
+      ActionType.dice,
+      ActionType.count,
       ActionType.repeat,
       ActionType.wait,
     ],
@@ -87,7 +92,12 @@ enum ActionType {
   pin('ปักหมุดข้อความนั้น', null, '', Icons.push_pin_rounded),
   typing('แสดงกำลังพิมพ์', 'วินาที', '2', Icons.more_horiz_rounded),
   repeat('ทำซ้ำ', 'ครั้ง', '3', Icons.repeat_rounded),
-  status('ตั้งสถานะบอท', 'กำลังเล่น', 'razybot', Icons.circle_rounded);
+  status('ตั้งสถานะบอท', 'กำลังเล่น', 'razybot', Icons.circle_rounded),
+  dice('ทอยลูกเต๋า', 'จำนวนหน้า', '6', Icons.casino_outlined),
+  count('บอกจำนวนสมาชิก', 'ข้อความนำ', 'สมาชิกตอนนี้', Icons.groups_rounded),
+  unrole('ถอดยศ', 'ชื่อยศ', 'สมาชิก', Icons.remove_moderator_rounded),
+  thread('สร้างเธรด', 'ชื่อเธรด', 'คุยกันต่อ', Icons.forum_rounded),
+  timeout('ปิดปากชั่วคราว', 'นาที', '5', Icons.volume_off_rounded);
 
   const ActionType(this.label, this.field, this.initial, this.icon);
 
@@ -104,7 +114,8 @@ enum Condition {
   contains('ข้อความมีคำว่า', 'คำ', 'สวัสดี'),
   hasRole('คนพิมพ์มียศ', 'ชื่อยศ', 'สมาชิก'),
   isAdmin('คนพิมพ์เป็นแอดมิน', null, ''),
-  chance('สุ่มโอกาส', 'เปอร์เซ็นต์', '50');
+  chance('สุ่มโอกาส', 'เปอร์เซ็นต์', '50'),
+  longerThan('ข้อความยาวเกิน', 'ตัวอักษร', '100');
 
   const Condition(this.label, this.field, this.initial);
 
@@ -256,6 +267,16 @@ int _times(String text) {
   return n == null ? 1 : n.clamp(1, 10);
 }
 
+int _sides(String text) {
+  final n = int.tryParse(text.trim());
+  return n == null ? 6 : n.clamp(2, 1000);
+}
+
+int _length(String text) {
+  final n = int.tryParse(text.trim());
+  return n == null ? 100 : n.clamp(0, 4000);
+}
+
 String _title(String text) => text.trim().isEmpty ? 'razybot' : text.trim();
 
 /// A message block with an empty text would match every message.
@@ -269,6 +290,7 @@ String _pyTest(ActionBlock a) => switch (a.condition) {
   Condition.isAdmin =>
     'message.guild and message.author.guild_permissions.administrator',
   Condition.chance => 'random.random() * 100 < ${_percent(a.value)}',
+  Condition.longerThan => 'len(message.content) > ${_length(a.value)}',
 };
 
 String _jsTest(ActionBlock a) => switch (a.condition) {
@@ -277,6 +299,7 @@ String _jsTest(ActionBlock a) => switch (a.condition) {
     'message.member?.roles.cache.some((r) => r.name === ${_quote(a.value.trim())})',
   Condition.isAdmin => 'message.member?.permissions.has("Administrator")',
   Condition.chance => 'Math.random() * 100 < ${_percent(a.value)}',
+  Condition.longerThan => 'message.content.length > ${_length(a.value)}',
 };
 
 String generatePython(List<TriggerBlock> blocks) {
@@ -326,6 +349,39 @@ String generatePython(List<TriggerBlock> blocks) {
           'role = discord.utils.get(member.guild.roles, name=${_quote(a.value.trim())})',
           'if role:',
           '    await member.add_roles(role)',
+        ],
+        ActionType.dice => post(
+          channel,
+          'f"🎲 {random.randint(1, ${_sides(a.value)})}"',
+        ),
+        ActionType.count when channel == 'message.channel' => [
+          'if message.guild:',
+          '    await message.channel.send(${_quote('${a.value} ')} + str(message.guild.member_count))',
+        ],
+        ActionType.count => post(
+          channel,
+          '${_quote('${a.value} ')} + str(member.guild.member_count)',
+        ),
+        ActionType.unrole => [
+          'if message.guild:',
+          '    role = discord.utils.get(message.guild.roles, name=${_quote(a.value.trim())})',
+          '    if role:',
+          '        await message.author.remove_roles(role)',
+        ],
+        ActionType.thread => [
+          'if message.guild:',
+          '    await message.create_thread(name=${_quote(_title(a.value))})',
+        ],
+        ActionType.timeout => [
+          if (channel == 'message.channel') 'if message.guild:',
+          for (final line in [
+            'try:',
+            '    await ${channel == 'message.channel' ? 'message.author' : 'member'}'
+                '.timeout(datetime.timedelta(minutes=${_seconds(a.value)}))',
+            'except discord.Forbidden:',
+            '    pass',
+          ])
+            channel == 'message.channel' ? '    $line' : line,
         ],
         ActionType.delete => ['await message.delete()'],
         ActionType.echo => [
@@ -387,11 +443,16 @@ String generatePython(List<TriggerBlock> blocks) {
     (b) => _all(b.actions).any(
       (a) =>
           a.type == ActionType.random ||
+          a.type == ActionType.dice ||
           (a.type == ActionType.when && a.condition == Condition.chance),
     ),
   );
+  final timeouts = used.any(
+    (b) => _all(b.actions).any((a) => a.type == ActionType.timeout),
+  );
   final out = <String>[
     if (waits) 'import asyncio',
+    if (timeouts) 'import datetime',
     'import os',
     if (randoms) 'import random',
     '',
@@ -490,6 +551,26 @@ String generateJavaScript(List<TriggerBlock> blocks) {
         ActionType.role => [
           '{ const role = ${channel == 'message.channel' ? 'message' : 'member'}.guild?.roles.cache.find((r) => r.name === ${_quote(a.value.trim())}); '
               'if (role) await ${channel == 'message.channel' ? 'message.member' : 'member'}.roles.add(role); }',
+        ],
+        ActionType.dice => [
+          'await $channel.send("🎲 " + (Math.floor(Math.random() * ${_sides(a.value)}) + 1));',
+        ],
+        ActionType.count when channel == 'message.channel' => [
+          'if (message.guild) await message.channel.send(${_quote('${a.value} ')} + message.guild.memberCount);',
+        ],
+        ActionType.count => [
+          'await $channel.send(${_quote('${a.value} ')} + member.guild.memberCount);',
+        ],
+        ActionType.unrole => [
+          '{ const role = message.guild?.roles.cache.find((r) => r.name === ${_quote(a.value.trim())}); '
+              'if (role) await message.member.roles.remove(role); }',
+        ],
+        ActionType.thread => [
+          'if (message.guild) await message.startThread({ name: ${_quote(_title(a.value))} });',
+        ],
+        ActionType.timeout => [
+          'await ${channel == 'message.channel' ? 'message.member?' : 'member'}'
+              '.timeout(${(_seconds(a.value) * 60000).round()}).catch(() => {});',
         ],
         ActionType.delete => ['await message.delete();'],
         ActionType.echo => [

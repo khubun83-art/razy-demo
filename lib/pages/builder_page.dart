@@ -29,6 +29,11 @@ const _actionColors = {
   ActionType.typing: Color(0xFF64748B),
   ActionType.repeat: Color(0xFFEA580C),
   ActionType.status: Color(0xFF7E22CE),
+  ActionType.dice: Color(0xFF4D7C0F),
+  ActionType.count: Color(0xFF0369A1),
+  ActionType.unrole: Color(0xFF9F1239),
+  ActionType.thread: Color(0xFF57534E),
+  ActionType.timeout: Color(0xFF7F1D1D),
 };
 
 /// Snap blocks together, then turn them into bot code.

@@ -78,12 +78,47 @@ Map<String, List<TriggerBlock>> _answers() => {
       ],
     ),
   ],
+  'dice': [
+    TriggerBlock(
+      TriggerType.command,
+      value: '!roll',
+      actions: [ActionBlock(ActionType.dice)],
+    ),
+  ],
+  'members': [
+    TriggerBlock(
+      TriggerType.command,
+      value: '!members',
+      actions: [ActionBlock(ActionType.count)],
+    ),
+  ],
+  'thread': [
+    TriggerBlock(
+      TriggerType.command,
+      value: '!talk',
+      actions: [ActionBlock(ActionType.thread)],
+    ),
+  ],
+  'too-long': [
+    TriggerBlock(
+      TriggerType.contains,
+      value: 'http',
+      actions: [
+        ActionBlock.when(
+          Condition.longerThan,
+          null,
+          [ActionBlock(ActionType.delete)],
+          [ActionBlock(ActionType.react)],
+        ),
+      ],
+    ),
+  ],
 };
 
 void main() {
   test('there are eight stages with their own ids', () {
-    expect(challenges.length, 8);
-    expect(challenges.map((c) => c.id).toSet().length, 8);
+    expect(challenges.length, 12);
+    expect(challenges.map((c) => c.id).toSet().length, 12);
     expect(challenges.map((c) => c.id), _answers().keys);
   });
 

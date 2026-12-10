@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/error_help.dart';
+import '../data/slash_snippets.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 
@@ -158,6 +159,66 @@ class _RunPageState extends State<RunPage> {
     await _call('run', arguments: {'code': _code.text, 'token': _token.trim()});
   }
 
+  /// Swaps the typed `/word` for [snippet]. Code has to sit above `bot.run`
+  /// and start at the left edge, otherwise it goes to the usual place.
+  void _useSlash(SlashSnippet snippet) {
+    final text = _code.text;
+    final at = slashAt(text, _code.selection.baseOffset);
+    if (at == null) return;
+    final before = text.substring(0, at.start);
+    final after = text.substring(at.end);
+    final here = text[at.start] == '/' && !before.contains('bot.run(');
+    if (here) {
+      _code.value = TextEditingValue(
+        text: '$before${snippet.code}$after',
+        selection: TextSelection.collapsed(
+          offset: before.length + snippet.code.length,
+        ),
+      );
+    } else {
+      _code.text = insertSnippet('$before$after', snippet.code);
+    }
+  }
+
+  /// Floats at the top of the page while a `/word` is being typed.
+  Widget _slashMenu() => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: _code,
+    builder: (context, value, _) {
+      final at = slashAt(value.text, value.selection.baseOffset);
+      final found = [
+        if (at != null)
+          for (final s in slashSnippets)
+            if (s.name.startsWith(at.query)) s,
+      ];
+      if (found.isEmpty) return const SizedBox.shrink();
+      return Container(
+        constraints: const BoxConstraints(maxHeight: 220),
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        decoration: cardDecoration(context),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          // Tapping an item must not close the keyboard.
+          child: TextFieldTapRegion(
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children: [
+                for (final s in found)
+                  ListTile(
+                    dense: true,
+                    title: Text('/${s.name}'),
+                    subtitle: Text(s.hint),
+                    onTap: () => _useSlash(s),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
   void _send() {
     final line = _line.text;
     _line.clear();
@@ -184,100 +245,107 @@ class _RunPageState extends State<RunPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('เขียนบอท discord.py')),
     body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      child: Column(
         children: [
-          TextFormField(
-            key: const ValueKey('bot-token'),
-            initialValue: _token,
-            onChanged: (value) => _token = value,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: const InputDecoration(
-              labelText: 'Token ของบอท',
-              helperText: 'ไม่ถูกบันทึก ปิดแอปแล้วหาย',
-              prefixIcon: Icon(Icons.key_rounded),
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Text('แทรกโค้ด'),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final entry in botSnippets.entries)
-                ActionChip(
-                  avatar: const Icon(Icons.add_rounded, size: 18),
-                  label: Text(entry.key),
-                  onPressed: () =>
-                      _code.text = insertSnippet(_code.text, entry.value),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _panel(
-            TextField(
-              key: const ValueKey('code-editor'),
-              controller: _code,
-              style: _mono,
-              minLines: 10,
-              maxLines: 20,
-              autocorrect: false,
-              enableSuggestions: false,
-              // Curly quotes and long dashes would break the code.
-              smartQuotesType: SmartQuotesType.disabled,
-              smartDashesType: SmartDashesType.disabled,
-              keyboardType: TextInputType.multiline,
-              decoration: const InputDecoration.collapsed(hintText: 'โค้ด'),
-            ),
-          ),
-          const SizedBox(height: 12),
-          PrimaryButton(label: 'รันบอท', onPressed: _run),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _running ? () => _call('stop') : null,
-            icon: const Icon(Icons.stop_rounded),
-            label: const Text('หยุด'),
-          ),
-          const SizedBox(height: 12),
-          const Text('คอนโซลของบอท'),
-          const SizedBox(height: 6),
-          _panel(SelectableText(_output.isEmpty ? '—' : _output, style: _mono)),
-          for (final tip in explainErrors(_output))
-            Container(
-              margin: const EdgeInsets.only(top: 8),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.yellow.withValues(alpha: .15),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.yellow),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.lightbulb_rounded, color: AppColors.yellow),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(tip)),
-                ],
-              ),
-            ),
-          if (_running && _code.text.contains('input(')) ...[
-            const SizedBox(height: 8),
-            TextField(
-              controller: _line,
-              onSubmitted: (_) => _send(),
-              autocorrect: false,
-              decoration: InputDecoration(
-                hintText: 'พิมพ์ตอบ input()',
-                suffixIcon: IconButton(
-                  onPressed: _send,
-                  icon: const Icon(Icons.send_rounded),
-                ),
-              ),
-            ),
-          ],
+          _slashMenu(),
+          Expanded(child: _page()),
         ],
       ),
     ),
+  );
+
+  Widget _page() => ListView(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+    children: [
+      TextFormField(
+        key: const ValueKey('bot-token'),
+        initialValue: _token,
+        onChanged: (value) => _token = value,
+        obscureText: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        decoration: const InputDecoration(
+          labelText: 'Token ของบอท',
+          helperText: 'ไม่ถูกบันทึก ปิดแอปแล้วหาย',
+          prefixIcon: Icon(Icons.key_rounded),
+        ),
+      ),
+      const SizedBox(height: 10),
+      const Text('แทรกโค้ด (หรือพิมพ์ / ที่ต้นบรรทัด)'),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final entry in botSnippets.entries)
+            ActionChip(
+              avatar: const Icon(Icons.add_rounded, size: 18),
+              label: Text(entry.key),
+              onPressed: () =>
+                  _code.text = insertSnippet(_code.text, entry.value),
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      _panel(
+        TextField(
+          key: const ValueKey('code-editor'),
+          controller: _code,
+          style: _mono,
+          minLines: 10,
+          maxLines: 20,
+          autocorrect: false,
+          enableSuggestions: false,
+          // Curly quotes and long dashes would break the code.
+          smartQuotesType: SmartQuotesType.disabled,
+          smartDashesType: SmartDashesType.disabled,
+          keyboardType: TextInputType.multiline,
+          decoration: const InputDecoration.collapsed(hintText: 'โค้ด'),
+        ),
+      ),
+      const SizedBox(height: 12),
+      PrimaryButton(label: 'รันบอท', onPressed: _run),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: _running ? () => _call('stop') : null,
+        icon: const Icon(Icons.stop_rounded),
+        label: const Text('หยุด'),
+      ),
+      const SizedBox(height: 12),
+      const Text('คอนโซลของบอท'),
+      const SizedBox(height: 6),
+      _panel(SelectableText(_output.isEmpty ? '—' : _output, style: _mono)),
+      for (final tip in explainErrors(_output))
+        Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.yellow.withValues(alpha: .15),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.yellow),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.lightbulb_rounded, color: AppColors.yellow),
+              const SizedBox(width: 8),
+              Expanded(child: Text(tip)),
+            ],
+          ),
+        ),
+      if (_running && _code.text.contains('input(')) ...[
+        const SizedBox(height: 8),
+        TextField(
+          controller: _line,
+          onSubmitted: (_) => _send(),
+          autocorrect: false,
+          decoration: InputDecoration(
+            hintText: 'พิมพ์ตอบ input()',
+            suffixIcon: IconButton(
+              onPressed: _send,
+              icon: const Icon(Icons.send_rounded),
+            ),
+          ),
+        ),
+      ],
+    ],
   );
 }

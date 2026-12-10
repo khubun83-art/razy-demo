@@ -229,4 +229,63 @@ final challenges = <Challenge>[
       );
     },
   ),
+  Challenge(
+    id: 'dice',
+    title: 'ด่าน 9: ลูกเต๋า',
+    goal: 'เมื่อพิมพ์ !roll ให้บอททอยลูกเต๋า',
+    tip: 'สร้างเหตุการณ์คำสั่ง !roll แล้วต่อบล็อก "ทอยลูกเต๋า"',
+    start: () => [],
+    check: (blocks) => _command(
+      blocks,
+      '!roll',
+      'ต่อบล็อก "ทอยลูกเต๋า" ใต้เหตุการณ์ !roll',
+      (b) => allActions(b.actions).any((a) => a.type == ActionType.dice),
+    ),
+  ),
+  Challenge(
+    id: 'members',
+    title: 'ด่าน 10: นับสมาชิก',
+    goal: 'เมื่อพิมพ์ !members ให้บอทบอกจำนวนสมาชิก',
+    tip: 'ใช้บล็อก "บอกจำนวนสมาชิก"',
+    start: () => [],
+    check: (blocks) => _command(
+      blocks,
+      '!members',
+      'ต่อบล็อก "บอกจำนวนสมาชิก" ใต้เหตุการณ์ !members',
+      (b) => allActions(b.actions).any((a) => a.type == ActionType.count),
+    ),
+  ),
+  Challenge(
+    id: 'thread',
+    title: 'ด่าน 11: เปิดเธรด',
+    goal: 'เมื่อพิมพ์ !talk ให้บอทสร้างเธรดไว้คุยต่อ',
+    tip: 'ใช้บล็อก "สร้างเธรด" และตั้งชื่อเธรด',
+    start: () => [],
+    check: (blocks) => _command(
+      blocks,
+      '!talk',
+      'ต่อบล็อก "สร้างเธรด" ใต้เหตุการณ์ !talk',
+      (b) => allActions(b.actions).any((a) => a.type == ActionType.thread),
+    ),
+  ),
+  Challenge(
+    id: 'too-long',
+    title: 'ด่าน 12: กันข้อความยาว',
+    goal: 'ถ้าข้อความที่มีคำว่า http ยาวเกินกำหนด ให้ลบข้อความ ไม่งั้นกดอีโมจิ',
+    tip: 'ใช้เหตุการณ์ "ข้อความมีคำว่า" กับเงื่อนไข "ข้อความยาวเกิน"',
+    start: () => [],
+    check: (blocks) {
+      final problem = _ifElse(blocks, Condition.longerThan);
+      if (problem != null) return problem;
+      final solved = _whens(blocks).any(
+        (w) =>
+            w.condition == Condition.longerThan &&
+            w.then.any((a) => a.type == ActionType.delete) &&
+            w.otherwise.any((a) => a.type == ActionType.react),
+      );
+      return solved
+          ? null
+          : 'ช่อง "ให้ทำ" ใส่ลบข้อความ ช่อง "ไม่งั้น" ใส่กดอีโมจิ';
+    },
+  ),
 ];

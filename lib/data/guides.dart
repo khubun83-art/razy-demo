@@ -1079,4 +1079,111 @@ async function execute(interaction) {
       [(r'getInteger', r'อ่านค่าที่กรอก'), (r'Ephemeral', r'เห็นคนเดียว')],
     ),
   ],
+  'py-mod': [
+    GuideSection(
+      r'ตรวจสิทธิ์เสมอ',
+      r'คำสั่งดูแลเซิร์ฟเวอร์ต้องจำกัดคนใช้ และบอทต้องมีสิทธิ์นั้นด้วย',
+      r'''@bot.command()
+@commands.has_permissions(kick_members=True)
+async def kick(ctx, member: discord.Member):
+    await member.kick()
+    await ctx.send("เตะแล้ว")''',
+      [
+        (r'has_permissions', r'สิทธิ์ของคนสั่ง'),
+        (r'discord.Member', r'แปลง @ชื่อ เป็นสมาชิกให้'),
+      ],
+    ),
+    GuideSection(
+      r'ปิดปากและลบข้อความ',
+      r'timeout ใช้ timedelta ส่วน purge ลบทีละหลายข้อความ',
+      r'''import datetime
+
+@bot.command()
+@commands.has_permissions(moderate_members=True)
+async def mute(ctx, member: discord.Member):
+    await member.timeout(datetime.timedelta(minutes=10))
+
+@bot.command()
+@commands.has_permissions(manage_messages=True)
+async def clear(ctx):
+    await ctx.channel.purge(limit=10)''',
+      [(r'timeout', r'ปิดปากชั่วคราว'), (r'purge', r'ลบหลายข้อความ')],
+    ),
+  ],
+  'py-economy': [
+    GuideSection(
+      r'เหรียญใน dict',
+      r'เริ่มจาก dict ก่อน แล้วค่อยย้ายไปฐานข้อมูลเมื่อต้องการให้ข้อมูลอยู่ถาวร',
+      r'''coins = {}
+
+@bot.command()
+@commands.cooldown(1, 86400, commands.BucketType.user)
+async def daily(ctx):
+    uid = ctx.author.id
+    coins[uid] = coins.get(uid, 0) + 50
+    await ctx.send(f"มี {coins[uid]} เหรียญ")''',
+      [
+        (r'cooldown', r'ใช้ได้วันละครั้ง'),
+        (r'get(uid, 0)', r'ไม่มีก็เริ่มที่ 0'),
+      ],
+    ),
+    GuideSection(
+      r'บอกคนใช้ว่าต้องรอ',
+      r'เมื่อติดคูลดาวน์ จะเกิด error ให้จับแล้วตอบอย่างสุภาพ',
+      r'''@daily.error
+async def daily_error(ctx, error):
+    if isinstance(error, commands.CommandOnCooldown):
+        await ctx.send(f"รออีก {int(error.retry_after)} วินาที")''',
+      [(r'retry_after', r'เวลาที่เหลือ')],
+    ),
+  ],
+  'js-mod': [
+    GuideSection(
+      r'ตรวจสิทธิ์เสมอ',
+      r'ตรวจสิทธิ์ของคนสั่งก่อนทุกครั้ง และบอทต้องมีสิทธิ์นั้นด้วย',
+      r'''const { PermissionFlagsBits } = require("discord.js");
+
+async function execute(interaction) {
+  if (!interaction.memberPermissions.has(PermissionFlagsBits.KickMembers)) {
+    return interaction.reply("ไม่มีสิทธิ์");
+  }
+  const member = interaction.options.getMember("target");
+  await member.kick();
+  await interaction.reply("เตะแล้ว");
+}''',
+      [
+        (r'memberPermissions', r'สิทธิ์ของคนสั่ง'),
+        (r'getMember', r'สมาชิกที่เลือก'),
+      ],
+    ),
+    GuideSection(
+      r'ปิดปากและลบข้อความ',
+      r'timeout รับมิลลิวินาที bulkDelete ลบทีละหลายข้อความ',
+      r'''async function tidy(member, channel) {
+  await member.timeout(10 * 60 * 1000);
+  await channel.bulkDelete(10);
+}''',
+      [(r'timeout', r'ปิดปากชั่วคราว'), (r'bulkDelete', r'ลบหลายข้อความ')],
+    ),
+  ],
+  'js-economy': [
+    GuideSection(
+      r'จำเวลาและเหรียญ',
+      r'ใช้ Map จับคู่รหัสสมาชิกกับค่า',
+      r'''const coins = new Map();
+const last = new Map();
+
+async function daily(interaction) {
+  const id = interaction.user.id;
+  const now = Date.now();
+  if (now - (last.get(id) ?? 0) < 86400000) {
+    return interaction.reply("รอพรุ่งนี้");
+  }
+  last.set(id, now);
+  coins.set(id, (coins.get(id) ?? 0) + 50);
+  await interaction.reply(`มี ${coins.get(id)} เหรียญ`);
+}''',
+      [(r'Map', r'ตารางคีย์กับค่า'), (r'??', r'ใช้ค่าหลังถ้าไม่มี')],
+    ),
+  ],
 };

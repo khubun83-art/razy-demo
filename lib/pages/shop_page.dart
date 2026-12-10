@@ -1,62 +1,130 @@
 import 'package:flutter/material.dart';
 
+import '../data/avatars.dart';
 import '../data/shop.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 
-/// Spend coins (one per XP earned) on profile decorations.
-class ShopPage extends StatelessWidget {
+/// Spend coins (one per XP earned) on profile decorations. Tapping an item
+/// tries it on before buying.
+class ShopPage extends StatefulWidget {
   const ShopPage({super.key});
+
+  @override
+  State<ShopPage> createState() => _ShopPageState();
+}
+
+class _ShopPageState extends State<ShopPage> {
+  final Map<ShopKind, ShopItem> _trying = {};
 
   @override
   Widget build(BuildContext context) {
     final progress = ProgressScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('ร้านค้า')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: cardDecoration(context),
+      appBar: AppBar(
+        title: const Text('ร้านค้า'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
             child: Row(
               children: [
                 const Icon(
                   Icons.monetization_on_rounded,
                   color: AppColors.yellow,
-                  size: 36,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'เหรียญ ${progress.coins}',
-                        style: const TextStyle(fontSize: 20),
-                      ),
-                      Text(
-                        'ได้ 1 เหรียญทุกครั้งที่ได้ XP การซื้อไม่ทำให้ XP หรืออันดับลดลง',
-                        style: TextStyle(
-                          color: context.colors.muted,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(width: 6),
+                Text(
+                  'เหรียญ ${progress.coins}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
           ),
-          for (final kind in ShopKind.values) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 20, bottom: 8),
-              child: Text(kind.label, style: const TextStyle(fontSize: 17)),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: _tryOn(progress),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              children: [
+                Text(
+                  'แตะของเพื่อลองใส่ ได้ 1 เหรียญทุกครั้งที่ได้ XP การซื้อไม่ทำให้อันดับลดลง',
+                  style: TextStyle(color: context.colors.muted, fontSize: 12),
+                ),
+                for (final kind in ShopKind.values) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 18, bottom: 10),
+                    child: Text(
+                      '${kind.label}  ${shopItems.where((i) => i.kind == kind && progress.owns(i.id)).length}/${shopItems.where((i) => i.kind == kind).length}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  LayoutBuilder(
+                    builder: (context, box) => Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (final item
+                            in shopItems.where((i) => i.kind == kind).toList()
+                              ..sort((a, b) => a.price - b.price))
+                          SizedBox(
+                            width: (box.maxWidth - 10) / 2,
+                            child: _tile(progress, item),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
-            for (final item in shopItems.where((i) => i.kind == kind))
-              _row(context, progress, item),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The profile card as it would look with the items being tried.
+  Widget _tryOn(LearnerProgress progress) {
+    final frame = _trying[ShopKind.frame] ?? progress.equipped(ShopKind.frame);
+    final card = _trying[ShopKind.card] ?? progress.equipped(ShopKind.card);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: card == null
+            ? AppColors.brand
+            : LinearGradient(colors: card.colors),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          AvatarFrame(
+            frame: frame,
+            child: CircleAvatar(
+              radius: 26,
+              backgroundColor: Colors.white,
+              child: Text(
+                avatarEmoji(progress.avatar) ?? '🤖',
+                style: const TextStyle(fontSize: 26),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              'ตัวอย่างโปรไฟล์\nเลเวล ${progress.level} · ${levelTitle(progress.level)}',
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
         ],
       ),
     );
@@ -72,66 +140,77 @@ class ShopPage extends StatelessWidget {
           ),
         )
       : Container(
-          width: 56,
-          height: 40,
+          height: 56,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
             gradient: LinearGradient(colors: item.colors),
           ),
         );
 
-  Widget _row(BuildContext context, LearnerProgress progress, ShopItem item) {
+  Widget _tile(LearnerProgress progress, ShopItem item) {
     final owned = progress.owns(item.id);
     final on = progress.equipped(item.kind)?.id == item.id;
     final canBuy = progress.coins >= item.price;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: cardDecoration(context, border: on ? AppColors.green : null),
-      child: Row(
-        children: [
-          SizedBox(width: 64, child: Center(child: _preview(item))),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.name),
-                Text(
-                  owned
-                      ? (on ? 'กำลังใช้' : 'เป็นของคุณแล้ว')
-                      : '${item.price} เหรียญ',
-                  style: TextStyle(color: context.colors.muted, fontSize: 12),
-                ),
-              ],
+    final muted = TextStyle(color: context.colors.muted, fontSize: 12);
+    return GestureDetector(
+      onTap: () => setState(() => _trying[item.kind] = item),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: cardDecoration(
+          context,
+          border: on
+              ? AppColors.green
+              : _trying[item.kind] == item
+              ? AppColors.accent
+              : null,
+        ),
+        child: Column(
+          children: [
+            SizedBox(height: 60, child: Center(child: _preview(item))),
+            const SizedBox(height: 8),
+            Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(rarity(item), style: muted),
+            Text(
+              owned
+                  ? (on ? 'กำลังใช้' : 'เป็นของคุณแล้ว')
+                  : '${item.price} เหรียญ',
+              style: muted,
             ),
-          ),
-          if (!owned)
-            FilledButton(
-              onPressed: canBuy
-                  ? () {
-                      progress.buy(item);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('ซื้อ ${item.name} แล้ว และใส่ให้เลย'),
-                        ),
-                      );
-                    }
-                  : null,
-              child: Text(canBuy ? 'ซื้อ' : 'ไม่พอ'),
-            )
-          else if (on)
-            OutlinedButton(
-              onPressed: () => progress.unequip(item.kind),
-              child: const Text('ถอด'),
-            )
-          else
-            FilledButton.tonal(
-              onPressed: () => progress.equip(item),
-              child: const Text('ใช้'),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: !owned
+                  ? FilledButton(
+                      onPressed: canBuy ? () => _buy(progress, item) : null,
+                      child: Text(canBuy ? 'ซื้อ' : 'ไม่พอ'),
+                    )
+                  : on
+                  ? OutlinedButton(
+                      onPressed: () {
+                        _trying.remove(item.kind);
+                        progress.unequip(item.kind);
+                      },
+                      child: const Text('ถอด'),
+                    )
+                  : FilledButton.tonal(
+                      onPressed: () {
+                        _trying.remove(item.kind);
+                        progress.equip(item);
+                      },
+                      child: const Text('ใช้'),
+                    ),
             ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  void _buy(LearnerProgress progress, ShopItem item) {
+    _trying.remove(item.kind);
+    progress.buy(item);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('ซื้อ ${item.name} แล้ว และใส่ให้เลย')),
     );
   }
 }
