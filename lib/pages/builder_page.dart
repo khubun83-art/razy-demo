@@ -84,6 +84,29 @@ class _BuilderPageState extends State<BuilderPage> {
     ),
   );
 
+  /// Removes a block, with a way back in case it was a slip.
+  void _remove<T>(List<T> list, T item) {
+    final at = list.indexOf(item);
+    if (at < 0) return;
+    setState(() => list.removeAt(at));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('ลบบล็อกแล้ว'),
+          persist: false,
+          action: SnackBarAction(
+            label: 'เลิกทำ',
+            onPressed: () {
+              if (mounted) {
+                setState(() => list.insert(at.clamp(0, list.length), item));
+              }
+            },
+          ),
+        ),
+      );
+  }
+
   Future<void> _addTrigger() async {
     final type = await _pick(
       'เลือกเหตุการณ์',
@@ -230,14 +253,14 @@ class _BuilderPageState extends State<BuilderPage> {
   /// Blocks to drag out. Also the bin for blocks dragged back.
   Widget _palette() => DragTarget<Object>(
     onWillAcceptWithDetails: (d) => d.data is _Moving || d.data is TriggerBlock,
-    onAcceptWithDetails: (d) => setState(() {
+    onAcceptWithDetails: (d) {
       switch (d.data) {
         case _Moving moving:
-          moving.from.remove(moving.block);
+          _remove(moving.from, moving.block);
         case TriggerBlock trigger:
-          _blocks.remove(trigger);
+          _remove(_blocks, trigger);
       }
-    }),
+    },
     builder: (context, hovering, _) => Container(
       height: 112,
       width: double.infinity,
@@ -332,7 +355,7 @@ class _BuilderPageState extends State<BuilderPage> {
       field: trigger.type.field,
       value: trigger.value,
       onChanged: (v) => trigger.value = v,
-      onDelete: () => setState(() => _blocks.remove(trigger)),
+      onDelete: () => _remove(_blocks, trigger),
     );
     head = LongPressDraggable<Object>(
       data: trigger,
@@ -389,7 +412,7 @@ class _BuilderPageState extends State<BuilderPage> {
       field: isWhen ? action.condition.field : action.type.field,
       value: action.value,
       onChanged: (v) => action.value = v,
-      onDelete: () => setState(() => list.remove(action)),
+      onDelete: () => _remove(list, action),
       extra: isWhen
           ? DropdownButton<Condition>(
               value: action.condition,
