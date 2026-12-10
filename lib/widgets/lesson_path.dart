@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
@@ -9,14 +11,14 @@ import '../state/progress.dart';
 import '../theme.dart';
 import 'smooth_page_route.dart';
 
-/// A trail over the mountains. Every lesson has two stops: read its document,
-/// then practise.
+/// The course as units of lessons on a timeline. Every lesson has two stops:
+/// read its document, then practise.
 class LessonPath extends StatelessWidget {
   const LessonPath({super.key, required this.course});
 
   final Course course;
 
-  static const _offsets = [0.0, 0.5, 0.75, 0.3, -0.3, -0.75, -0.5];
+  static const _perUnit = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -78,46 +80,122 @@ class LessonPath extends StatelessWidget {
       );
     }
 
-    double offset(int i) => _offsets[i % _offsets.length];
-    // Its own layer, so scrolling does not repaint the scenery.
-    return RepaintBoundary(
-      child: CustomPaint(
-        painter: _MountainPainter(
-          context.colors.mountain,
-          context.colors.background,
-          night: Theme.of(context).brightness == Brightness.dark,
-        ),
-        child: Column(
-          children: [
-            for (var i = 0; i < stops.length; i++) ...[
-              if (i > 0)
-                _Connector(
-                  from: offset(i - 1),
-                  to: offset(i),
-                  done: stops[i - 1].done,
+    // Chapter 0 is the only stop that is not part of a lesson pair.
+    final intro = course.id == pythonCourse.id ? 1 : 0;
+    final units = (course.lessons.length / _perUnit).ceil();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (intro == 1) _Rows([stops.first]),
+        for (var u = 0; u < units; u++) ...[
+          const SizedBox(height: 14),
+          _UnitHeader(
+            number: u + 1,
+            from: u * _perUnit + 1,
+            to: math.min((u + 1) * _perUnit, course.lessons.length),
+            done: course.lessons
+                .skip(u * _perUnit)
+                .take(_perUnit)
+                .where((l) => progress.isCompleted(course.id, l.id))
+                .length,
+            color: course.color,
+          ),
+          const SizedBox(height: 8),
+          _Rows(
+            stops.sublist(
+              intro + u * _perUnit * 2,
+              math.min(intro + (u + 1) * _perUnit * 2, stops.length),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A unit's title bar. They take turns being dark and light.
+class _UnitHeader extends StatelessWidget {
+  const _UnitHeader({
+    required this.number,
+    required this.from,
+    required this.to,
+    required this.done,
+    required this.color,
+  });
+
+  final int number;
+  final int from;
+  final int to;
+  final int done;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final dark = number.isOdd;
+    final ink = dark ? Colors.white : colors.text;
+    final total = to - from + 1;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: dark
+          ? BoxDecoration(
+              color: const Color(0xFF1B1F27),
+              borderRadius: BorderRadius.circular(16),
+            )
+          : cardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'หน่วยที่ $number · บท $from–$to',
+                  style: TextStyle(color: ink, fontWeight: FontWeight.w600),
                 ),
-              Align(
-                alignment: Alignment(offset(i), 0),
-                child: _Node(stop: stops[i], color: course.color),
+              ),
+              Text(
+                '$done/$total',
+                style: TextStyle(color: ink.withValues(alpha: .7)),
               ),
             ],
-            const SizedBox(height: 18),
-            Image.asset(AppColors.logo, height: 84),
-            const Icon(Icons.flag_rounded, color: AppColors.pink, size: 32),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: cardDecoration(context),
-              child: Text(
-                'ยอดเขา ${course.name}',
-                style: TextStyle(color: context.colors.muted),
-              ),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: done / total,
+              minHeight: 4,
+              color: done == total ? AppColors.green : color,
+              backgroundColor: ink.withValues(alpha: .12),
             ),
-            const SizedBox(height: 12),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Stops of one unit in a single card, joined by a line.
+class _Rows extends StatelessWidget {
+  const _Rows(this.stops);
+
+  final List<_Stop> stops;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: cardDecoration(context),
+    clipBehavior: Clip.antiAlias,
+    child: Material(
+      type: MaterialType.transparency,
+      child: Column(
+        children: [
+          for (var i = 0; i < stops.length; i++)
+            _Node(stop: stops[i], first: i == 0, last: i == stops.length - 1),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Stop {
@@ -147,22 +225,23 @@ class _Stop {
 }
 
 class _Node extends StatelessWidget {
-  const _Node({required this.stop, required this.color});
+  const _Node({required this.stop, required this.first, required this.last});
 
   final _Stop stop;
-  final Color color;
+  final bool first;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final fill = stop.done
         ? AppColors.green
-        : stop.unlocked
-        ? color
+        : stop.current
+        ? AppColors.accent
         : colors.surfaceHigh;
+    final line = stop.done ? AppColors.green : colors.outline;
     return InkWell(
       key: stop.key,
-      borderRadius: BorderRadius.circular(18),
       onTap: () {
         if (!stop.unlocked) {
           ScaffoldMessenger.of(context)
@@ -172,426 +251,79 @@ class _Node extends StatelessWidget {
         }
         Navigator.of(context).push(SmoothPageRoute(stop.page()));
       },
-      child: SizedBox(
-        width: 170,
-        child: Column(
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // The razybot logo marks where the learner is.
-            if (stop.current) Image.asset(AppColors.logo, height: 54),
-            Container(
-              width: 70,
-              height: 66,
-              decoration: BoxDecoration(
-                color: fill,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: stop.current ? colors.text : colors.background,
-                  width: 3,
-                ),
-              ),
-              child: Icon(
-                stop.done
-                    ? Icons.check_rounded
-                    : stop.unlocked
-                    ? stop.icon
-                    : Icons.lock_rounded,
-                color: stop.done || stop.unlocked ? Colors.white : colors.muted,
-                size: 32,
-              ),
-            ),
-            const SizedBox(height: 13),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: cardDecoration(
-                context,
-                border: stop.current ? color : null,
-              ),
+            SizedBox(
+              width: 60,
               child: Column(
                 children: [
-                  Text(
-                    stop.title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: colors.text,
-                      fontSize: 13,
-                      height: 1.35,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: first ? Colors.transparent : colors.outline,
                     ),
                   ),
-                  Text(
-                    stop.subtitle,
-                    style: TextStyle(
-                      color: colors.muted,
-                      fontSize: 12,
-                      height: 1.4,
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: fill,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      stop.done
+                          ? Icons.check_rounded
+                          : stop.unlocked
+                          ? stop.icon
+                          : Icons.lock_rounded,
+                      size: 17,
+                      color: stop.done || stop.current
+                          ? Colors.white
+                          : colors.muted,
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: last ? Colors.transparent : line,
                     ),
                   ),
                 ],
               ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      stop.title,
+                      style: TextStyle(
+                        color: stop.unlocked ? colors.text : colors.muted,
+                        fontSize: 14,
+                        fontWeight: stop.current
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    Text(
+                      stop.subtitle,
+                      style: TextStyle(color: colors.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Icon(Icons.chevron_right_rounded, color: colors.muted),
             ),
           ],
         ),
       ),
     );
   }
-}
-
-/// Floating isometric islands beside the trail. They take turns being a green
-/// mountain, a snowy range and a desert.
-class _MountainPainter extends CustomPainter {
-  const _MountainPainter(this.color, this.background, {required this.night});
-
-  final Color color;
-  final Color background;
-
-  /// Dark theme: every sky is deeper.
-  final bool night;
-
-  /// The sky behind each island changes with the map: a bright day over the
-  /// mountains, night over the snow, dusk over the desert.
-  void _sky(Canvas canvas, Size size) {
-    final zones = night
-        ? const [Color(0xFF1B3240), Color(0xFF080C22), Color(0xFF3A2618)]
-        : const [Color(0xFFD6EFFF), Color(0xFF34436B), Color(0xFFFFD9AE)];
-    final colors = <Color>[background];
-    final stops = <double>[0];
-    var i = 0;
-    for (var y = 150.0; y < size.height - 90; y += 300) {
-      colors.addAll([zones[i % 3], zones[i % 3]]);
-      stops.addAll([(y - 90) / size.height, (y + 90) / size.height]);
-      i++;
-    }
-    colors.add(background);
-    stops.add(1);
-    // Reaches past the list padding to the edges of the screen.
-    final area = Rect.fromLTRB(-24, 0, size.width + 24, size.height);
-    canvas.drawRect(
-      area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: colors,
-          stops: stops,
-        ).createShader(area),
-    );
-
-    // Stars and a moon over the snow.
-    final star = Paint()..color = Colors.white.withValues(alpha: .8);
-    for (var y = 450.0; y < size.height - 90; y += 900) {
-      for (var n = 0; n < 24; n++) {
-        canvas.drawCircle(
-          Offset((n * 97 % 101) / 101 * size.width, y - 100 + (n * 53 % 200)),
-          n % 4 == 0 ? 2.2 : 1.2,
-          star,
-        );
-      }
-      canvas.drawCircle(
-        Offset(size.width * .12, y - 75),
-        16,
-        Paint()..color = const Color(0xFFF4F0D0),
-      );
-    }
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    _sky(canvas, size);
-    final w = size.width;
-    var left = true;
-    var variant = 0;
-    for (var y = 150.0; y < size.height - 90; y += 300) {
-      _island(canvas, Offset(left ? w * .17 : w * .83, y), w * .25, variant);
-      left = !left;
-      variant++;
-    }
-  }
-
-  /// [c] is the middle of the island's top; [r] is half its width.
-  void _island(Canvas canvas, Offset c, double r, int variant) {
-    // Mixed into the background so the trail stays readable.
-    Color soft(Color base, [Color toward = Colors.black, double amount = 0]) =>
-        Color.lerp(background, Color.lerp(base, toward, amount), .7)!;
-    Offset at(double x, double y) => c.translate(x * r, y * r);
-    void shape(List<Offset> points, Color fill) => canvas.drawPath(
-      Path()..addPolygon(points, true),
-      Paint()
-        ..color = fill
-        ..isAntiAlias = true,
-    );
-
-    // 0 = green mountain, 1 = snow, 2 = desert.
-    final scene = variant % 3;
-    final grass = const [
-      Color(0xFF5BBF8A),
-      Color(0xFFE6F0FA),
-      Color(0xFFE8C468),
-    ][scene];
-    final soil = const [
-      Color(0xFF9A7B6A),
-      Color(0xFF7F95B3),
-      Color(0xFFB98550),
-    ][scene];
-    final rock = const [null, Color(0xFF7FA6D6), Color(0xFFC9784B)][scene];
-
-    canvas.drawOval(
-      Rect.fromCenter(center: at(0, .98), width: r * 1.3, height: r * .22),
-      Paint()
-        ..color = Colors.black.withValues(alpha: .08)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-    );
-
-    // Underside tapering to a point, then the grass slab.
-    shape([at(-1, .1), at(0, .6), at(-.05, .88), at(-.55, .52)], soft(soil));
-    shape([
-      at(0, .6),
-      at(1, .1),
-      at(.5, .54),
-      at(-.05, .88),
-    ], soft(soil, Colors.black, .28));
-    shape([
-      at(-1, 0),
-      at(0, .5),
-      at(0, .62),
-      at(-1, .12),
-    ], soft(grass, Colors.black, .12));
-    shape([
-      at(0, .5),
-      at(1, 0),
-      at(1, .12),
-      at(0, .62),
-    ], soft(grass, Colors.black, .32));
-    shape([
-      at(-1, 0),
-      at(0, -.5),
-      at(1, 0),
-      at(0, .5),
-    ], soft(grass, Colors.white, .18));
-
-    void peak(double x, double base, double half, double height) {
-      final top = at(x, base - height);
-      final west = at(x - half, base);
-      final south = at(x + half * .08, base + half * .34);
-      final east = at(x + half, base);
-      final stone = rock ?? color;
-      shape([top, west, south], soft(stone, Colors.white, .12));
-      shape([top, south, east], soft(stone, Colors.black, .22));
-      // Desert rock has no snow cap.
-      if (scene == 2) return;
-
-      // Jagged snow that follows both faces.
-      Offset down(Offset to, double t) => Offset.lerp(top, to, t)!;
-      shape([
-        top,
-        down(west, .36),
-        down(Offset.lerp(west, south, .45)!, .27),
-        down(south, .42),
-      ], soft(Colors.white));
-      shape([
-        top,
-        down(south, .42),
-        down(Offset.lerp(south, east, .5)!, .26),
-        down(east, .35),
-      ], soft(const Color(0xFFD5DDF2)));
-    }
-
-    final mirror = variant.isOdd ? -1.0 : 1.0;
-    if (scene == 2) {
-      // Dunes: two soft sand mounds, and a flat-topped mesa.
-      final dune = soft(grass, Colors.white, .1);
-      final shade = soft(grass, Colors.black, .22);
-      shape([at(-.9, .04), at(-.45, -.3), at(.05, .06), at(-.4, .22)], dune);
-      shape([at(-.45, -.3), at(.05, .06), at(-.4, .22)], shade);
-      peak(.38 * mirror, .02, .34, .5);
-    } else {
-      peak(-.34 * mirror, -.04, .4, .72);
-      peak(.18 * mirror, .02, .56, 1.12);
-    }
-
-    void cactus(double x, double y, double s) {
-      final body = Paint()..color = soft(const Color(0xFF4C9A5F));
-      final dark = Paint()
-        ..color = soft(const Color(0xFF4C9A5F), Colors.black, .3);
-      RRect bar(double cx, double top, double bottom, double half) =>
-          RRect.fromRectAndRadius(
-            Rect.fromPoints(at(cx - half, top), at(cx + half, bottom)),
-            Radius.circular(r * half),
-          );
-      canvas.drawRRect(bar(x, y - s * .9, y + s * .1, .045 * s * 3), body);
-      canvas.drawRRect(
-        bar(x - s * .32, y - s * .62, y - s * .3, .03 * s * 3),
-        body,
-      );
-      canvas.drawRRect(
-        bar(x + s * .32, y - s * .5, y - s * .2, .03 * s * 3),
-        dark,
-      );
-      shape([
-        at(x - s * .3, y - s * .34),
-        at(x - s * .3, y - s * .28),
-        at(x, y - s * .28),
-        at(x, y - s * .34),
-      ], body.color);
-      shape([
-        at(x, y - s * .24),
-        at(x, y - s * .18),
-        at(x + s * .3, y - s * .18),
-        at(x + s * .3, y - s * .24),
-      ], dark.color);
-    }
-
-    void tree(double x, double y, double s) {
-      if (scene == 2) return cactus(x, y, s);
-      final needles = scene == 1 ? const Color(0xFF3E8E6A) : grass;
-      shape([
-        at(x - .016, y),
-        at(x + .016, y),
-        at(x + .016, y + s * .3),
-        at(x - .016, y + s * .3),
-      ], soft(soil, Colors.black, .2));
-      for (var i = 0; i < 2; i++) {
-        final base = y - i * s * .38;
-        final wide = s * (.42 - i * .1);
-        final tip = at(x, base - s * .7);
-        shape([tip, at(x - wide, base), at(x, base + s * .1)], soft(needles));
-        shape([
-          tip,
-          at(x, base + s * .1),
-          at(x + wide, base),
-        ], soft(needles, Colors.black, .35));
-      }
-      if (scene == 1) {
-        // A cap of snow on the top tier.
-        final tip = at(x, y - s * 1.08 + s * .1);
-        shape([
-          tip,
-          at(x - s * .16, y - s * .78),
-          at(x, y - s * .74),
-          at(x + s * .16, y - s * .78),
-        ], soft(Colors.white));
-      }
-    }
-
-    tree(-.62 * mirror, .06, .24);
-    tree(-.38 * mirror, .2, .3);
-    tree(.66 * mirror, .08, .22);
-
-    final x = -.62 * mirror;
-    if (scene == 2) {
-      // The desert sun, with a soft glow.
-      canvas.drawCircle(
-        at(x + .1, -.74),
-        r * .2,
-        Paint()
-          ..color = soft(
-            const Color(0xFFFFD54F),
-            Colors.white,
-            .2,
-          ).withValues(alpha: .5),
-      );
-      canvas.drawCircle(
-        at(x + .1, -.74),
-        r * .13,
-        Paint()..color = soft(const Color(0xFFFFB300)),
-      );
-      return;
-    }
-    if (scene == 1) {
-      // Falling snowflakes.
-      final flake = Paint()..color = soft(Colors.white);
-      for (final f in const [
-        (-.7, -.9),
-        (-.45, -.7),
-        (-.2, -.95),
-        (.05, -.78),
-        (.3, -.92),
-        (.55, -.7),
-        (.8, -.88),
-      ]) {
-        canvas.drawCircle(at(f.$1 * mirror, f.$2), r * .035, flake);
-      }
-      return;
-    }
-    // A small cloud drifting past the summit.
-    final cloud = Paint()..color = soft(Colors.white);
-    canvas.drawCircle(at(x, -.78), r * .1, cloud);
-    canvas.drawCircle(at(x + .13, -.83), r * .13, cloud);
-    canvas.drawCircle(at(x + .27, -.77), r * .09, cloud);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromPoints(at(x - .1, -.8), at(x + .36, -.68)),
-        Radius.circular(r * .06),
-      ),
-      cloud,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_MountainPainter old) =>
-      old.color != color || old.background != background || old.night != night;
-}
-
-/// Dotted trail between two stops.
-class _Connector extends StatelessWidget {
-  const _Connector({required this.from, required this.to, required this.done});
-
-  final double from;
-  final double to;
-  final bool done;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    height: 34,
-    child: CustomPaint(
-      painter: _ConnectorPainter(
-        from,
-        to,
-        done ? AppColors.green : context.colors.muted,
-        context.colors.surface,
-      ),
-    ),
-  );
-}
-
-class _ConnectorPainter extends CustomPainter {
-  const _ConnectorPainter(this.from, this.to, this.color, this.halo);
-
-  final double from;
-  final double to;
-  final Color color;
-
-  /// Ring that keeps the dots visible on both bright and dark sky.
-  final Color halo;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Same mapping Align uses for a 170-wide node.
-    double x(double a) => size.width / 2 + a * (size.width - 170) / 2;
-    final path = Path()
-      ..moveTo(x(from), 0)
-      ..cubicTo(
-        x(from),
-        size.height * .6,
-        x(to),
-        size.height * .4,
-        x(to),
-        size.height,
-      );
-    final paint = Paint()..color = color;
-    for (final metric in path.computeMetrics()) {
-      for (var d = 4.0; d < metric.length; d += 12) {
-        final at = metric.getTangentForOffset(d)!.position;
-        canvas.drawCircle(at, 5, Paint()..color = halo);
-        canvas.drawCircle(at, 3.5, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ConnectorPainter old) =>
-      old.from != from ||
-      old.to != to ||
-      old.color != color ||
-      old.halo != halo;
 }

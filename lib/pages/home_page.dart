@@ -176,7 +176,6 @@ class _Hero extends StatelessWidget {
                   ],
                 ),
               ),
-              Image.asset(AppColors.logo, width: 76, height: 76),
             ],
           ),
           const SizedBox(height: 14),
