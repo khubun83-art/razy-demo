@@ -5,6 +5,7 @@ import '../data/blocks.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
+import 'bot_lab_page.dart';
 import 'run_page.dart';
 
 const _maxDepth = 2;
@@ -199,6 +200,16 @@ class _BuilderPageState extends State<BuilderPage> {
                     label: const Text('เพิ่มเหตุการณ์'),
                   ),
                   const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: _blocks.isEmpty
+                        ? null
+                        : () => Navigator.of(
+                            context,
+                          ).push(SmoothPageRoute(BotLabPage(blocks: _blocks))),
+                    icon: const Icon(Icons.chat_bubble_rounded),
+                    label: const Text('ลองคุยกับบอท'),
+                  ),
+                  const SizedBox(height: 8),
                   PrimaryButton(
                     label: 'ดูโค้ด',
                     onPressed: _blocks.isEmpty
