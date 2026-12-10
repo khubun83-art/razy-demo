@@ -133,7 +133,7 @@ class _CertificatePageState extends State<CertificatePage> {
                       style: const TextStyle(
                         fontFamily: 'Mitr',
                         fontSize: 26,
-                        color: Color(0xFF4F46E5),
+                        color: AppColors.accentDark,
                       ),
                     ),
                     const SizedBox(height: 14),

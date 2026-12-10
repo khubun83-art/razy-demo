@@ -39,12 +39,12 @@ class _CreatePageState extends State<CreatePage> {
       const SizedBox(height: 14),
       _choice(
         icon: Icons.extension_rounded,
-        color: const Color(0xFFB45309),
+        color: AppColors.accent,
         title: 'ต่อบล็อก',
         text: 'ลากบล็อกมาต่อกัน ไม่ต้องพิมพ์โค้ด',
         onTap: () => _open(BlocksPage(blocks: _blocks)),
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 12),
       _choice(
         icon: Icons.emoji_events_rounded,
         color: const Color(0xFF0F766E),
@@ -53,10 +53,10 @@ class _CreatePageState extends State<CreatePage> {
             'ทำแล้ว ${ProgressScope.of(context).challengesDone}/${challenges.length} ด่าน ได้ XP ทุกด่าน',
         onTap: () => _open(const ChallengesPage()),
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 12),
       _choice(
         icon: Icons.code_rounded,
-        color: const Color(0xFF4F46E5),
+        color: const Color(0xFF2563EB),
         title: 'เขียนโค้ด',
         text: 'เขียน discord.py แล้วรันบอทในมือถือ',
         onTap: () => _open(const RunPage()),
@@ -94,20 +94,19 @@ class _CreatePageState extends State<CreatePage> {
     child: GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.darken(color),
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
+        padding: const EdgeInsets.all(18),
+        decoration: cardDecoration(context),
         child: Row(
           children: [
-            Icon(icon, size: 48, color: Colors.white),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 26, color: color),
+            ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -115,13 +114,19 @@ class _CreatePageState extends State<CreatePage> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(color: Colors.white, fontSize: 22),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  Text(text, style: const TextStyle(color: Colors.white)),
+                  Text(
+                    text,
+                    style: TextStyle(color: context.colors.muted, fontSize: 13),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.white),
+            Icon(Icons.chevron_right_rounded, color: context.colors.muted),
           ],
         ),
       ),

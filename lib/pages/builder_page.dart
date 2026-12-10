@@ -11,8 +11,8 @@ const _maxDepth = 2;
 const _triggerColor = Color(0xFFB45309);
 
 const _actionColors = {
-  ActionType.send: Color(0xFF4F46E5),
-  ActionType.reply: Color(0xFF7C3AED),
+  ActionType.send: Color(0xFF334155),
+  ActionType.reply: Color(0xFF0F766E),
   ActionType.when: Color(0xFFC2410C),
   ActionType.react: Color(0xFFBE185D),
   ActionType.wait: Color(0xFF0E7490),
@@ -289,7 +289,7 @@ class _BuilderPageState extends State<BuilderPage> {
         alignment: Alignment.center,
         decoration: active || empty
             ? BoxDecoration(
-                color: AppColors.purple.withValues(alpha: active ? .35 : .1),
+                color: AppColors.accent.withValues(alpha: active ? .35 : .1),
                 borderRadius: BorderRadius.circular(10),
               )
             : null,

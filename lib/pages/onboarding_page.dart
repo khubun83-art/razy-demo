@@ -83,7 +83,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       child: Column(
                         children: [
                           const SizedBox(height: 24),
-                          Icon(step.icon, size: 84, color: AppColors.purple),
+                          Icon(step.icon, size: 84, color: AppColors.accent),
                           const SizedBox(height: 20),
                           Text(
                             step.title,
@@ -112,7 +112,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     height: 8,
                     decoration: BoxDecoration(
                       color: i == _page
-                          ? AppColors.purple
+                          ? AppColors.accent
                           : context.colors.surfaceHigh,
                       borderRadius: BorderRadius.circular(4),
                     ),

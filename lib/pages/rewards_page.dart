@@ -31,18 +31,21 @@ class RewardsPage extends StatelessWidget {
           Container(
             margin: const EdgeInsets.only(bottom: 8),
             decoration: cardDecoration(context),
-            child: ListTile(
-              dense: true,
-              leading: Icon(
-                progress.isStreakPaid(m.key)
-                    ? Icons.check_circle_rounded
-                    : Icons.local_fire_department_rounded,
-                color: progress.isStreakPaid(m.key)
-                    ? AppColors.green
-                    : AppColors.orange,
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                dense: true,
+                leading: Icon(
+                  progress.isStreakPaid(m.key)
+                      ? Icons.check_circle_rounded
+                      : Icons.local_fire_department_rounded,
+                  color: progress.isStreakPaid(m.key)
+                      ? AppColors.green
+                      : AppColors.orange,
+                ),
+                title: Text('เรียนต่อเนื่อง ${m.key} วัน'),
+                trailing: Text('+${m.value} XP'),
               ),
-              title: Text('เรียนต่อเนื่อง ${m.key} วัน'),
-              trailing: Text('+${m.value} XP'),
             ),
           ),
         _title('ความสำเร็จ'),
@@ -132,7 +135,7 @@ class RewardsPage extends StatelessWidget {
           children: [
             const Icon(
               Icons.storefront_rounded,
-              color: AppColors.purple,
+              color: AppColors.accent,
               size: 32,
             ),
             const SizedBox(width: 12),
@@ -166,23 +169,26 @@ class RewardsPage extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: cardDecoration(context, border: done ? c.color : null),
-      child: ListTile(
-        leading: Icon(
-          done ? Icons.workspace_premium_rounded : Icons.lock_rounded,
-          color: done ? c.color : null,
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: Icon(
+            done ? Icons.workspace_premium_rounded : Icons.lock_rounded,
+            color: done ? c.color : null,
+          ),
+          title: Text('${c.name} · ${c.lessons.length} บท'),
+          subtitle: Text(
+            done
+                ? 'จบคอร์สแล้ว ดูและแชร์ใบประกาศ'
+                : 'เรียนให้ครบ ${progress.completedCount(c.id)}/${c.lessons.length} บท',
+          ),
+          trailing: done ? const Icon(Icons.chevron_right_rounded) : null,
+          onTap: done
+              ? () => Navigator.of(context).push(
+                  SmoothPageRoute(CertificatePage(course: c, name: _name())),
+                )
+              : null,
         ),
-        title: Text('${c.name} · ${c.lessons.length} บท'),
-        subtitle: Text(
-          done
-              ? 'จบคอร์สแล้ว ดูและแชร์ใบประกาศ'
-              : 'เรียนให้ครบ ${progress.completedCount(c.id)}/${c.lessons.length} บท',
-        ),
-        trailing: done ? const Icon(Icons.chevron_right_rounded) : null,
-        onTap: done
-            ? () => Navigator.of(
-                context,
-              ).push(SmoothPageRoute(CertificatePage(course: c, name: _name())))
-            : null,
       ),
     );
   }
@@ -222,7 +228,7 @@ class RewardsPage extends StatelessWidget {
                           strokeCap: StrokeCap.round,
                           color: progress.goalReachedToday
                               ? AppColors.green
-                              : AppColors.purple,
+                              : AppColors.accent,
                           backgroundColor: context.colors.surfaceHigh,
                         ),
                       ),
@@ -232,7 +238,7 @@ class RewardsPage extends StatelessWidget {
                             : Icons.flag_rounded,
                         color: progress.goalReachedToday
                             ? AppColors.green
-                            : AppColors.purple,
+                            : AppColors.accent,
                       ),
                     ],
                   ),

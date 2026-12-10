@@ -28,25 +28,25 @@ class AppPalette {
   final Color mountain;
 
   static const dark = AppPalette._(
-    background: Color(0xFF0E0F22),
-    surface: Color(0xFF191B36),
-    surfaceHigh: Color(0xFF25284A),
-    outline: Color(0xFF343860),
-    muted: Color(0xFF9CA3C7),
-    text: Colors.white,
-    shadow: Color(0x80000000),
-    mountain: Color(0xFF3B3F7A),
+    background: Color(0xFF111110),
+    surface: Color(0xFF1B1B19),
+    surfaceHigh: Color(0xFF282826),
+    outline: Color(0xFF31312E),
+    muted: Color(0xFF9E9E96),
+    text: Color(0xFFF4F4F0),
+    shadow: Color(0x00000000),
+    mountain: Color(0xFF4A5568),
   );
 
   static const light = AppPalette._(
-    background: Color(0xFFF5F7FF),
+    background: Color(0xFFFAFAF8),
     surface: Colors.white,
-    surfaceHigh: Color(0xFFE4E8F5),
-    outline: Color(0xFFD3DAEE),
-    muted: Color(0xFF5F6B85),
-    text: Color(0xFF15213A),
-    shadow: Color(0x241E2A5A),
-    mountain: Color(0xFF9FB0EC),
+    surfaceHigh: Color(0xFFF0EFEB),
+    outline: Color(0xFFE7E5DF),
+    muted: Color(0xFF6E6E68),
+    text: Color(0xFF1B1B19),
+    shadow: Color(0x00000000),
+    mountain: Color(0xFFB4BECD),
   );
 }
 
@@ -58,8 +58,9 @@ extension AppPaletteContext on BuildContext {
 
 /// Accents shared by both modes.
 abstract final class AppColors {
-  static const purple = Color(0xFF8B5CF6);
-  static const purpleDark = Color(0xFF5B34B8);
+  /// The one highlight colour, used sparingly.
+  static const accent = Color(0xFFE4572E);
+  static const accentDark = Color(0xFFB23F1C);
   static const cyan = Color(0xFF0EA5C9);
   static const green = Color(0xFF22C55E);
   static const orange = Color(0xFFFB923C);
@@ -72,45 +73,27 @@ abstract final class AppColors {
   static const brand = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF7C3AED), Color(0xFF4F46E5), Color(0xFF0891B2)],
+    colors: [Color(0xFF262624), Color(0xFF1B1B19)],
   );
 
   static Color darken(Color color) => Color.lerp(color, Colors.black, .35)!;
 }
 
 /// Raised card: lit from above, with a thick lower edge and a soft shadow.
+/// A flat card with a hairline border.
 BoxDecoration cardDecoration(BuildContext context, {Color? border}) {
   final colors = context.colors;
-  final dark = Theme.of(context).brightness == Brightness.dark;
   return BoxDecoration(
-    gradient: LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        Color.lerp(colors.surface, Colors.white, dark ? .08 : 0)!,
-        Color.lerp(colors.surface, colors.outline, dark ? 0 : .35)!,
-      ],
-    ),
-    borderRadius: BorderRadius.circular(20),
+    color: colors.surface,
+    borderRadius: BorderRadius.circular(16),
     border: Border.all(
-      color: border ?? Colors.white.withValues(alpha: dark ? .08 : .9),
-      width: 2,
+      color: border ?? colors.outline,
+      width: border == null ? 1 : 1.5,
     ),
-    boxShadow: [
-      BoxShadow(
-        color: dark ? const Color(0xFF05060F) : const Color(0xFFBBC4E0),
-        offset: const Offset(0, 5),
-      ),
-      BoxShadow(
-        color: colors.shadow,
-        blurRadius: 18,
-        offset: const Offset(0, 12),
-      ),
-    ],
   );
 }
 
-/// Colours of the raised button, when a screen overrides the purple one.
+/// Colours of the main button, when a screen overrides the accent.
 class ButtonTone extends ThemeExtension<ButtonTone> {
   const ButtonTone(this.face, this.edge, this.label);
 

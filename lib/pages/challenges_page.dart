@@ -39,33 +39,36 @@ class ChallengesPage extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: cardDecoration(context),
-      child: ListTile(
-        leading: Icon(
-          done
-              ? Icons.check_circle_rounded
-              : open
-              ? Icons.play_circle_rounded
-              : Icons.lock_rounded,
-          color: done
-              ? AppColors.green
-              : open
-              ? AppColors.purple
-              : context.colors.muted,
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: Icon(
+            done
+                ? Icons.check_circle_rounded
+                : open
+                ? Icons.play_circle_rounded
+                : Icons.lock_rounded,
+            color: done
+                ? AppColors.green
+                : open
+                ? AppColors.accent
+                : context.colors.muted,
+          ),
+          title: Text(c.title),
+          subtitle: Text(c.goal, maxLines: 2, overflow: TextOverflow.ellipsis),
+          onTap: () {
+            if (!open) {
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(content: Text('ผ่านด่านก่อนหน้านี้ก่อน')),
+                );
+              return;
+            }
+            Navigator.of(context)
+                .push(SmoothPageRoute(ChallengePage(challenge: c)));
+          },
         ),
-        title: Text(c.title),
-        subtitle: Text(c.goal, maxLines: 2, overflow: TextOverflow.ellipsis),
-        onTap: () {
-          if (!open) {
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                const SnackBar(content: Text('ผ่านด่านก่อนหน้านี้ก่อน')),
-              );
-            return;
-          }
-          Navigator.of(context)
-              .push(SmoothPageRoute(ChallengePage(challenge: c)));
-        },
       ),
     );
   }

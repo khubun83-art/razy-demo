@@ -22,7 +22,7 @@ class DocsPage extends StatelessWidget {
             _part(context, i, discordDocs[i]),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.code_rounded, color: AppColors.purple),
+              leading: const Icon(Icons.code_rounded, color: AppColors.accent),
               title: const Text('Syntax ทั้งหมดของ API'),
               subtitle: const Text('discord.py 2.7.1 แยกเป็นบท มีช่องค้นหา'),
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -40,7 +40,7 @@ class DocsPage extends StatelessWidget {
     return Card(
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: done ? AppColors.green : AppColors.purple,
+          backgroundColor: done ? AppColors.green : AppColors.accent,
           foregroundColor: Colors.white,
           child: done ? const Icon(Icons.check_rounded) : Text('${i + 1}'),
         ),

@@ -82,28 +82,32 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     final level = 'เลเวล ${rank.xp ~/ LearnerProgress.xpPerLevel + 1}';
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      decoration: cardDecoration(context, border: me ? AppColors.purple : null),
-      child: ListTile(
-        leading: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              width: 30,
-              child: index < _medals.length
-                  ? Icon(Icons.emoji_events_rounded, color: _medals[index])
-                  : Text('${index + 1}', textAlign: TextAlign.center),
-            ),
-            const SizedBox(width: 8),
-            CircleAvatar(
-              child: Text(
-                avatarEmoji(rank.avatar) ?? name.characters.first.toUpperCase(),
+      decoration: cardDecoration(context, border: me ? AppColors.accent : null),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 30,
+                child: index < _medals.length
+                    ? Icon(Icons.emoji_events_rounded, color: _medals[index])
+                    : Text('${index + 1}', textAlign: TextAlign.center),
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              CircleAvatar(
+                child: Text(
+                  avatarEmoji(rank.avatar) ??
+                      name.characters.first.toUpperCase(),
+                ),
+              ),
+            ],
+          ),
+          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(me ? '$level • คุณ' : level),
+          trailing: Text('${rank.xp} XP'),
         ),
-        title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(me ? '$level • คุณ' : level),
-        trailing: Text('${rank.xp} XP'),
       ),
     );
   }

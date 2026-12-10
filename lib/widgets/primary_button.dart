@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 
-/// Raised button that sinks when pressed.
+/// Flat full-width button that shrinks a little when pressed.
 class PrimaryButton extends StatefulWidget {
   const PrimaryButton({
     super.key,
@@ -35,23 +35,16 @@ class _PrimaryButtonState extends State<PrimaryButton> {
         onTap: widget.onPressed,
         child: SizedBox(
           width: double.infinity,
-          height: 58,
+          height: 54,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 80),
-            margin: EdgeInsets.only(top: _down ? 5 : 0, bottom: _down ? 0 : 5),
+            margin: EdgeInsets.all(_down ? 2 : 0),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: enabled
-                  ? tone?.face ?? AppColors.purple
+                  ? tone?.face ?? AppColors.accent
                   : context.colors.surfaceHigh,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                if (enabled && !_down)
-                  BoxShadow(
-                    color: tone?.edge ?? AppColors.purpleDark,
-                    offset: const Offset(0, 5),
-                  ),
-              ],
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
               widget.label,

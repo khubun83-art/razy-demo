@@ -30,7 +30,7 @@ class _Piece {
     AppColors.yellow,
     AppColors.pink,
     AppColors.green,
-    AppColors.purple,
+    AppColors.accent,
     AppColors.orange,
   ];
 }

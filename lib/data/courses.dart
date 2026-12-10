@@ -1029,6 +1029,222 @@ ____ ValueError:
         ),
       ],
     ),
+    Lesson(
+      id: 'py-sqlite',
+      title: 'ฐานข้อมูล SQLite',
+      subtitle: 'เก็บคะแนนแบบไม่หาย',
+      icon: Icons.dns_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: r'ทำไมฐานข้อมูลจึงเหมาะกว่าไฟล์ JSON เมื่อข้อมูลเยอะขึ้น',
+          options: [
+            r'แก้ทีละแถวได้ ไม่ต้องเขียนทั้งไฟล์ใหม่',
+            r'ทำให้บอทออนไลน์ตลอด',
+            r'ไม่ต้องใช้โค้ด',
+            r'เก็บ token ให้ปลอดภัย',
+          ],
+          answer: 0,
+          explanation:
+              r'ฐานข้อมูลแก้เฉพาะแถวที่ต้องการ และลดโอกาสไฟล์เสียตอนเขียนค้าง',
+        ),
+        FillExercise(
+          prompt: r'เปิด (หรือสร้าง) ไฟล์ฐานข้อมูล',
+          code: r'db = sqlite3.____("bot.db")',
+          options: [r'connect', r'open', r'load', r'create'],
+          answer: r'connect',
+          explanation: r'ถ้ายังไม่มีไฟล์ SQLite จะสร้างให้',
+        ),
+        FillExercise(
+          prompt: r'สร้างตารางเฉพาะเมื่อยังไม่มี',
+          code: r'CREATE TABLE IF NOT ____ scores (user_id INTEGER PRIMARY KEY, xp INTEGER)',
+          options: [r'EXISTS', r'FOUND', r'HAS', r'MADE'],
+          answer: r'EXISTS',
+          explanation: r'IF NOT EXISTS ทำให้รันบอทซ้ำได้โดยไม่ error',
+        ),
+        ChoiceExercise(
+          prompt: r'หลังเพิ่มหรือแก้ข้อมูล ต้องเรียกอะไรจึงจะบันทึกจริง',
+          options: [
+            r'db.commit()',
+            r'db.save()',
+            r'db.print()',
+            r'ไม่ต้องทำอะไร',
+          ],
+          answer: 0,
+          explanation: r'ถ้าไม่ commit การเปลี่ยนแปลงจะหายเมื่อปิด',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงโค้ดเตรียมฐานข้อมูล',
+          lines: [
+            r'import sqlite3',
+            r'db = sqlite3.connect("bot.db")',
+            r'db.execute("CREATE TABLE IF NOT EXISTS s (id INTEGER PRIMARY KEY)")',
+            r'db.commit()',
+          ],
+          explanation: r'นำเข้า เปิดไฟล์ สร้างตาราง แล้วบันทึก',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-sqlite-safe',
+      title: 'บันทึกและอ่านอย่างปลอดภัย',
+      subtitle: 'พารามิเตอร์และ upsert',
+      icon: Icons.shield_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: r'วิธีใส่ค่าจากผู้ใช้ลงใน SQL แบบไหนปลอดภัย',
+          options: [
+            r'ใช้ ? แล้วส่งค่าแยก',
+            r'ต่อข้อความด้วย +',
+            r'ใช้ f-string',
+            r'พิมพ์ค่าลงไปตรง ๆ',
+          ],
+          answer: 0,
+          explanation: r'การต่อข้อความเปิดช่องให้คนแทรกคำสั่ง SQL เข้ามา (SQL injection)',
+        ),
+        FillExercise(
+          prompt: r'อ่านผลลัพธ์แถวเดียว',
+          code: r'row = db.execute("SELECT xp FROM scores WHERE user_id = ?", (uid,)).____()',
+          options: [r'fetchone', r'first', r'read', r'getrow'],
+          answer: r'fetchone',
+          explanation: r'ได้ tuple หรือ None ถ้าไม่พบ',
+        ),
+        ChoiceExercise(
+          prompt: r'ทำไม (uid,) ต้องมีจุลภาค',
+          options: [
+            r'เพื่อให้เป็น tuple ที่มีสมาชิกตัวเดียว',
+            r'เป็นการพิมพ์ผิด',
+            r'ทำให้เร็วขึ้น',
+            r'บังคับให้เป็นตัวเลข',
+          ],
+          answer: 0,
+          explanation: r'(uid) เป็นแค่วงเล็บครอบค่า แต่ (uid,) เป็น tuple',
+        ),
+        FillExercise(
+          prompt: r'เพิ่มแถวใหม่ ถ้ามีอยู่แล้วให้บวก XP',
+          code: r'INSERT INTO scores VALUES (?, 5) ON ____(user_id) DO UPDATE SET xp = xp + 5',
+          options: [r'CONFLICT', r'DUPLICATE', r'ERROR', r'EXISTS'],
+          answer: r'CONFLICT',
+          explanation: r'เรียกว่า upsert ทำได้ในคำสั่งเดียว',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงฟังก์ชันเพิ่ม XP',
+          lines: [
+            r'def add_xp(uid):',
+            r'    db.execute(',
+            r'        "INSERT INTO scores VALUES (?, 5) "',
+            r'        "ON CONFLICT(user_id) DO UPDATE SET xp = xp + 5",',
+            r'        (uid,))',
+            r'    db.commit()',
+          ],
+          explanation: r'ส่งค่าแยกด้วย ? แล้ว commit',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-async',
+      title: 'async และ await',
+      subtitle: 'ทำให้บอทไม่ค้าง',
+      icon: Icons.hourglass_top_rounded,
+      exercises: [
+        ChoiceExercise(
+          prompt: r'ถ้าใช้ time.sleep(10) ในคำสั่งของบอท จะเกิดอะไร',
+          options: [
+            r'บอททั้งตัวค้าง 10 วินาที',
+            r'เฉพาะคนที่สั่งต้องรอ',
+            r'ไม่มีผล',
+            r'บอทรีสตาร์ต',
+          ],
+          answer: 0,
+          explanation: r'time.sleep หยุดทุกอย่าง ต้องใช้ await asyncio.sleep',
+        ),
+        FillExercise(
+          prompt: r'รอแบบไม่ทำให้บอทค้าง',
+          code: r'await asyncio.____(10)',
+          options: [r'sleep', r'wait', r'pause', r'delay'],
+          answer: r'sleep',
+          explanation: r'ต้องมี await นำหน้าเสมอ',
+        ),
+        ChoiceExercise(
+          prompt: r'Discord ให้เวลาตอบ slash command ครั้งแรกประมาณเท่าไร',
+          options: [r'3 วินาที', r'30 วินาที', r'5 นาที', r'ไม่จำกัด'],
+          answer: 0,
+          explanation:
+              r'ถ้างานนานกว่านั้น ให้ defer ก่อน แล้วค่อยส่งคำตอบทีหลัง',
+        ),
+        FillExercise(
+          prompt: r'บอก Discord ว่ากำลังทำงานอยู่',
+          code: r'await interaction.response.____()',
+          options: [r'defer', r'wait', r'hold', r'typing'],
+          answer: r'defer',
+          explanation: r'หลัง defer ต้องส่งคำตอบด้วย interaction.followup.send',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงคำสั่งที่ใช้เวลานาน',
+          lines: [
+            r'@bot.tree.command()',
+            r'async def slow(interaction):',
+            r'    await interaction.response.defer()',
+            r'    await asyncio.sleep(10)',
+            r'    await interaction.followup.send("เสร็จแล้ว")',
+          ],
+          explanation: r'defer ก่อน ทำงาน แล้วส่งผลทาง followup',
+        ),
+      ],
+    ),
+    Lesson(
+      id: 'py-slash-pro',
+      title: 'Slash Command เชิงลึก',
+      subtitle: 'ตัวเลือก ชนิดข้อมูล สิทธิ์',
+      icon: Icons.tune_rounded,
+      exercises: [
+        FillExercise(
+          prompt: r'กำหนดชนิดของค่าที่รับให้ Discord ตรวจให้',
+          code: r'async def add(interaction, amount: ____):',
+          options: [r'int', r'str', r'number', r'any'],
+          answer: r'int',
+          explanation: r'ผู้ใช้จะกรอกได้เฉพาะจำนวนเต็ม',
+        ),
+        FillExercise(
+          prompt: r'จำกัดช่วงตัวเลข 1 ถึง 100',
+          code: r'amount: app_commands.____[int, 1, 100]',
+          options: [r'Range', r'Limit', r'Between', r'Clamp'],
+          answer: r'Range',
+          explanation: r'Discord จะไม่ให้ส่งค่านอกช่วง',
+        ),
+        ChoiceExercise(
+          prompt: r'อยากให้ผู้ใช้เลือกจากรายการที่กำหนดเท่านั้น ใช้อะไร',
+          options: [
+            r'@app_commands.choices',
+            r'print รายการ',
+            r'if อย่างเดียว',
+            r'@bot.event',
+          ],
+          answer: 0,
+          explanation: r'ตัวเลือกจะขึ้นเป็นรายการให้กดใน Discord',
+        ),
+        ChoiceExercise(
+          prompt: r'หลังเพิ่ม slash command ใหม่ ต้องทำอะไรให้ Discord เห็น',
+          options: [
+            r'sync ด้วย bot.tree.sync()',
+            r'เปลี่ยน token',
+            r'ลบบอทแล้วเชิญใหม่ทุกครั้ง',
+            r'ไม่ต้องทำอะไร',
+          ],
+          answer: 0,
+          explanation: r'sync เมื่อคำสั่งเปลี่ยน ไม่ต้องทุกครั้งที่ on_ready เพราะ Discord จำกัดจำนวนครั้ง',
+        ),
+        ArrangeExercise(
+          prompt: r'เรียงคำสั่งที่จำกัดเฉพาะแอดมิน',
+          lines: [
+            r'@bot.tree.command()',
+            r'@app_commands.default_permissions(administrator=True)',
+            r'async def reset(interaction):',
+            r'    await interaction.response.send_message("รีเซ็ตแล้ว", ephemeral=True)',
+          ],
+          explanation: r'default_permissions ซ่อนคำสั่งจากคนที่ไม่มีสิทธิ์ (แอดมินเซิร์ฟเวอร์ปรับได้)',
+        ),
+      ],
+    ),
   ],
 );
 

@@ -95,7 +95,7 @@ class _ApiPageState extends State<ApiPage> {
                 Card(
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: AppColors.purple,
+                      backgroundColor: AppColors.accent,
                       foregroundColor: Colors.white,
                       child: Text('${i + 1}'),
                     ),

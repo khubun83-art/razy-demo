@@ -232,7 +232,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: CircleAvatar(
                         radius: 28,
                         backgroundColor: a.id == progress.avatar
-                            ? AppColors.purple
+                            ? AppColors.accent
                             : context.colors.surfaceHigh,
                         child: Text(
                           a.emoji,
@@ -483,9 +483,6 @@ class _ProfilePageState extends State<ProfilePage> {
                   end: Alignment.bottomRight,
                 ),
           borderRadius: BorderRadius.circular(24),
-          boxShadow: const [
-            BoxShadow(color: Color(0xFF2E2A8A), offset: Offset(0, 6)),
-          ],
         ),
         child: DefaultTextStyle.merge(
           style: const TextStyle(color: Colors.white),
@@ -509,7 +506,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                 name.characters.first.toUpperCase(),
                             style: const TextStyle(
                               fontSize: 30,
-                              color: AppColors.purpleDark,
+                              color: AppColors.accentDark,
                             ),
                           ),
                         ),

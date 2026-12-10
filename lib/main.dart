@@ -32,7 +32,7 @@ Future<void> _initializeFirebase() async {
   }
 }
 
-const _purple = AppColors.purple;
+const _accent = AppColors.accent;
 
 class MyApp extends StatefulWidget {
   const MyApp({super.key, required this.firebaseReady});
@@ -68,17 +68,25 @@ class _MyAppState extends State<MyApp> {
         scrolledUnderElevation: 0,
         systemOverlayStyle: _systemBars(brightness),
       ),
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: _purple,
-        brightness: brightness,
-        surface: colors.background,
-        onSurface: colors.text,
-      ),
+      colorScheme:
+          ColorScheme.fromSeed(
+            seedColor: _accent,
+            brightness: brightness,
+            surface: colors.background,
+            onSurface: colors.text,
+          ).copyWith(
+            primary: AppColors.accent,
+            onPrimary: Colors.white,
+            secondaryContainer: colors.surfaceHigh,
+            onSecondaryContainer: colors.text,
+          ),
       cardTheme: CardThemeData(
         color: colors.surface,
-        elevation: 6,
-        shadowColor: colors.shadow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.outline),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

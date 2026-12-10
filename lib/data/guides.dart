@@ -511,6 +511,135 @@ async def guess(ctx, number: int):
       ],
     ),
   ],
+  'py-sqlite': [
+    GuideSection(
+      r'ทำไมต้องใช้ฐานข้อมูล',
+      r'ไฟล์ JSON ต้องอ่านและเขียนใหม่ทั้งไฟล์ทุกครั้ง ถ้าบอทปิดกลางคันไฟล์อาจเสีย SQLite เป็นฐานข้อมูลในไฟล์เดียว มากับ Python ไม่ต้องติดตั้ง',
+      r'''import sqlite3
+
+db = sqlite3.connect("bot.db")''',
+      [
+        (r'sqlite3', r'โมดูลมาตรฐานของ Python'),
+        (r'connect', r'เปิดไฟล์ ถ้าไม่มีจะสร้างให้'),
+      ],
+    ),
+    GuideSection(
+      r'ตาราง แถว คอลัมน์',
+      r'ตารางเหมือนสเปรดชีต: คอลัมน์คือชนิดข้อมูล แถวคือหนึ่งคน PRIMARY KEY คือคอลัมน์ที่ห้ามซ้ำ ใช้รหัสสมาชิกได้พอดี',
+      r'''db.execute("""
+CREATE TABLE IF NOT EXISTS scores (
+    user_id INTEGER PRIMARY KEY,
+    xp      INTEGER NOT NULL
+)""")
+db.commit()''',
+      [
+        (r'IF NOT EXISTS', r'ไม่สร้างซ้ำถ้ามีแล้ว'),
+        (r'PRIMARY KEY', r'ห้ามซ้ำ และค้นหาเร็ว'),
+        (r'commit', r'บันทึกการเปลี่ยนแปลงลงไฟล์'),
+      ],
+    ),
+  ],
+  'py-sqlite-safe': [
+    GuideSection(
+      r'ใช้ ? เสมอ',
+      r'ห้ามต่อข้อความจากผู้ใช้เข้าไปในคำสั่ง SQL ให้ใส่ ? แล้วส่งค่าเป็น tuple แยกต่างหาก',
+      r'''row = db.execute(
+    "SELECT xp FROM scores WHERE user_id = ?",
+    (uid,),
+).fetchone()
+xp = row[0] if row else 0''',
+      [
+        (r'?', r'ช่องรอใส่ค่าอย่างปลอดภัย'),
+        (r'(uid,)', r'tuple สมาชิกตัวเดียว'),
+        (r'fetchone', r'หนึ่งแถว หรือ None'),
+      ],
+    ),
+    GuideSection(
+      r'เพิ่มหรือแก้ในคำสั่งเดียว',
+      r'ON CONFLICT ทำงานเมื่อ user_id ซ้ำ จึงไม่ต้องเช็กก่อนว่ามีแถวอยู่ไหม',
+      r'''db.execute(
+    "INSERT INTO scores VALUES (?, 5) "
+    "ON CONFLICT(user_id) DO UPDATE SET xp = xp + 5",
+    (uid,),
+)
+db.commit()''',
+      [(r'ON CONFLICT', r'เมื่อคีย์ซ้ำ'), (r'DO UPDATE', r'แก้แถวเดิมแทน')],
+    ),
+    GuideSection(
+      r'จัดอันดับ',
+      r'ให้ฐานข้อมูลเรียงให้ ไม่ต้องดึงทุกแถวมาเรียงเอง',
+      r'''top = db.execute(
+    "SELECT user_id, xp FROM scores ORDER BY xp DESC LIMIT 5"
+).fetchall()''',
+      [
+        (r'ORDER BY xp DESC', r'เรียงจากมากไปน้อย'),
+        (r'LIMIT 5', r'เอาแค่ 5 อันดับ'),
+      ],
+    ),
+  ],
+  'py-async': [
+    GuideSection(
+      r'บอททำหลายอย่างสลับกัน',
+      r'บอทมีตัวทำงานเดียวที่สลับระหว่างงาน await คือจุดที่ยอมให้งานอื่นแทรกเข้ามาได้ ถ้าใช้คำสั่งที่หยุดจริง เช่น time.sleep ทุกคนต้องรอ',
+      r'''import asyncio
+
+@bot.command()
+async def remind(ctx):
+    await ctx.send("จะเตือนใน 10 วินาที")
+    await asyncio.sleep(10)
+    await ctx.send("ครบเวลาแล้ว")''',
+      [
+        (r'async def', r'ฟังก์ชันที่รอได้'),
+        (r'await', r'รอผล โดยให้งานอื่นทำต่อ'),
+        (r'asyncio.sleep', r'พักแบบไม่ทำให้บอทค้าง'),
+      ],
+    ),
+    GuideSection(
+      r'งานนานกับ slash command',
+      r'ต้องตอบ interaction ภายในประมาณ 3 วินาที ถ้าไม่ทันให้ defer ก่อน แล้วส่งผลภายหลังด้วย followup',
+      r'''@bot.tree.command()
+async def report(interaction):
+    await interaction.response.defer()
+    await asyncio.sleep(10)
+    await interaction.followup.send("รายงานเสร็จแล้ว")''',
+      [
+        (r'defer', r'ขอเวลา Discord จะขึ้นว่ากำลังคิด'),
+        (r'followup.send', r'ส่งคำตอบหลัง defer'),
+      ],
+    ),
+  ],
+  'py-slash-pro': [
+    GuideSection(
+      r'ให้ Discord ตรวจค่าให้',
+      r'ใส่ชนิดข้อมูลให้พารามิเตอร์ Discord จะแสดงช่องกรอกที่ตรงชนิดและกันค่าผิดตั้งแต่ต้น',
+      r'''from discord import app_commands
+
+@bot.tree.command(description="เพิ่มคะแนน")
+async def add(interaction, amount: app_commands.Range[int, 1, 100]):
+    await interaction.response.send_message(f"+{amount}")''',
+      [
+        (r'description', r'คำอธิบายที่ขึ้นใน Discord'),
+        (r'Range[int, 1, 100]', r'จำนวนเต็ม 1 ถึง 100 เท่านั้น'),
+      ],
+    ),
+    GuideSection(
+      r'ตัวเลือกและสิทธิ์',
+      r'choices ให้เลือกจากรายการ ส่วน default_permissions ซ่อนคำสั่งจากคนที่ไม่มีสิทธิ์ หลังแก้คำสั่งต้อง sync',
+      r'''@bot.tree.command()
+@app_commands.choices(color=[
+    app_commands.Choice(name="แดง", value="red"),
+    app_commands.Choice(name="เขียว", value="green"),
+])
+@app_commands.default_permissions(administrator=True)
+async def paint(interaction, color: app_commands.Choice[str]):
+    await interaction.response.send_message(color.name, ephemeral=True)''',
+      [
+        (r'Choice', r'ชื่อที่แสดง กับค่าที่โค้ดได้รับ'),
+        (r'default_permissions', r'ใครเห็นคำสั่งนี้'),
+        (r'ephemeral=True', r'เห็นเฉพาะคนที่สั่ง'),
+      ],
+    ),
+  ],
   'py-forms': [
     GuideSection(
       r'เมนูเลือก',

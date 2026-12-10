@@ -438,7 +438,7 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? AppColors.purpleDark : context.colors.surface,
+    color: selected ? AppColors.accentDark : context.colors.surface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
       side: BorderSide(

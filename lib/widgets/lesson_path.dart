@@ -174,31 +174,12 @@ class _Node extends StatelessWidget {
               width: 70,
               height: 66,
               decoration: BoxDecoration(
-                // A glossy dome: bright at the upper left.
-                gradient: RadialGradient(
-                  center: const Alignment(-.45, -.65),
-                  radius: 1.15,
-                  colors: [
-                    Color.lerp(fill, Colors.white, .42)!,
-                    fill,
-                    Color.lerp(fill, Colors.black, .14)!,
-                  ],
+                color: fill,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: stop.current ? colors.text : colors.background,
+                  width: 3,
                 ),
-                borderRadius: BorderRadius.circular(26),
-                border: stop.current
-                    ? Border.all(color: Colors.white, width: 3)
-                    : null,
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.darken(fill),
-                    offset: const Offset(0, 8),
-                  ),
-                  BoxShadow(
-                    color: colors.shadow,
-                    blurRadius: 18,
-                    offset: const Offset(0, 14),
-                  ),
-                ],
               ),
               child: Icon(
                 stop.done

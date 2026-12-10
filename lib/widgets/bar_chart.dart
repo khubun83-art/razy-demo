@@ -43,7 +43,7 @@ class BarChart extends StatelessWidget {
                           ? 2
                           : (height * values[i] / top).clamp(2, height),
                       decoration: const BoxDecoration(
-                        color: AppColors.purple,
+                        color: AppColors.accent,
                         borderRadius: BorderRadius.vertical(
                           top: Radius.circular(4),
                         ),

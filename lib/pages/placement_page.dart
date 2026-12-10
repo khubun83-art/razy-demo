@@ -170,7 +170,7 @@ class _PlacementPageState extends State<PlacementPage> {
         ),
       for (var i = 0; i < options.length; i++)
         Card(
-          color: _selected == i ? AppColors.purpleDark : null,
+          color: _selected == i ? AppColors.accentDark : null,
           child: ListTile(
             title: Text(
               options[i],
