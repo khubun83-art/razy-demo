@@ -10,7 +10,10 @@ import 'onboarding_page.dart';
 import 'placement_page.dart';
 
 class AppLoadingPage extends StatefulWidget {
-  const AppLoadingPage({super.key});
+  const AppLoadingPage({super.key, this.load});
+
+  /// Replaced in tests. Returns false if the progress could not be loaded.
+  final Future<bool> Function()? load;
 
   @override
   State<AppLoadingPage> createState() => _AppLoadingPageState();
@@ -47,18 +50,24 @@ class _AppLoadingPageState extends State<AppLoadingPage>
     }
   }
 
+  bool _failed = false;
+
   Future<void> _open() async {
+    if (_failed) setState(() => _failed = false);
     final pause = Future<void>.delayed(const Duration(milliseconds: 1200));
-    final loaded = await _loadProgress();
+    final loaded = await (widget.load ?? _loadProgress)();
     await pause;
     if (!mounted) return;
+    // Going on now would look like a brand new account, so ask first.
     if (!loaded) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('โหลดความคืบหน้าไม่ได้ ครั้งนี้จะไม่ถูกบันทึก'),
-        ),
-      );
+      setState(() => _failed = true);
+      return;
     }
+    _enter();
+  }
+
+  /// Goes on to the level check, the tour or the app.
+  void _enter() {
     final navigator = Navigator.of(context);
     // Drop the welcome and login pages, so tabs have no back arrow.
     void openApp() => navigator.pushAndRemoveUntil(
@@ -95,7 +104,41 @@ class _AppLoadingPageState extends State<AppLoadingPage>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => _failed ? _retry() : _skeleton();
+
+  Widget _retry() => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off_rounded, size: 56),
+              const SizedBox(height: 16),
+              const Text(
+                'โหลดความคืบหน้าไม่ได้',
+                style: TextStyle(fontSize: 20),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'ตรวจอินเทอร์เน็ตแล้วลองใหม่ ข้อมูลที่เคยบันทึกไว้ยังอยู่',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 22),
+              FilledButton(onPressed: _open, child: const Text('ลองใหม่')),
+              TextButton(
+                onPressed: _enter,
+                child: const Text('เข้าใช้โดยไม่บันทึก'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _skeleton() => Scaffold(
     body: SafeArea(
       child: AnimatedBuilder(
         animation: _pulse,

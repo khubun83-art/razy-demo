@@ -51,13 +51,17 @@ class RewardsPage extends StatelessWidget {
           style: const TextStyle(fontSize: 16),
         ),
         const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 2,
+        GridView(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            // Just tall enough for the badge and its text, which grows with
+            // the phone's text size.
+            mainAxisExtent: 104 + MediaQuery.textScalerOf(context).scale(72),
+          ),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: .9,
           children: [
             for (final a in achievements)
               Container(
@@ -84,6 +88,8 @@ class RewardsPage extends StatelessWidget {
                     Text(
                       a.hidden && !unlocked.contains(a.id) ? '???' : a.title,
                       textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       a.hidden && !unlocked.contains(a.id)
@@ -91,6 +97,7 @@ class RewardsPage extends StatelessWidget {
                           : a.description,
                       textAlign: TextAlign.center,
                       maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: context.colors.muted,
                         fontSize: 11,
