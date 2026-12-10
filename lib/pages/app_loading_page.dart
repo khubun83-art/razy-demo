@@ -39,15 +39,20 @@ class _AppLoadingPageState extends State<AppLoadingPage>
     if (Firebase.apps.isEmpty) return true;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return true;
-    try {
-      await ProgressScope.read(context)
-          .useStore(FirestoreProgressStore(user.uid))
-          .timeout(const Duration(seconds: 10));
-      return true;
-    } catch (error) {
-      debugPrint('Could not load progress: $error');
-      return false;
+    final progress = ProgressScope.read(context);
+    // Right after the phone starts the network can be slow, so try twice
+    // before bothering the learner.
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await progress
+            .useStore(FirestoreProgressStore(user.uid))
+            .timeout(const Duration(seconds: 15));
+        return true;
+      } catch (error) {
+        debugPrint('Could not load progress (try $attempt): $error');
+      }
     }
+    return false;
   }
 
   bool _failed = false;
