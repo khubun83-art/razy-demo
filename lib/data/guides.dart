@@ -989,4 +989,94 @@ await member.roles.remove(role);''',
       [(r'try', r'ลองทำ'), (r'catch', r'ทำเมื่อพัง')],
     ),
   ],
+  'js-sqlite': [
+    GuideSection(
+      r'เปิดฐานข้อมูล',
+      r'SQLite เก็บข้อมูลในไฟล์เดียว บอทปิดแล้วเปิดใหม่ข้อมูลยังอยู่ ติดตั้งด้วย npm install better-sqlite3',
+      r'''const Database = require("better-sqlite3");
+
+const db = new Database("bot.db");''',
+      [(r'require', r'นำเข้าไลบรารี'), (r'Database', r'เปิดหรือสร้างไฟล์')],
+    ),
+    GuideSection(
+      r'สร้างตาราง',
+      r'คอลัมน์คือชนิดข้อมูล แถวคือหนึ่งคน รหัสสมาชิกเก็บเป็น TEXT เพราะยาวเกินความแม่นยำของ Number',
+      r'''db.exec(`
+CREATE TABLE IF NOT EXISTS scores (
+  user_id TEXT PRIMARY KEY,
+  xp      INTEGER NOT NULL
+)`);''',
+      [(r'IF NOT EXISTS', r'ไม่สร้างซ้ำ'), (r'PRIMARY KEY', r'ห้ามซ้ำ')],
+    ),
+  ],
+  'js-sqlite-safe': [
+    GuideSection(
+      r'prepare และ ?',
+      r'ห้ามต่อข้อความจากผู้ใช้เข้าไปใน SQL ให้เตรียมคำสั่งด้วย prepare แล้วส่งค่าแยก',
+      r'''const row = db.prepare("SELECT xp FROM scores WHERE user_id = ?").get(id);
+const xp = row ? row.xp : 0;''',
+      [(r'?', r'ช่องรอใส่ค่า'), (r'get', r'หนึ่งแถว หรือ undefined')],
+    ),
+    GuideSection(
+      r'upsert และจัดอันดับ',
+      r'run ใช้แก้ข้อมูล all ใช้อ่านหลายแถว',
+      r'''db.prepare(`
+INSERT INTO scores VALUES (?, 5)
+ON CONFLICT(user_id) DO UPDATE SET xp = xp + 5`).run(id);
+
+const top = db.prepare("SELECT * FROM scores ORDER BY xp DESC LIMIT 5").all();''',
+      [(r'ON CONFLICT', r'เมื่อคีย์ซ้ำ'), (r'all', r'ได้เป็นอาร์เรย์')],
+    ),
+  ],
+  'js-async': [
+    GuideSection(
+      r'บอททำหลายอย่างสลับกัน',
+      r'await คือจุดที่ยอมให้งานอื่นแทรกเข้ามา งานคำนวณยาวที่ไม่มี await จะทำให้บอททั้งตัวค้าง',
+      r'''const { setTimeout: sleep } = require("node:timers/promises");
+
+async function remind(channel) {
+  await channel.send("จะเตือนใน 10 วินาที");
+  await sleep(10000);
+  await channel.send("ครบเวลาแล้ว");
+}''',
+      [(r'async', r'ฟังก์ชันที่รอได้'), (r'await sleep', r'พักโดยไม่ค้าง')],
+    ),
+    GuideSection(
+      r'งานนานกับ slash command',
+      r'ตอบ interaction ภายในประมาณ 3 วินาที ถ้าไม่ทันให้ deferReply ก่อน แล้ว editReply ภายหลัง',
+      r'''async function execute(interaction) {
+  await interaction.deferReply();
+  await sleep(10000);
+  await interaction.editReply("รายงานเสร็จแล้ว");
+}''',
+      [(r'deferReply', r'ขอเวลา'), (r'editReply', r'ใส่คำตอบจริง')],
+    ),
+  ],
+  'js-slash-pro': [
+    GuideSection(
+      r'ตัวเลือกที่ Discord ตรวจให้',
+      r'กำหนดชนิดและช่วงของค่า Discord จะกันค่าผิดตั้งแต่ตอนพิมพ์',
+      r'''const { SlashCommandBuilder } = require("discord.js");
+
+const command = new SlashCommandBuilder()
+  .setName("add")
+  .setDescription("เพิ่มคะแนน")
+  .addIntegerOption((o) => o.setName("amount").setDescription("จำนวน")
+    .setMinValue(1).setMaxValue(100).setRequired(true));''',
+      [(r'addIntegerOption', r'ช่องจำนวนเต็ม'), (r'setRequired', r'ต้องกรอก')],
+    ),
+    GuideSection(
+      r'อ่านค่า สิทธิ์ และตอบแบบส่วนตัว',
+      r'setDefaultMemberPermissions ซ่อนคำสั่งจากคนที่ไม่มีสิทธิ์ หลังแก้คำสั่งต้อง deploy ใหม่',
+      r'''const { PermissionFlagsBits, MessageFlags } = require("discord.js");
+
+command.setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
+
+async function execute(interaction) {
+  const amount = interaction.options.getInteger("amount");
+  await interaction.reply({ content: `+${amount}`, flags: MessageFlags.Ephemeral });
+}''',
+      [(r'getInteger', r'อ่านค่าที่กรอก'), (r'Ephemeral', r'เห็นคนเดียว')],
+    ),
+  ],
 };
