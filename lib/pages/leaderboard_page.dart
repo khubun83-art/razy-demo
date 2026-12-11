@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/avatars.dart';
+import '../data/lang.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 
@@ -37,7 +38,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('อันดับผู้เรียน')),
+    appBar: AppBar(title: Text(tr(context, 'อันดับผู้เรียน', 'Ranking'))),
     body: FutureBuilder<List<Rank>>(
       future: _ranks,
       builder: (context, snapshot) {
@@ -49,12 +50,18 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('โหลดอันดับไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'),
+                Text(
+                  tr(
+                    context,
+                    'โหลดอันดับไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่',
+                    'Could not load. Check your internet',
+                  ),
+                ),
                 TextButton(
                   onPressed: () => setState(() {
                     _ranks = widget.load();
                   }),
-                  child: const Text('ลองใหม่'),
+                  child: Text(tr(context, 'ลองใหม่', 'Try again')),
                 ),
               ],
             ),
@@ -66,8 +73,12 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
           children: [
             for (var i = 0; i < ranks.length; i++) _row(i, ranks[i]),
             if (ranks.every((r) => r.id != widget.myId))
-              const Text(
-                'คุณยังไม่ติด 50 อันดับแรก',
+              Text(
+                tr(
+                  context,
+                  'คุณยังไม่ติด 50 อันดับแรก',
+                  'You are not in the top 50 yet',
+                ),
                 textAlign: TextAlign.center,
               ),
           ],
@@ -78,8 +89,11 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
 
   Widget _row(int index, Rank rank) {
     final me = rank.id == widget.myId;
-    final name = rank.name.isEmpty ? 'ผู้เรียน' : rank.name;
-    final level = 'เลเวล ${rank.xp ~/ LearnerProgress.xpPerLevel + 1}';
+    final name = rank.name.isEmpty
+        ? tr(context, 'ผู้เรียน', 'Learner')
+        : rank.name;
+    final number = rank.xp ~/ LearnerProgress.xpPerLevel + 1;
+    final level = tr(context, 'เลเวล $number', 'Level $number');
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: cardDecoration(context, border: me ? AppColors.accent : null),
@@ -105,7 +119,7 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
             ],
           ),
           title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text(me ? '$level • คุณ' : level),
+          subtitle: Text(me ? '$level • ${tr(context, 'คุณ', 'you')}' : level),
           trailing: Text('${rank.xp} XP'),
         ),
       ),

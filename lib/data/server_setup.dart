@@ -45,7 +45,33 @@ class ServerSetup {
     this.commandOnly = false,
     this.readOnlyRooms = const [],
     this.faq = const {},
+    this.register = false,
+    this.registerRole = 'สมาชิก',
+    this.registerQuestions = const [],
   });
+
+  /// `/register` asks the questions, then gives the role.
+  final bool register;
+  final String registerRole;
+  final List<String> registerQuestions;
+
+  /// The roles, with the one `/register` gives added or given its questions.
+  List<RoleRule> get allRoles {
+    final name = registerRole.trim();
+    if (!register || name.isEmpty) return roles;
+    final old = roles.where((r) => r.name == name).firstOrNull;
+    final rule = RoleRule(
+      name,
+      questions: registerQuestions.isEmpty
+          ? old?.questions ?? const []
+          : registerQuestions,
+      keys: old?.keys ?? const [],
+    ).limited;
+    return [
+      for (final r in roles) r.name == name ? rule : r,
+      if (old == null) rule,
+    ];
+  }
 
   /// Chat typed in the command room is removed; slash commands still work.
   final bool commandOnly;
@@ -120,6 +146,9 @@ class ServerSetup {
     'commandOnly': commandOnly,
     'readOnlyRooms': readOnlyRooms,
     'faq': faq,
+    'register': register,
+    'registerRole': registerRole,
+    'registerQuestions': registerQuestions,
   });
 
   /// Reads [encode] back; anything unreadable gives the defaults.
@@ -161,6 +190,9 @@ class ServerSetup {
         bans: map['bans'] == true,
         commandOnly: map['commandOnly'] == true,
         readOnlyRooms: list(map['readOnlyRooms'], 10),
+        register: map['register'] == true,
+        registerRole: map['registerRole'] as String? ?? '',
+        registerQuestions: list(map['registerQuestions'], 5),
         faq: {
           // Discord allows 25 choices of up to 100 characters.
           for (final e in ((map['faq'] as Map?) ?? const {}).entries.take(25))
@@ -182,7 +214,8 @@ class ServerSetup {
     '/info — ข้อมูลเซิร์ฟเวอร์',
     '/setup — สร้างห้องและแผงรับยศ (แอดมิน)',
     if (clear) '/clear — ลบข้อความล่าสุด (แอดมิน)',
-    if (roles.isNotEmpty) '/getrole — รับยศ',
+    if (allRoles.isNotEmpty) '/getrole — รับยศ',
+    if (register && registerRole.trim().isNotEmpty) '/register — สมัครสมาชิก',
     if (bans) '/ban /kick /mute — ลงโทษสมาชิก (ผู้มีสิทธิ์)',
     if (ticket) '/ticket — เปิดห้องส่วนตัวคุยกับผู้ดูแล',
     if (faq.isNotEmpty) '/faq — คำตอบของปัญหาที่เจอบ่อย',
@@ -210,14 +243,14 @@ class ServerSetup {
       .replaceAll(RegExp(r'\s+'), '-');
 
   List<String> get imports => [
-    if (roles.any((r) => r.keys.isNotEmpty)) 'hashlib',
+    if (allRoles.any((r) => r.keys.isNotEmpty)) 'hashlib',
     if (moderates) 'time',
     if (moderates || bans) 'datetime',
   ];
 
   /// Keeps buttons working after the bot restarts.
   List<String> get onReady => [
-    if (buttons && roles.isNotEmpty) 'client.add_view(RolePanel())',
+    if (buttons && allRoles.isNotEmpty) 'client.add_view(RolePanel())',
     if (ticket) 'client.add_view(CloseTicket())',
   ];
 
@@ -237,6 +270,8 @@ class ServerSetup {
     String py(bool b) => b ? 'True' : 'False';
     final cmd = _room(commandRoom), panel = _room(roleRoom);
     final lines = <String>['', '', 'COMMAND_ROOM = ${q(cmd)}'];
+    // From here on, the registration role counts too.
+    final roles = allRoles;
     if (roles.isNotEmpty) {
       lines.addAll([
         'ROLE_ROOM = ${q(panel)}',
@@ -308,6 +343,22 @@ class ServerSetup {
         '@discord.app_commands.guild_only()',
         'async def get_role(interaction: discord.Interaction, role: discord.app_commands.Choice[str]):',
         '    await pick_role(interaction, role.value)',
+        if (register && registerRole.trim().isNotEmpty) ...[
+          '',
+          '',
+          'REGISTER_ROLE = ${q(registerRole.trim())}',
+          '',
+          '',
+          '@tree.command(name="register", description="สมัครสมาชิก")',
+          '@discord.app_commands.guild_only()',
+          'async def register_command(interaction: discord.Interaction):',
+          '    rule = RULES[REGISTER_ROLE]',
+          '    if rule["ask"] or rule["keys"]:',
+          '        await interaction.response.send_modal(RoleForm(REGISTER_ROLE))',
+          '        return',
+          '    await interaction.response.defer(ephemeral=True)',
+          '    await interaction.followup.send(await change_role(interaction.guild, interaction.user, REGISTER_ROLE, False), ephemeral=True)',
+        ],
       ]);
       if (buttons) {
         lines.addAll([

@@ -730,7 +730,11 @@ String generatePython(List<TriggerBlock> blocks) {
   final slashes = _slashGroups(used);
   // /setup brings its own versions of these commands.
   if (setup != null) {
-    slashes.removeWhere((name, _) => ServerSetup.commands.contains(name));
+    slashes.removeWhere(
+      (name, _) =>
+          ServerSetup.commands.contains(name) ||
+          (name == 'register' && setup.register),
+    );
   }
   final hasTree = slashes.isNotEmpty || setup != null;
   final joins = used.where((b) => b.type == TriggerType.join).toList();

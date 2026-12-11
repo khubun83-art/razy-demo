@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
 import '../data/key_hash.dart';
+import '../data/en_ui.dart';
 import '../data/lang.dart';
+import '../data/support_server.dart';
+import '../data/templates.dart';
 import '../data/server_setup.dart';
 import '../state/community.dart';
 import '../state/progress.dart';
@@ -72,6 +75,22 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
   bool _quiet = true;
   String _welcomeRoom = 'welcome';
   bool _busy = false;
+  bool _register = false;
+
+  /// Null means a role typed in by hand.
+  String? _registerPick = 'สมาชิก';
+  String _registerOwn = '';
+  String _registerAsk = 'ชื่อเล่น';
+  bool _commandOnly = false;
+  bool _readOnly = false;
+  String _readOnlyRooms = 'ประกาศ, กติกา';
+  bool _faq = false;
+  String _faqText = [
+    for (final e in supportSetup.faq.entries) '${e.key}=${e.value}',
+  ].join('\n');
+
+  /// Templates whose commands are added to this bot.
+  final _extra = <String>{};
   String _commandRoom = 'bot-commands';
   String _roleRoom = 'รับยศ';
   String _spamLimit = '5';
@@ -126,6 +145,15 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
     setState(() => _busy = false);
     if (missing.isNotEmpty) return _say('ตั้งรหัสให้ยศ $missing ก่อน');
 
+    List<String> split(String text) => [
+      for (final w in text.split(','))
+        if (w.trim().isNotEmpty) w.trim(),
+    ];
+    final registerRole = (_registerPick ?? _registerOwn).trim();
+    if (_register && registerRole.isEmpty) {
+      return _say('ใส่ชื่อยศของ /register ก่อน');
+    }
+
     // Reading it back applies Discord's limits.
     final setup = ServerSetup.decode(
       ServerSetup(
@@ -148,6 +176,19 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
         blockLinks: _links,
         timeout: _timeout,
         bans: _bans,
+        register: _register,
+        registerRole: registerRole,
+        registerQuestions: split(_registerAsk),
+        commandOnly: _commandOn && _commandOnly,
+        readOnlyRooms: _readOnly ? split(_readOnlyRooms) : const [],
+        faq: {
+          if (_faq)
+            for (final line in _faqText.split('\n'))
+              if (line.indexOf('=') > 0 && !line.trim().endsWith('='))
+                line.substring(0, line.indexOf('=')).trim(): line
+                    .substring(line.indexOf('=') + 1)
+                    .trim(),
+        },
         welcomeRoom: _welcome ? _welcomeRoom : '',
         quietGeneral: _welcome && _quiet,
       ).encode(),
@@ -158,6 +199,11 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
         value: '/setup',
         actions: [ActionBlock(ActionType.serverSetup, setup.encode())],
       ),
+      if (_extra.isNotEmpty)
+        ...combineTemplates(
+          botTemplates.where((t) => _extra.contains(t.title)),
+          const {},
+        ),
     ];
     if (!progress.saveProject(
       widget.care ? 'บอทดูแลห้อง' : 'ตั้งเซิร์ฟเวอร์',
@@ -427,6 +473,87 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
               _bans,
               (v) => _bans = v,
             ),
+            _title(tr(context, 'สมัครสมาชิก', 'Registration')),
+            _switch(
+              '/register',
+              'ถามคำถามในหน้าต่าง แล้วให้ยศ',
+              _register,
+              (v) => _register = v,
+            ),
+            if (_register) ...[
+              DropdownButtonFormField<String?>(
+                initialValue: _registerPick,
+                decoration: const InputDecoration(labelText: 'ให้ยศไหน'),
+                items: [
+                  for (final name in {
+                    'สมาชิก',
+                    for (final r in _roles)
+                      if (r.name.text.trim().isNotEmpty) r.name.text.trim(),
+                  })
+                    DropdownMenuItem(value: name, child: Text(name)),
+                  const DropdownMenuItem(value: null, child: Text('กำหนดเอง')),
+                ],
+                onChanged: (v) => setState(() => _registerPick = v),
+              ),
+              if (_registerPick == null)
+                _field(
+                  'register-role',
+                  'ชื่อยศใหม่',
+                  _registerOwn,
+                  (v) => _registerOwn = v,
+                ),
+              _field(
+                'register-ask',
+                'คำถาม คั่นด้วย , (เว้นว่าง = ไม่ถาม)',
+                _registerAsk,
+                (v) => _registerAsk = v,
+              ),
+            ],
+            _title(tr(context, 'ห้องและคำตอบ', 'Rooms and answers')),
+            if (_commandOn)
+              _switch(
+                'ห้องคำสั่ง พิมพ์ได้แค่ /',
+                'ข้อความคุยในห้องนั้นจะถูกลบ',
+                _commandOnly,
+                (v) => _commandOnly = v,
+              ),
+            _switch(
+              'ห้องอ่านอย่างเดียว',
+              'เฉพาะแอดมินพิมพ์ได้',
+              _readOnly,
+              (v) => _readOnly = v,
+            ),
+            if (_readOnly)
+              _field(
+                'readonly-rooms',
+                'ชื่อห้อง คั่นด้วย ,',
+                _readOnlyRooms,
+                (v) => _readOnlyRooms = v,
+              ),
+            _switch(
+              '/faq ตอบคำถามปัญหา',
+              'บรรทัดละข้อ เขียนแบบ ปัญหา=คำตอบ',
+              _faq,
+              (v) => _faq = v,
+            ),
+            if (_faq)
+              TextFormField(
+                key: const ValueKey('faq-text'),
+                initialValue: _faqText,
+                onChanged: (v) => _faqText = v,
+                minLines: 4,
+                maxLines: 10,
+              ),
+            _title(tr(context, 'เพิ่มจากเทมเพลต', 'Add from templates')),
+            for (final template in botTemplates.where((t) => !t.adminOnly))
+              _switch(
+                trData(context, template.title),
+                trData(context, template.text),
+                _extra.contains(template.title),
+                (v) => v
+                    ? _extra.add(template.title)
+                    : _extra.remove(template.title),
+              ),
             const SizedBox(height: 16),
             PrimaryButton(
               label: tr(context, 'สร้างและไปรันบอท', 'Create and run'),

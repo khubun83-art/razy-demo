@@ -206,12 +206,16 @@ class LearnerProgress extends ChangeNotifier {
   /// Chosen on this device before the account loaded; it wins over the save.
   String? _picked;
 
+  /// Saves the pick on this phone, so a restart still shows it.
+  void Function(String code)? rememberLanguage;
+
   /// `th` or `en`, for the app's own labels.
   String get language => _language;
 
   void setLanguage(String code) {
     final next = code == 'en' ? 'en' : 'th';
     _picked = next;
+    rememberLanguage?.call(next);
     if (_language == next) return;
     _language = next;
     _changed();
@@ -609,9 +613,9 @@ class LearnerProgress extends ChangeNotifier {
 
   /// Forgets the learner on this device. Their saved progress is kept.
   void signOut() {
-    _picked = null;
     _store = MemoryProgressStore();
     _clearMemory();
+    _language = _picked ?? 'th';
     notifyListeners();
   }
 

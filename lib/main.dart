@@ -10,6 +10,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import 'pages/app_loading_page.dart';
 import 'pages/login_page.dart';
+import 'state/device_language.dart';
 import 'state/progress.dart';
 import 'theme.dart';
 import 'widgets/primary_button.dart';
@@ -47,6 +48,12 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   final _progress = LearnerProgress();
+
+  @override
+  void initState() {
+    super.initState();
+    useDeviceLanguage(_progress);
+  }
 
   @override
   void dispose() {
@@ -217,6 +224,9 @@ class WelcomePage extends StatelessWidget {
                       label: tr(context, 'เริ่มเลย', 'Get started'),
                       onPressed: () async {
                         final navigator = Navigator.of(context);
+                        // What this screen shows is what the app uses.
+                        final progress = ProgressScope.read(context);
+                        progress.setLanguage(progress.language);
                         await firebaseReady;
                         // A learner who is still signed in skips the login page.
                         final signedIn =
