@@ -20,6 +20,7 @@ import '../data/lang.dart';
 import '../state/raffle.dart';
 import 'about_page.dart';
 import 'redeem_page.dart';
+import 'satisfaction_page.dart';
 import '../state/progress.dart';
 import '../state/bot_token.dart';
 import '../state/community.dart';
@@ -363,6 +364,14 @@ class _ProfilePageState extends State<ProfilePage> {
                   RedeemPage(store: FirestoreRaffle(), uid: user.uid),
                 ),
               ),
+            ),
+          if (user != null)
+            _setting(
+              Icons.rate_review_rounded,
+              tr(context, 'แบบประเมินความพึงพอใจ', 'Satisfaction form'),
+              () =>
+                  Navigator.of(context)
+                      .push(SmoothPageRoute(SatisfactionPage(uid: user.uid))),
             ),
           _setting(
             Icons.qr_code_rounded,

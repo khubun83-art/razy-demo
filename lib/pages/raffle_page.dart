@@ -45,6 +45,8 @@ class _RafflePageState extends State<RafflePage> {
   String _cost = '30';
   String _choices = '';
   String _reward = '';
+  bool _money = true;
+  bool _needSurvey = true;
   String _news = '';
 
   @override
@@ -124,14 +126,12 @@ class _RafflePageState extends State<RafflePage> {
   }
 
   Future<void> _spin(Raffle raffle) async {
-    final reward = _reward.trim();
-    if (reward.isEmpty) return _say('ใส่ของรางวัลก่อน');
     if (_busy) return;
     final entries = _entries;
     final index = Random.secure().nextInt(entries.length);
     await _do(() async {
       // Saved first, so closing the page never loses the result.
-      await widget.store.draw(raffle, entries[index], reward);
+      await widget.store.draw(raffle, entries[index]);
       if (mounted) setState(() => _winner = index);
     });
   }
@@ -140,7 +140,11 @@ class _RafflePageState extends State<RafflePage> {
     final reward = _reward.trim();
     if (reward.isEmpty) return _say('ใส่ของรางวัลก่อน');
     var code = '';
-    if (!await _do(() async => code = await widget.store.createCode(reward))) {
+    if (!await _do(
+      () async => code = await widget.store.createCode(
+        Prize(reward, money: _money, needSurvey: _needSurvey),
+      ),
+    )) {
       return;
     }
     await Clipboard.setData(ClipboardData(text: code));
@@ -258,28 +262,17 @@ class _RafflePageState extends State<RafflePage> {
             subtitle: e.choice.isEmpty ? null : Text('อยากได้ ${e.choice}'),
           ),
       ],
-      TextFormField(
-        key: const ValueKey('raffle-reward'),
-        onChanged: (v) => _reward = v,
-        decoration: const InputDecoration(
-          labelText: 'ของรางวัล (ลิงก์อั่งเปา หรือข้อความ)',
-        ),
-      ),
       const SizedBox(height: 8),
       if (raffle != null && !raffle.drawn && _entries.isNotEmpty)
         PrimaryButton(
           label: 'หมุนวงล้อ',
           onPressed: _busy ? null : () => _spin(raffle),
         ),
-      TextButton(
-        onPressed: _makeCode,
-        child: const Text('สร้างโค้ดรางวัลแจกเอง'),
-      ),
       const Divider(height: 32),
       TextFormField(
         initialValue: _title,
         onChanged: (v) => _title = v,
-        decoration: const InputDecoration(labelText: 'ชื่อกิจกรรมรอบใหม่'),
+        decoration: const InputDecoration(labelText: 'ชื่อรางวัลรอบใหม่'),
       ),
       TextFormField(
         initialValue: _cost,
@@ -293,20 +286,51 @@ class _RafflePageState extends State<RafflePage> {
           labelText: 'ตัวเลือกรางวัล คั่นด้วย , (ไม่ใส่ก็ได้)',
         ),
       ),
-      const SizedBox(height: 8),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('รางวัลเป็นเงิน'),
+        subtitle: const Text('ผู้ชนะกรอกเบอร์ TrueMoney ให้โอน'),
+        value: _money,
+        onChanged: (v) => setState(() => _money = v),
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('ต้องตอบแบบประเมินก่อนรับ'),
+        value: _needSurvey,
+        onChanged: (v) => setState(() => _needSurvey = v),
+      ),
       OutlinedButton(
         onPressed: () => _do(() async {
           await widget.store.start(
-            _title.trim(),
-            max(0, int.tryParse(_cost.trim()) ?? 30),
-            [
-              for (final c in _choices.split(','))
-                if (c.trim().isNotEmpty) c.trim(),
-            ],
+            Raffle(
+              round: 0,
+              title: _title.trim(),
+              drawn: false,
+              cost: max(0, int.tryParse(_cost.trim()) ?? 30),
+              choices: [
+                for (final c in _choices.split(','))
+                  if (c.trim().isNotEmpty) c.trim(),
+              ],
+              money: _money,
+              needSurvey: _needSurvey,
+            ),
           );
           if (mounted) setState(() => _winner = null);
         }),
         child: const Text('เปิดกิจกรรมรอบใหม่'),
+      ),
+      const Divider(height: 32),
+      TextFormField(
+        key: const ValueKey('raffle-reward'),
+        onChanged: (v) => _reward = v,
+        decoration: const InputDecoration(
+          labelText: 'แจกเองด้วยโค้ด: ชื่อรางวัล',
+          helperText: 'ใช้สวิตช์เงินและแบบประเมินด้านบน',
+        ),
+      ),
+      OutlinedButton(
+        onPressed: _makeCode,
+        child: const Text('สร้างโค้ดรางวัล'),
       ),
       const Divider(height: 32),
       TextFormField(

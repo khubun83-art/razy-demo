@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../data/lang.dart';
+import '../state/app_config.dart';
 import '../state/raffle.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/smooth_page_route.dart';
+import 'about_page.dart';
+import 'satisfaction_page.dart';
 
-/// Type a prize code to see what you won.
+/// Type a prize code, meet its condition, then take the prize.
 class RedeemPage extends StatefulWidget {
   const RedeemPage({
     super.key,
@@ -24,11 +27,13 @@ class RedeemPage extends StatefulWidget {
 
 class _RedeemPageState extends State<RedeemPage> {
   late String _code = widget.code;
-  String? _reward;
+  PrizeCode? _found;
+  bool _surveyed = false;
+  String _phone = '';
   String _message = '';
   bool _busy = false;
 
-  Future<void> _redeem() async {
+  Future<void> _check() async {
     final code = _code.trim().toUpperCase();
     // A slash would point somewhere else in the database.
     if (!RegExp(r'^[A-Z0-9]{6,20}$').hasMatch(code)) {
@@ -36,20 +41,101 @@ class _RedeemPageState extends State<RedeemPage> {
       return;
     }
     setState(() => _busy = true);
-    String? reward;
+    PrizeCode? found;
+    var surveyed = false;
     var message = '';
     try {
-      reward = await widget.store.redeem(code, widget.uid);
-      if (reward == null) message = 'ไม่มีโค้ดนี้ หรือมีคนใช้ไปแล้ว';
+      found = await widget.store.lookup(code, widget.uid);
+      if (found == null) {
+        message = 'ไม่มีโค้ดนี้ หรือมีคนใช้ไปแล้ว';
+      } else if (found.prize.needSurvey) {
+        surveyed = await widget.store.surveyed(widget.uid);
+      }
     } catch (_) {
       message = 'ตรวจไม่ได้ ลองใหม่อีกครั้ง';
     }
     if (!mounted) return;
     setState(() {
-      _reward = reward;
+      _found = found;
+      _surveyed = surveyed;
       _message = message;
       _busy = false;
     });
+  }
+
+  Future<void> _claim(PrizeCode found) async {
+    if (found.prize.money && !validPhone(_phone)) {
+      setState(() => _message = 'ใส่เบอร์ TrueMoney Wallet 10 หลัก');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await widget.store.claim(
+        found.code,
+        widget.uid,
+        found.prize.money ? _phone : '',
+      );
+      await _check();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _message = 'รับไม่สำเร็จ ลองใหม่อีกครั้ง';
+      });
+    }
+  }
+
+  Future<void> _survey() async {
+    await Navigator.of(context)
+        .push(SmoothPageRoute(SatisfactionPage(uid: widget.uid)));
+    if (mounted) await _check();
+  }
+
+  List<Widget> _prize(PrizeCode found) {
+    final prize = found.prize;
+    final contact =
+        'แจ้งที่ห้อง support ใน Discord หรืออีเมล ${appConfig.email}';
+    return [
+      Text(prize.title, style: const TextStyle(fontSize: 20)),
+      const SizedBox(height: 12),
+      if (found.claimedBy == widget.uid) ...[
+        Text(
+          found.paid
+              ? 'ส่งรางวัลให้แล้ว'
+              : prize.money
+              ? 'จะโอนเข้า TrueMoney ${found.phone} ภายใน 24 ชั่วโมง\n'
+                    'ถ้าไม่ได้รับ $contact'
+              : 'รับสิทธิ์แล้ว ผู้ดูแลจะติดต่อให้\nสอบถาม $contact',
+        ),
+        TextButton(
+          onPressed: () =>
+              Navigator.of(context).push(SmoothPageRoute(const AboutPage())),
+          child: const Text('ช่องทางติดต่อ'),
+        ),
+      ] else if (prize.needSurvey && !_surveyed) ...[
+        const Text('ก่อนรับรางวัล กรุณาตอบแบบประเมินความพึงพอใจ'),
+        const SizedBox(height: 8),
+        PrimaryButton(label: 'ตอบแบบประเมิน', onPressed: _survey),
+      ] else ...[
+        if (prize.money) ...[
+          const Text('รับผ่าน TrueMoney Wallet'),
+          TextFormField(
+            key: const ValueKey('redeem-phone'),
+            keyboardType: TextInputType.phone,
+            onChanged: (v) => _phone = v.trim(),
+            decoration: const InputDecoration(
+              labelText: 'เบอร์โทรของ TrueMoney',
+              helperText: 'ผู้ดูแลเห็นเบอร์นี้เพื่อโอนเงินเท่านั้น',
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        PrimaryButton(
+          label: 'ยืนยันรับรางวัล',
+          onPressed: _busy ? null : () => _claim(found),
+        ),
+      ],
+    ];
   }
 
   @override
@@ -68,21 +154,13 @@ class _RedeemPageState extends State<RedeemPage> {
             ),
           ),
           const SizedBox(height: 12),
-          PrimaryButton(
-            label: tr(context, 'รับรางวัล', 'Redeem'),
-            onPressed: _busy ? null : _redeem,
+          OutlinedButton(
+            onPressed: _busy ? null : _check,
+            child: Text(tr(context, 'ตรวจโค้ด', 'Check code')),
           ),
           const SizedBox(height: 16),
           Text(_message),
-          if (_reward != null) ...[
-            const Text('รางวัลของคุณ', style: TextStyle(fontSize: 18)),
-            SelectableText(_reward!),
-            TextButton.icon(
-              icon: const Icon(Icons.copy_rounded),
-              label: const Text('คัดลอก'),
-              onPressed: () => Clipboard.setData(ClipboardData(text: _reward!)),
-            ),
-          ],
+          if (_found != null) ..._prize(_found!),
         ],
       ),
     ),

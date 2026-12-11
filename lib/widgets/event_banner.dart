@@ -29,8 +29,6 @@ class _EventBannerState extends State<EventBanner>
   );
   String _text = '';
 
-  /// The open event's name, when there is no written announcement.
-  String _event = '';
   RaffleStore? _store;
 
   @override
@@ -51,17 +49,11 @@ class _EventBannerState extends State<EventBanner>
     } catch (_) {
       // Rules not published yet.
     }
-    try {
-      final raffle = await store.current();
-      if (text.isEmpty && raffle != null && !raffle.drawn) {
-        _event = raffle.title;
-      }
-    } catch (_) {
-      // Offline.
-    }
-    if (!mounted || (text.isEmpty && _event.isEmpty)) return;
+    if (!mounted) return;
     setState(() => _text = text);
-    if (!MediaQuery.disableAnimationsOf(context)) _move.repeat();
+    if (text.isNotEmpty && !MediaQuery.disableAnimationsOf(context)) {
+      _move.repeat();
+    }
   }
 
   void _openEvent() {
@@ -91,14 +83,11 @@ class _EventBannerState extends State<EventBanner>
   Widget build(BuildContext context) {
     // Rebuilds when the learner's account changes.
     ProgressScope.of(context);
-    if (_text.isEmpty && _event.isEmpty) return const SizedBox.shrink();
+    if (_store == null) return const SizedBox.shrink();
+    // Only what the admin wrote is announced.
     final shown = _text.isNotEmpty
         ? _text
-        : tr(
-            context,
-            'มีกิจกรรม: $_event — กดเพื่อเล่น',
-            'Event: $_event. Tap to play',
-          );
+        : tr(context, 'ยังไม่มีข่าวสาร', 'No news yet');
     return GestureDetector(
       onTap: _openEvent,
       child: Container(

@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:razybot/data/survey.dart';
 import 'package:razybot/pages/raffle_page.dart';
 import 'package:razybot/pages/redeem_page.dart';
 import 'package:razybot/state/progress.dart';
 import 'package:razybot/state/raffle.dart';
-import 'package:razybot/widgets/primary_button.dart';
 
 class _Fake implements RaffleStore {
   final saved = <RaffleEntry>[];
   String? drawnFor;
+  String phone = '';
+  bool taken = false;
 
   @override
   Future<Raffle?> current() async => Raffle(
     round: 1,
     title: 'รางวัล',
-    minXp: 0,
     drawn: drawnFor != null,
     choices: const ['ขนม', 'เงิน'],
   );
@@ -27,18 +28,34 @@ class _Fake implements RaffleStore {
   @override
   Future<List<RaffleEntry>> entries(int round) async => saved;
   @override
-  Future<void> start(String title, int cost, List<String> choices) async {}
+  Future<void> start(Raffle next) async {}
   @override
-  Future<String> draw(Raffle raffle, RaffleEntry winner, String reward) async {
+  Future<String> draw(Raffle raffle, RaffleEntry winner) async {
     drawnFor = winner.uid;
     return 'CODE';
   }
 
   @override
-  Future<String> createCode(String reward) async => 'CODE';
+  Future<String> createCode(Prize prize) async => 'CODE';
   @override
-  Future<String?> redeem(String code, String uid) async =>
-      code == 'ABCDEF2345' ? '50 บาท' : null;
+  Future<PrizeCode?> lookup(String code, String uid) async => PrizeCode(
+    code,
+    const Prize('50 บาท', money: true),
+    claimedBy: taken ? uid : '',
+    phone: phone,
+  );
+  @override
+  Future<void> claim(String code, String uid, String number) async {
+    taken = true;
+    phone = number;
+  }
+
+  @override
+  Future<bool> surveyed(String uid) async => false;
+  @override
+  Future<List<PrizeCode>> claims() async => [];
+  @override
+  Future<void> markPaid(String code) async {}
   @override
   Future<String> news() async => '';
   @override
@@ -89,30 +106,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.saved.single.choice, 'ขนม');
     expect(progress.coins, 0);
-    await tester.enterText(
-      find.byKey(const ValueKey('raffle-reward')),
-      '50 บาท',
-    );
     await tester.tap(find.text('หมุนวงล้อ'));
     await tester.pumpAndSettle();
     expect(store.drawnFor, 'u');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a code shows its prize', (tester) async {
+  testWidgets('money needs a phone number before it is claimed', (
+    tester,
+  ) async {
     _tall(tester);
+    final store = _Fake();
     await tester.pumpWidget(
       MaterialApp(
-        home: RedeemPage(store: _Fake(), uid: 'u'),
+        home: RedeemPage(store: store, uid: 'u', code: 'ABCDEF2345'),
       ),
     );
-    await tester.enterText(find.byType(TextFormField), 'a/b');
-    await tester.tap(find.byType(PrimaryButton));
-    await tester.pump();
-    expect(find.text('ใส่โค้ดให้ถูกต้อง'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), 'abcdef2345');
-    await tester.tap(find.byType(PrimaryButton));
+    await tester.tap(find.text('ตรวจโค้ด'));
     await tester.pumpAndSettle();
-    expect(find.text('50 บาท'), findsOneWidget);
+    await tester.tap(find.text('ยืนยันรับรางวัล'));
+    await tester.pump();
+    expect(store.taken, isFalse);
+    await tester.enterText(
+      find.byKey(const ValueKey('redeem-phone')),
+      '0812345678',
+    );
+    await tester.tap(find.text('ยืนยันรับรางวัล'));
+    await tester.pumpAndSettle();
+    expect(store.phone, '0812345678');
+    expect(find.textContaining('ภายใน 24 ชั่วโมง'), findsOneWidget);
+  });
+
+  test('survey averages and spread', () {
+    final result = summarise(
+      ['a'],
+      [
+        [4],
+        [5],
+        [1, 1],
+      ],
+    );
+    expect(result.people, 2);
+    expect(result.rows.first.mean, 4.5);
+    expect(result.rows.first.sd, closeTo(0.707, 0.001));
   });
 }

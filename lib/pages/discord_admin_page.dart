@@ -9,6 +9,8 @@ import '../state/community.dart';
 import '../state/progress.dart';
 import '../state/raffle.dart';
 import 'app_settings_page.dart';
+import 'claims_page.dart';
+import 'survey_results_page.dart';
 import 'raffle_page.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
@@ -137,6 +139,20 @@ class DiscordAdminPage extends StatelessWidget {
             'ตั้งค่าแอพ',
             'ประกาศ ลิงก์ อีเมล ค่า Dev เหรียญต้อนรับ',
             () => _open(context, const AppSettingsPage()),
+          ),
+          _item(
+            context,
+            Icons.payments_rounded,
+            'คำขอรับรางวัล',
+            'ดูเบอร์ที่ต้องโอน แล้วกดว่าส่งแล้ว',
+            () => _open(context, ClaimsPage(store: FirestoreRaffle())),
+          ),
+          _item(
+            context,
+            Icons.insights_rounded,
+            'ผลความพึงพอใจ',
+            'ค่าเฉลี่ย S.D. และแก้คำถาม',
+            () => _open(context, const SurveyResultsPage()),
           ),
           _item(
             context,

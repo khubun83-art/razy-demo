@@ -2,20 +2,51 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// What a code is worth, set by the admin.
+class Prize {
+  const Prize(this.title, {this.money = false, this.needSurvey = false});
+
+  final String title;
+
+  /// Paid to the winner's TrueMoney wallet.
+  final bool money;
+
+  /// The satisfaction form comes first.
+  final bool needSurvey;
+}
+
+class PrizeCode {
+  const PrizeCode(
+    this.code,
+    this.prize, {
+    this.claimedBy = '',
+    this.phone = '',
+    this.paid = false,
+  });
+
+  final String code;
+  final Prize prize;
+  final String claimedBy;
+  final String phone;
+
+  /// The admin has handed the prize over.
+  final bool paid;
+}
+
 /// The event on offer: one winner, picked by the wheel.
 class Raffle {
   const Raffle({
     required this.round,
     required this.title,
-    required this.minXp,
     required this.drawn,
     this.cost = 30,
     this.choices = const [],
+    this.money = false,
+    this.needSurvey = false,
   });
 
   final int round;
   final String title;
-  final int minXp;
 
   /// The single winner has been picked; no more entries.
   final bool drawn;
@@ -25,6 +56,15 @@ class Raffle {
 
   /// Prizes a learner can ask for; empty means no choosing.
   final List<String> choices;
+  final bool money;
+  final bool needSurvey;
+
+  /// The prize [choice] stands for.
+  Prize prizeFor(String choice) => Prize(
+    choice.isEmpty ? title : choice,
+    money: money,
+    needSurvey: needSurvey,
+  );
 }
 
 class RaffleEntry {
@@ -38,6 +78,9 @@ class RaffleEntry {
   final String choice;
 }
 
+/// A Thai mobile number, digits only.
+bool validPhone(String text) => RegExp(r'^0[689]\d{8}$').hasMatch(text);
+
 /// A TrueMoney gift link, for paying the developer fee.
 bool validGiftLink(String text) =>
     text.startsWith('https://gift.truemoney.com/');
@@ -50,17 +93,25 @@ abstract class RaffleStore {
   /// The prize code, when [uid] won [round].
   Future<String?> prize(String uid, int round);
 
-  /// What the code is worth. Null when wrong or already taken by another.
-  Future<String?> redeem(String code, String uid);
+  /// Null when the code is wrong or belongs to someone else.
+  Future<PrizeCode?> lookup(String code, String uid);
+
+  /// Takes the prize; [phone] only for money.
+  Future<void> claim(String code, String uid, String phone);
+
+  /// Whether [uid] has answered the satisfaction form.
+  Future<bool> surveyed(String uid);
 
   /// The admin's announcement on the home page.
   Future<String> news();
 
   // Admins only; the database rules enforce it.
   Future<List<RaffleEntry>> entries(int round);
-  Future<void> start(String title, int cost, List<String> choices);
-  Future<String> draw(Raffle raffle, RaffleEntry winner, String reward);
-  Future<String> createCode(String reward);
+  Future<void> start(Raffle next);
+  Future<String> draw(Raffle raffle, RaffleEntry winner);
+  Future<String> createCode(Prize prize);
+  Future<List<PrizeCode>> claims();
+  Future<void> markPaid(String code);
   Future<void> setNews(String text);
 }
 
@@ -87,10 +138,11 @@ class FirestoreRaffle implements RaffleStore {
     return Raffle(
       round: (data['round'] as num?)?.toInt() ?? 1,
       title: data['title'] as String? ?? '',
-      minXp: (data['minXp'] as num?)?.toInt() ?? 0,
       drawn: data['drawn'] == true,
       cost: (data['cost'] as num?)?.toInt() ?? 30,
       choices: [...?(data['choices'] as List?)?.whereType<String>()],
+      money: data['money'] == true,
+      needSurvey: data['needSurvey'] == true,
     );
   }
 
@@ -132,27 +184,48 @@ class FirestoreRaffle implements RaffleStore {
   }
 
   @override
-  Future<void> start(String title, int cost, List<String> choices) async {
+  Future<void> start(Raffle next) async {
     final last = await current();
     await _doc.set({
       'round': (last?.round ?? 0) + 1,
-      'title': title,
-      'minXp': 0,
-      'cost': cost,
-      'choices': choices,
+      'title': next.title,
+      'cost': next.cost,
+      'choices': next.choices,
+      'money': next.money,
+      'needSurvey': next.needSurvey,
       'drawn': false,
     });
   }
 
-  DocumentReference<Map<String, dynamic>> _code(String code) =>
-      _db.collection('prizeCodes').doc(code);
+  CollectionReference<Map<String, dynamic>> get _codes =>
+      _db.collection('prizeCodes');
+
+  Map<String, dynamic> _codeData(Prize prize) => {
+    'title': prize.title,
+    'money': prize.money,
+    'needSurvey': prize.needSurvey,
+    'claimedBy': '',
+    'paid': false,
+  };
+
+  PrizeCode _read(String code, Map<String, dynamic> d) => PrizeCode(
+    code,
+    Prize(
+      d['title'] as String? ?? '',
+      money: d['money'] == true,
+      needSurvey: d['needSurvey'] == true,
+    ),
+    claimedBy: d['claimedBy'] as String? ?? '',
+    phone: d['phone'] as String? ?? '',
+    paid: d['paid'] == true,
+  );
 
   @override
-  Future<String> draw(Raffle raffle, RaffleEntry winner, String reward) async {
+  Future<String> draw(Raffle raffle, RaffleEntry winner) async {
     final code = newPrizeCode();
     // All together, so there is never a second winner or a lost prize.
     final batch = _db.batch()
-      ..set(_code(code), {'reward': reward, 'claimedBy': ''})
+      ..set(_codes.doc(code), _codeData(raffle.prizeFor(winner.choice)))
       ..set(_db.collection('raffleWins').doc(winner.uid), {
         'round': raffle.round,
         'code': code,
@@ -163,29 +236,46 @@ class FirestoreRaffle implements RaffleStore {
   }
 
   @override
-  Future<String> createCode(String reward) async {
+  Future<String> createCode(Prize prize) async {
     final code = newPrizeCode();
-    await _code(code).set({'reward': reward, 'claimedBy': ''});
+    await _codes.doc(code).set(_codeData(prize));
     return code;
   }
 
   @override
-  Future<String?> redeem(String code, String uid) async {
+  Future<PrizeCode?> lookup(String code, String uid) async {
     try {
-      final data = (await _code(code).get()).data();
+      final data = (await _codes.doc(code).get()).data();
       if (data == null) return null;
-      if (data['claimedBy'] == '') {
-        await _code(code).update({'claimedBy': uid});
-      } else if (data['claimedBy'] != uid) {
-        return null;
-      }
-      return data['reward'] as String?;
+      final found = _read(code, data);
+      return found.claimedBy.isEmpty || found.claimedBy == uid ? found : null;
     } on FirebaseException catch (e) {
-      // Another learner took it first.
+      // Another learner took it.
       if (e.code == 'permission-denied') return null;
       rethrow;
     }
   }
+
+  @override
+  Future<void> claim(String code, String uid, String phone) =>
+      _codes.doc(code).update({
+        'claimedBy': uid,
+        'phone': phone,
+        'claimedAt': DateTime.now().toIso8601String(),
+      });
+
+  @override
+  Future<bool> surveyed(String uid) async =>
+      (await _db.collection('satisfaction').doc(uid).get()).exists;
+
+  @override
+  Future<List<PrizeCode>> claims() async {
+    final found = await _codes.where('claimedBy', isNotEqualTo: '').get();
+    return [for (final d in found.docs) _read(d.id, d.data())];
+  }
+
+  @override
+  Future<void> markPaid(String code) => _codes.doc(code).update({'paid': true});
 
   DocumentReference<Map<String, dynamic>> get _news =>
       _db.collection('config').doc('news');

@@ -70,14 +70,29 @@ service cloud.firestore {
       allow get: if request.auth != null && (resource == null
         || resource.data.claimedBy in ['', request.auth.uid] || isAdmin());
       allow list, create, delete: if isAdmin();
+      // Claim once: money needs a phone number, a condition needs the form.
       allow update: if isAdmin() || (request.auth != null && resource.data.claimedBy == ''
         && request.resource.data.claimedBy == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy']));
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['claimedBy', 'phone', 'claimedAt'])
+        && (resource.data.money != true
+          || request.resource.data.phone.matches('^0[689][0-9]{8}$'))
+        && (resource.data.needSurvey != true
+          || exists(/databases/$(database)/documents/satisfaction/$(request.auth.uid))));
     }
     // Announcement and where to pay: everyone reads, admins write.
     match /config/{doc} {
       allow read: if request.auth != null;
       allow write: if isAdmin();
+    }
+    // Satisfaction answers: written by their owner, read by admins.
+    match /satisfaction/{userId} {
+      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['scores', 'comment', 'at'])
+        && request.resource.data.scores is list
+        && request.resource.data.scores.size() <= 10
+        && request.resource.data.comment.size() <= 300;
     }
     // Developer applications: sent by their owner, decided by admins only.
     match /devApplications/{userId} {
