@@ -4,19 +4,24 @@ import 'package:razybot/pages/create_page.dart';
 import 'package:razybot/pages/home_page.dart';
 import 'package:razybot/pages/lessons_page.dart';
 import 'package:razybot/pages/profile_page.dart';
+import 'package:razybot/pages/register_page.dart';
 import 'package:razybot/pages/rewards_page.dart';
 import 'package:razybot/pages/shop_page.dart';
 import 'package:razybot/state/progress.dart';
 
 void main() {
   // English words are longer than Thai: nothing may overflow a small phone.
-  const pages = <String, (Widget, String)>{
-    'home': (HomePage(), 'Make a bot'),
-    'lessons': (LessonsPage(), 'Chapter 0: meet discord.py'),
-    'create': (CreatePage(), 'Block builder'),
-    'rewards': (RewardsPage(), 'Achievements'),
-    'profile': (ProfilePage(), 'Day streak'),
-    'shop': (ShopPage(), 'Shop'),
+  final pages = <String, (Widget, String)>{
+    'register': (
+      RegisterPage(firebaseReady: Future.value()),
+      'Create an account',
+    ),
+    'home': (const HomePage(), 'Make a bot'),
+    'lessons': (const LessonsPage(), 'Chapter 0: meet discord.py'),
+    'create': (const CreatePage(), 'Block builder'),
+    'rewards': (const RewardsPage(), 'Achievements'),
+    'profile': (const ProfilePage(), 'Day streak'),
+    'shop': (const ShopPage(), 'Shop'),
   };
   for (final MapEntry(key: name, value: (page, word)) in pages.entries) {
     testWidgets('$name fits a small phone in English', (tester) async {

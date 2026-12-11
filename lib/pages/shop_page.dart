@@ -6,7 +6,6 @@ import '../data/avatars.dart';
 import '../data/shop.dart';
 import '../state/progress.dart';
 import '../state/raffle.dart';
-import '../state/stats.dart';
 import '../data/lang.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
@@ -144,14 +143,13 @@ class _ShopPageState extends State<ShopPage> {
       return;
     }
     final navigator = Navigator.of(context);
-    final admin = await isAdmin(user.uid);
     navigator.push(
       SmoothPageRoute(
         RafflePage(
           store: FirestoreRaffle(),
           uid: user.uid,
           name: user.displayName ?? user.email?.split('@').first ?? 'ผู้เรียน',
-          admin: admin,
+          admin: false,
         ),
       ),
     );

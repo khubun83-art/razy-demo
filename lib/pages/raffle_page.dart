@@ -11,7 +11,7 @@ import '../widgets/prize_wheel.dart';
 import '../widgets/smooth_page_route.dart';
 import 'redeem_page.dart';
 
-/// Buy a ticket for the wheel; admins also run the event here.
+/// Players spin the wheel; admins set the prizes and their chances.
 class RafflePage extends StatefulWidget {
   const RafflePage({
     super.key,
@@ -32,24 +32,24 @@ class RafflePage extends StatefulWidget {
 
 class _RafflePageState extends State<RafflePage> {
   Raffle? _raffle;
-  bool _entered = false;
-  String? _code;
-  List<RaffleEntry> _entries = const [];
+  Spin? _spun;
+  List<Spin> _spins = const [];
   bool _loading = true;
   bool _busy = false;
   String? _error;
-  int? _winner;
 
-  String _choice = '';
+  /// The part the wheel is turning to, and whether it has stopped there.
+  int? _target;
+  bool _stopped = false;
+
   String _title = 'รางวัล 50 บาท';
   String _cost = '30';
-  String _choices = '';
   String _reward = '';
   bool _money = true;
   bool _needSurvey = true;
 
-  /// Rows of the prize chances being written for the next round.
-  final _odds = <_Row>[];
+  /// Rows of the prizes being written for the next round.
+  final _odds = <_Row>[_Row()];
   String _news = '';
 
   @override
@@ -69,52 +69,41 @@ class _RafflePageState extends State<RafflePage> {
           ),
     ];
     final total = odds.fold(0, (sum, o) => sum + o.percent);
-    if (odds.isNotEmpty && (total != 100 || odds.any((o) => o.percent <= 0))) {
-      return _say('% ของรางวัลต้องรวมได้ 100 (ตอนนี้ $total)');
+    if (odds.isEmpty || total > 100 || odds.any((o) => o.percent <= 0)) {
+      return _say('ใส่รางวัลกับ % ให้ครบ รวมกันไม่เกิน 100 (ตอนนี้ $total)');
     }
-    await _do(() async {
-      await widget.store.start(
+    await _do(
+      () => widget.store.start(
         Raffle(
           round: 0,
           title: _title.trim(),
-          drawn: false,
           cost: max(0, int.tryParse(_cost.trim()) ?? 30),
-          // Chances decide the prize, so there is nothing to choose.
-          choices: [
-            if (odds.isEmpty)
-              for (final c in _choices.split(','))
-                if (c.trim().isNotEmpty) c.trim(),
-          ],
-          money: _money,
           needSurvey: _needSurvey,
           odds: odds,
         ),
-      );
-      if (mounted) setState(() => _winner = null);
-    });
+      ),
+    );
   }
 
   Future<void> _load() async {
     try {
       final raffle = await widget.store.current();
-      var entered = false;
-      String? code;
-      var entries = const <RaffleEntry>[];
+      Spin? spun;
+      var spins = const <Spin>[];
       if (raffle != null) {
-        entered = await widget.store.entered(widget.uid, raffle.round);
-        if (entered && raffle.drawn) {
-          code = await widget.store.prize(widget.uid, raffle.round);
-        }
         if (widget.admin) {
-          entries = await widget.store.entries(raffle.round);
+          spins = await widget.store.spins(raffle.round);
+        } else {
+          spun = await widget.store.spun(widget.uid, raffle.round);
+          // A win interrupted before its code was made is finished here.
+          if (spun != null) await widget.store.grant(raffle, spun);
         }
       }
       if (!mounted) return;
       setState(() {
         _raffle = raffle;
-        _entered = entered;
-        _code = code;
-        _entries = entries;
+        _spun = spun;
+        _spins = spins;
         _loading = false;
         _error = null;
       });
@@ -148,31 +137,30 @@ class _RafflePageState extends State<RafflePage> {
     return done;
   }
 
-  Future<void> _buy(Raffle raffle) async {
-    if (_busy) return;
-    if (raffle.choices.isNotEmpty && !raffle.choices.contains(_choice)) {
-      return _say('เลือกรางวัลที่อยากได้ก่อน');
-    }
-    final progress = ProgressScope.read(context);
-    if (!progress.spendCoins(raffle.cost)) return _say('เหรียญไม่พอ');
-    final done = await _do(
-      () => widget.store.enter(
-        raffle.round,
-        RaffleEntry(widget.uid, widget.name, progress.xp, choice: _choice),
-      ),
-    );
-    if (!done) progress.refundCoins(raffle.cost);
-  }
-
   Future<void> _spin(Raffle raffle) async {
     if (_busy) return;
-    final entries = _entries;
-    final index = Random.secure().nextInt(entries.length);
-    await _do(() async {
-      // Saved first, so closing the page never loses the result.
-      await widget.store.draw(raffle, entries[index]);
-      if (mounted) setState(() => _winner = index);
-    });
+    final progress = ProgressScope.read(context);
+    if (!progress.spendCoins(raffle.cost)) return _say('เหรียญไม่พอ');
+    setState(() => _busy = true);
+    try {
+      final spin = await widget.store.spin(
+        widget.uid,
+        widget.name,
+        raffle.round,
+      );
+      if (!mounted) return;
+      setState(() {
+        _spun = spin;
+        _target = landing(wheelOf(raffle.odds), spin.roll);
+      });
+      await widget.store.grant(raffle, spin);
+    } catch (_) {
+      // The coins are only gone when the spin was recorded.
+      if (_spun == null) progress.refundCoins(raffle.cost);
+      if (mounted) _say('ทำไม่สำเร็จ ลองใหม่อีกครั้ง');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _makeCode() async {
@@ -221,21 +209,15 @@ class _RafflePageState extends State<RafflePage> {
                             style: const TextStyle(fontSize: 20),
                           ),
                           Text(
-                            '1 ผู้ชนะ สิทธิ์ละ ${raffle.cost} เหรียญ '
-                            '(คุณมี $coins) คนละ 1 สิทธิ์',
+                            'หมุนได้คนละ 1 ครั้ง ครั้งละ ${raffle.cost} เหรียญ '
+                            '(คุณมี $coins)',
                             style: muted,
                           ),
                         ],
                       ),
                     ),
-                    if (raffle.odds.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      const Text('ผู้ชนะมีโอกาสได้'),
-                      for (final o in raffle.odds)
-                        Text('${o.title}  ${o.percent}%', style: muted),
-                    ],
-                    const SizedBox(height: 16),
-                    ..._learner(raffle, muted),
+                    const SizedBox(height: 12),
+                    ..._wheel(raffle, muted),
                   ],
                   if (widget.admin) ..._admin(raffle, muted),
                 ],
@@ -244,97 +226,85 @@ class _RafflePageState extends State<RafflePage> {
     );
   }
 
-  List<Widget> _learner(Raffle raffle, TextStyle muted) {
-    final code = _code;
-    if (code != null) {
-      return [
-        const Text('คุณได้รางวัล!', style: TextStyle(fontSize: 18)),
-        SelectableText(code, style: const TextStyle(fontSize: 22)),
+  List<Widget> _wheel(Raffle raffle, TextStyle muted) {
+    final wheel = wheelOf(raffle.odds);
+    String name(Odds o) => o.title.isEmpty ? 'ไม่ได้รางวัล' : o.title;
+    final spun = _spun;
+    final won = spun == null ? null : wheel[landing(wheel, spun.roll)];
+    // A spin from earlier shows its result at once.
+    final show = won != null && (_target == null || _stopped);
+    return [
+      PrizeWheel(
+        names: [for (final o in wheel) name(o)],
+        weights: [for (final o in wheel) o.percent],
+        winner: _target,
+        onStopped: () => setState(() => _stopped = true),
+      ),
+      const SizedBox(height: 12),
+      for (final o in wheel) Text('${name(o)}  ${o.percent}%', style: muted),
+      const SizedBox(height: 12),
+      if (!widget.admin && spun == null)
+        PrimaryButton(
+          label: 'หมุนวงล้อ (${raffle.cost} เหรียญ)',
+          onPressed: _busy ? null : () => _spin(raffle),
+        ),
+      if (show && won.title.isEmpty)
+        const Text(
+          'รอบนี้ไม่ได้รางวัล ขอบคุณที่ร่วมสนุก',
+          style: TextStyle(fontSize: 18),
+        ),
+      if (show && won.title.isNotEmpty) ...[
+        Text('คุณได้ ${won.title}!', style: const TextStyle(fontSize: 20)),
+        SelectableText(spun!.code, style: const TextStyle(fontSize: 22)),
         const SizedBox(height: 8),
         PrimaryButton(
           label: 'ไปหน้ารับรางวัล',
           onPressed: () => Navigator.of(context).push(
             SmoothPageRoute(
-              RedeemPage(store: widget.store, uid: widget.uid, code: code),
+              RedeemPage(store: widget.store, uid: widget.uid, code: spun.code),
             ),
           ),
         ),
         Text('อย่าบอกโค้ดคนอื่น ใช้ได้ครั้งเดียว', style: muted),
-      ];
-    }
-    if (raffle.drawn) return const [Text('รอบนี้ประกาศผลแล้ว')];
-    if (_entered) return const [Text('คุณมีสิทธิ์แล้ว รอหมุนวงล้อ')];
-    return [
-      if (raffle.choices.isNotEmpty) ...[
-        const Text('ถ้าชนะ อยากได้อะไร'),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final c in raffle.choices)
-              ChoiceChip(
-                label: Text(c),
-                selected: _choice == c,
-                onSelected: (_) => setState(() => _choice = c),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
       ],
-      PrimaryButton(
-        label: 'ซื้อสิทธิ์ ${raffle.cost} เหรียญ',
-        onPressed: _busy ? null : () => _buy(raffle),
-      ),
     ];
   }
 
   List<Widget> _admin(Raffle? raffle, TextStyle muted) {
-    final winner = _winner;
     return [
       const SizedBox(height: 28),
       const Text('ผู้ดูแล', style: TextStyle(fontSize: 18)),
       if (raffle != null) ...[
-        Text('ผู้เข้าร่วม ${_entries.length} คน', style: muted),
-        if (_entries.isNotEmpty)
-          PrizeWheel(names: [for (final e in _entries) e.name], winner: winner),
-        for (final (i, e) in _entries.indexed)
+        Text('หมุนแล้ว ${_spins.length} คน', style: muted),
+        for (final e in _spins)
           ListTile(
             dense: true,
             contentPadding: EdgeInsets.zero,
-            leading: i == winner
-                ? const Icon(Icons.emoji_events_rounded)
-                : null,
             title: Text(e.name),
-            subtitle: e.choice.isEmpty ? null : Text('อยากได้ ${e.choice}'),
+            subtitle: Text(switch (wheelOf(
+              raffle.odds,
+            )[landing(wheelOf(raffle.odds), e.roll)].title) {
+              '' => 'ไม่ได้รางวัล',
+              final title => 'ได้ $title',
+            }),
           ),
       ],
       const SizedBox(height: 8),
-      if (raffle != null && !raffle.drawn && _entries.isNotEmpty)
-        PrimaryButton(
-          label: 'หมุนวงล้อ',
-          onPressed: _busy ? null : () => _spin(raffle),
-        ),
       const Divider(height: 32),
       TextFormField(
         initialValue: _title,
         onChanged: (v) => _title = v,
-        decoration: const InputDecoration(labelText: 'ชื่อรางวัลรอบใหม่'),
+        decoration: const InputDecoration(labelText: 'ชื่อกิจกรรมรอบใหม่'),
       ),
       TextFormField(
         initialValue: _cost,
         onChanged: (v) => _cost = v,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(labelText: 'เหรียญต่อสิทธิ์'),
-      ),
-      TextFormField(
-        onChanged: (v) => _choices = v,
-        decoration: const InputDecoration(
-          labelText: 'ตัวเลือกรางวัล คั่นด้วย , (ไม่ใส่ก็ได้)',
-        ),
+        decoration: const InputDecoration(labelText: 'เหรียญต่อการหมุน'),
       ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('รางวัลเป็นเงิน'),
-        subtitle: const Text('ผู้ชนะกรอกเบอร์ TrueMoney ให้โอน'),
+        title: const Text('โค้ดแจกเองเป็นรางวัลเงิน'),
         value: _money,
         onChanged: (v) => setState(() => _money = v),
       ),
@@ -346,7 +316,9 @@ class _RafflePageState extends State<RafflePage> {
       ),
       const Padding(
         padding: EdgeInsets.only(top: 8),
-        child: Text('โอกาสออกรางวัล (ไม่ใส่ก็ได้ ต้องรวม 100%)'),
+        child: Text(
+          'รางวัลบนวงล้อและโอกาสออก ส่วนที่เหลือจาก 100% คือไม่ได้รางวัล',
+        ),
       ),
       for (final r in _odds)
         Row(
@@ -395,7 +367,7 @@ class _RafflePageState extends State<RafflePage> {
         onChanged: (v) => _reward = v,
         decoration: const InputDecoration(
           labelText: 'แจกเองด้วยโค้ด: ชื่อรางวัล',
-          helperText: 'ใช้สวิตช์เงินและแบบประเมินด้านบน',
+          helperText: 'ใช้สวิตช์ด้านบน',
         ),
       ),
       OutlinedButton(

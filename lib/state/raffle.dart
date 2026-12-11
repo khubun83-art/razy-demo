@@ -37,68 +37,57 @@ class PrizeCode {
 class Odds {
   const Odds(this.title, this.percent, {this.money = false});
 
+  /// Empty for the "no prize" part.
   final String title;
   final int percent;
   final bool money;
 }
 
-/// The row [roll] (0 to 99) lands on, or null when there are none.
-Odds? pickOdds(List<Odds> odds, int roll) {
+/// The part of the wheel [roll] (0 to 99) lands on.
+int landing(List<Odds> wheel, int roll) {
   var passed = 0;
-  for (final o in odds) {
-    passed += o.percent;
-    if (roll < passed) return o;
+  for (var i = 0; i < wheel.length; i++) {
+    passed += wheel[i].percent;
+    if (roll < passed) return i;
   }
-  return odds.isEmpty ? null : odds.last;
+  return wheel.length - 1;
 }
 
-/// The event on offer: one winner, picked by the wheel.
+/// The prizes, then "no prize" for what is left of 100.
+List<Odds> wheelOf(List<Odds> prizes) {
+  final rest = 100 - prizes.fold<int>(0, (total, o) => total + o.percent);
+  return [...prizes, if (rest > 0) Odds('', rest)];
+}
+
+/// The event on offer: every player spins once.
 class Raffle {
   const Raffle({
     required this.round,
     required this.title,
-    required this.drawn,
+    required this.odds,
     this.cost = 30,
-    this.choices = const [],
-    this.money = false,
     this.needSurvey = false,
-    this.odds = const [],
   });
 
   final int round;
   final String title;
-
-  /// The single winner has been picked; no more entries.
-  final bool drawn;
-
-  /// Coins for one ticket.
-  final int cost;
-
-  /// Prizes a learner can ask for; empty means no choosing.
-  final List<String> choices;
-  final bool money;
-  final bool needSurvey;
-
-  /// When set, the winner's prize is drawn from these, adding up to 100.
   final List<Odds> odds;
 
-  /// The prize [choice] stands for.
-  Prize prizeFor(String choice) => Prize(
-    choice.isEmpty ? title : choice,
-    money: money,
-    needSurvey: needSurvey,
-  );
+  /// Coins for one spin.
+  final int cost;
+  final bool needSurvey;
 }
 
-class RaffleEntry {
-  const RaffleEntry(this.uid, this.name, this.xp, {this.choice = ''});
+/// One player's spin: the server's clock decides [roll].
+class Spin {
+  const Spin(this.uid, this.name, this.code, this.roll);
 
   final String uid;
   final String name;
-  final int xp;
 
-  /// The prize they asked for.
-  final String choice;
+  /// Becomes the prize code when the spin wins.
+  final String code;
+  final int roll;
 }
 
 /// A Thai mobile number, digits only.
@@ -110,11 +99,15 @@ bool validGiftLink(String text) =>
 
 abstract class RaffleStore {
   Future<Raffle?> current();
-  Future<bool> entered(String uid, int round);
-  Future<void> enter(int round, RaffleEntry entry);
 
-  /// The prize code, when [uid] won [round].
-  Future<String?> prize(String uid, int round);
+  /// This player's spin in [round], if any.
+  Future<Spin?> spun(String uid, int round);
+
+  /// Spins once; the database allows no second one.
+  Future<Spin> spin(String uid, String name, int round);
+
+  /// Creates the prize code of a winning spin; safe to call again.
+  Future<void> grant(Raffle raffle, Spin spin);
 
   /// Null when the code is wrong or belongs to someone else.
   Future<PrizeCode?> lookup(String code, String uid);
@@ -129,9 +122,8 @@ abstract class RaffleStore {
   Future<String> news();
 
   // Admins only; the database rules enforce it.
-  Future<List<RaffleEntry>> entries(int round);
+  Future<List<Spin>> spins(int round);
   Future<void> start(Raffle next);
-  Future<String> draw(Raffle raffle, RaffleEntry winner);
   Future<String> createCode(Prize prize);
   Future<List<PrizeCode>> claims();
   Future<void> markPaid(String code);
@@ -157,14 +149,11 @@ class FirestoreRaffle implements RaffleStore {
   @override
   Future<Raffle?> current() async {
     final data = (await _doc.get()).data();
-    if (data == null) return null;
+    if (data == null || data['slots'] == null) return null;
     return Raffle(
       round: (data['round'] as num?)?.toInt() ?? 1,
       title: data['title'] as String? ?? '',
-      drawn: data['drawn'] == true,
       cost: (data['cost'] as num?)?.toInt() ?? 30,
-      choices: [...?(data['choices'] as List?)?.whereType<String>()],
-      money: data['money'] == true,
       needSurvey: data['needSurvey'] == true,
       odds: [
         for (final o in data['odds'] as List? ?? const [])
@@ -178,63 +167,86 @@ class FirestoreRaffle implements RaffleStore {
     );
   }
 
-  @override
-  Future<bool> entered(String uid, int round) async =>
-      (await _db.collection('raffleEntries').doc(uid).get()).data()?['round'] ==
-      round;
+  DocumentReference<Map<String, dynamic>> _spin(int round, String uid) =>
+      _db.collection('spins').doc('${round}_$uid');
+
+  Spin _spinOf(Map<String, dynamic> d) => Spin(
+    d['uid'] as String? ?? '',
+    d['name'] as String? ?? '',
+    d['code'] as String? ?? '',
+    // The same sum the database rules do.
+    (d['at'] as Timestamp).millisecondsSinceEpoch % 100,
+  );
 
   @override
-  Future<void> enter(int round, RaffleEntry entry) =>
-      _db.collection('raffleEntries').doc(entry.uid).set({
-        'round': round,
-        'name': entry.name,
-        'xp': entry.xp,
-        'choice': entry.choice,
-      });
-
-  @override
-  Future<String?> prize(String uid, int round) async {
-    final data = (await _db.collection('raffleWins').doc(uid).get()).data();
-    return data?['round'] == round ? data!['code'] as String? : null;
+  Future<Spin?> spun(String uid, int round) async {
+    final data = (await _spin(round, uid).get()).data();
+    return data == null ? null : _spinOf(data);
   }
 
   @override
-  Future<List<RaffleEntry>> entries(int round) async {
+  Future<Spin> spin(String uid, String name, int round) async {
+    final doc = _spin(round, uid);
+    await doc.set({
+      'uid': uid,
+      'name': name.length > 60 ? name.substring(0, 60) : name,
+      'round': round,
+      'code': newPrizeCode(),
+      'at': FieldValue.serverTimestamp(),
+    });
+    // Read the server's time back, not this phone's guess.
+    return _spinOf(
+      (await doc.get(const GetOptions(source: Source.server))).data()!,
+    );
+  }
+
+  @override
+  Future<void> grant(Raffle raffle, Spin spin) async {
+    final wheel = wheelOf(raffle.odds);
+    final won = wheel[landing(wheel, spin.roll)];
+    if (won.title.isEmpty) return;
+    final code = _codes.doc(spin.code);
+    if ((await code.get()).exists) return;
+    await code.set(
+      _codeData(
+        Prize(won.title, money: won.money, needSurvey: raffle.needSurvey),
+      ),
+    );
+  }
+
+  @override
+  Future<List<Spin>> spins(int round) async {
     final found = await _db
-        .collection('raffleEntries')
+        .collection('spins')
         .where('round', isEqualTo: round)
         .get();
-    return [
-      for (final d in found.docs)
-        RaffleEntry(
-          d.id,
-          d.data()['name'] as String? ?? '',
-          (d.data()['xp'] as num?)?.toInt() ?? 0,
-          choice: d.data()['choice'] as String? ?? '',
-        ),
-    ];
+    return [for (final d in found.docs) _spinOf(d.data())];
   }
 
   @override
   Future<void> start(Raffle next) async {
-    final last = await current();
+    final last = (await _doc.get()).data()?['round'] as num?;
+    final wheel = wheelOf(next.odds);
+    final parts = [for (var i = 0; i < 100; i++) wheel[landing(wheel, i)]];
     await _doc.set({
-      'round': (last?.round ?? 0) + 1,
+      'round': (last?.toInt() ?? 0) + 1,
       'title': next.title,
       'cost': next.cost,
-      'choices': next.choices,
-      'money': next.money,
       'needSurvey': next.needSurvey,
       'odds': [
         for (final o in next.odds)
           {'title': o.title, 'percent': o.percent, 'money': o.money},
       ],
-      'drawn': false,
+      // One entry per roll, so the rules can look a spin up.
+      'slots': [for (final p in parts) p.title],
+      'moneySlots': [for (final p in parts) p.money],
     });
   }
 
   CollectionReference<Map<String, dynamic>> get _codes =>
       _db.collection('prizeCodes');
+  DocumentReference<Map<String, dynamic>> get _news =>
+      _db.collection('config').doc('news');
 
   Map<String, dynamic> _codeData(Prize prize) => {
     'title': prize.title,
@@ -255,25 +267,6 @@ class FirestoreRaffle implements RaffleStore {
     phone: d['phone'] as String? ?? '',
     paid: d['paid'] == true,
   );
-
-  @override
-  Future<String> draw(Raffle raffle, RaffleEntry winner) async {
-    final code = newPrizeCode();
-    final lucky = pickOdds(raffle.odds, Random.secure().nextInt(100));
-    final prize = lucky == null
-        ? raffle.prizeFor(winner.choice)
-        : Prize(lucky.title, money: lucky.money, needSurvey: raffle.needSurvey);
-    // All together, so there is never a second winner or a lost prize.
-    final batch = _db.batch()
-      ..set(_codes.doc(code), _codeData(prize))
-      ..set(_db.collection('raffleWins').doc(winner.uid), {
-        'round': raffle.round,
-        'code': code,
-      })
-      ..update(_doc, {'drawn': true});
-    await batch.commit();
-    return code;
-  }
 
   @override
   Future<String> createCode(Prize prize) async {
@@ -316,9 +309,6 @@ class FirestoreRaffle implements RaffleStore {
 
   @override
   Future<void> markPaid(String code) => _codes.doc(code).update({'paid': true});
-
-  DocumentReference<Map<String, dynamic>> get _news =>
-      _db.collection('config').doc('news');
 
   @override
   Future<String> news() async =>

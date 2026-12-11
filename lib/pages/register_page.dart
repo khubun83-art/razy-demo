@@ -3,14 +3,21 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../data/password.dart';
+import '../data/lang.dart';
+import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'app_loading_page.dart';
 
 /// What to tell the learner when Firebase refuses a new account.
-String registerError(String code) => code == 'email-already-in-use'
-    ? 'อีเมลนี้มีบัญชีแล้ว ลองเข้าด้วย Google หรือกดลืมรหัสผ่านในหน้าเข้าสู่ระบบ'
+String registerError(String code, {bool english = false}) =>
+    code == 'email-already-in-use'
+    ? english
+          ? 'This email has an account. Use Google or reset the password'
+          : 'อีเมลนี้มีบัญชีแล้ว ลองเข้าด้วย Google หรือกดลืมรหัสผ่านในหน้าเข้าสู่ระบบ'
+    : english
+    ? 'Sign-up failed ($code)'
     : 'สมัครสมาชิกไม่สำเร็จ ($code)';
 
 class RegisterPage extends StatefulWidget {
@@ -50,10 +57,17 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> _createAccount() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _busy = true);
+    final english = ProgressScope.read(context).language == 'en';
+    String say(String th, String en) => english ? en : th;
     try {
       await widget.firebaseReady;
       if (Firebase.apps.isEmpty) {
-        _showMessage('ยังไม่ได้ตั้งค่า Firebase สำหรับระบบสมัครสมาชิก');
+        _showMessage(
+          say(
+            'ยังไม่ได้ตั้งค่า Firebase สำหรับระบบสมัครสมาชิก',
+            'Sign-up is not set up yet',
+          ),
+        );
         return;
       }
       final result = await FirebaseAuth.instance.createUserWithEmailAndPassword(
@@ -71,17 +85,25 @@ class _RegisterPageState extends State<RegisterPage> {
       if (!mounted) return;
       _showMessage(
         sent
-            ? 'ส่งลิงก์ยืนยันไปที่อีเมลแล้ว กดยืนยันก่อนใช้ปุ่ม Google'
-            : 'สมัครแล้ว แต่ส่งอีเมลยืนยันไม่สำเร็จ',
+            ? say(
+                'ส่งลิงก์ยืนยันไปที่อีเมลแล้ว กดยืนยันก่อนใช้ปุ่ม Google',
+                'Check your email and confirm before using Google',
+              )
+            : say(
+                'สมัครแล้ว แต่ส่งอีเมลยืนยันไม่สำเร็จ',
+                'Signed up, but the confirmation email failed',
+              ),
       );
       Navigator.of(context).pushAndRemoveUntil(
         SmoothPageRoute(const AppLoadingPage()),
         (route) => false,
       );
     } on FirebaseAuthException catch (error) {
-      _showMessage(registerError(error.code));
+      _showMessage(registerError(error.code, english: english));
     } catch (error) {
-      _showMessage('สมัครสมาชิกไม่สำเร็จ: $error');
+      _showMessage(
+        say('สมัครสมาชิกไม่สำเร็จ: $error', 'Sign-up failed: $error'),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -122,14 +144,18 @@ class _RegisterPageState extends State<RegisterPage> {
                     color: Color(0xFF8A8A8A),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'สร้างบัญชีใหม่',
+                  Text(
+                    tr(context, 'สร้างบัญชีใหม่', 'Create an account'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 27, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'สมัครเพื่อบันทึกความคืบหน้าการเรียน',
+                  Text(
+                    tr(
+                      context,
+                      'สมัครเพื่อบันทึกความคืบหน้าการเรียน',
+                      'Save your learning progress',
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0xFF8A8A8A), fontSize: 13),
                   ),
@@ -138,34 +164,47 @@ class _RegisterPageState extends State<RegisterPage> {
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
                     decoration: _decoration(
-                      'ชื่อที่ใช้แสดง',
+                      tr(context, 'ชื่อที่ใช้แสดง', 'Display name'),
                       Icons.person_outline,
                     ),
                     validator: (value) =>
                         value != null && value.trim().isNotEmpty
                         ? null
-                        : 'กรุณากรอกชื่อ',
+                        : tr(context, 'กรุณากรอกชื่อ', 'Enter your name'),
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: _decoration('อีเมล', Icons.mail_outline),
+                    decoration: _decoration(
+                      tr(context, 'อีเมล', 'Email'),
+                      Icons.mail_outline,
+                    ),
                     validator: (value) =>
                         value != null &&
                             RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
                                 .hasMatch(value.trim())
                         ? null
-                        : 'กรุณากรอกอีเมลให้ถูกต้อง',
+                        : tr(
+                            context,
+                            'กรุณากรอกอีเมลให้ถูกต้อง',
+                            'Enter a valid email',
+                          ),
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _password,
                     obscureText: _obscure,
-                    decoration: _decoration('รหัสผ่าน', Icons.key_outlined)
-                        .copyWith(
-                          helperText:
-                              'อย่างน้อย 8 ตัวอักษร และมีตัวพิมพ์ใหญ่ 1 ตัว',
+                    decoration:
+                        _decoration(
+                          tr(context, 'รหัสผ่าน', 'Password'),
+                          Icons.key_outlined,
+                        ).copyWith(
+                          helperText: tr(
+                            context,
+                            'อย่างน้อย 8 ตัวอักษร และมีตัวพิมพ์ใหญ่ 1 ตัว',
+                            'At least 8 characters with one capital letter',
+                          ),
                           suffixIcon: IconButton(
                             onPressed: () =>
                                 setState(() => _obscure = !_obscure),
@@ -183,15 +222,26 @@ class _RegisterPageState extends State<RegisterPage> {
                     controller: _confirmPassword,
                     obscureText: _obscure,
                     decoration: _decoration(
-                      'ยืนยันรหัสผ่าน',
+                      tr(context, 'ยืนยันรหัสผ่าน', 'Confirm password'),
                       Icons.verified_user_outlined,
                     ),
-                    validator: (value) =>
-                        value == _password.text ? null : 'รหัสผ่านไม่ตรงกัน',
+                    validator: (value) => value == _password.text
+                        ? null
+                        : tr(
+                            context,
+                            'รหัสผ่านไม่ตรงกัน',
+                            'Passwords do not match',
+                          ),
                   ),
                   const SizedBox(height: 22),
                   PrimaryButton(
-                    label: _busy ? 'กำลังสร้างบัญชี...' : 'สมัครสมาชิก',
+                    label: _busy
+                        ? tr(
+                            context,
+                            'กำลังสร้างบัญชี...',
+                            'Creating account...',
+                          )
+                        : tr(context, 'สมัครสมาชิก', 'Sign up'),
                     onPressed: _busy ? null : _createAccount,
                   ),
                   const SizedBox(height: 16),
@@ -199,12 +249,14 @@ class _RegisterPageState extends State<RegisterPage> {
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Text('มีบัญชีแล้ว? '),
+                      Text(tr(context, 'มีบัญชีแล้ว? ', 'Have an account? ')),
                       TextButton(
                         onPressed: _busy
                             ? null
                             : () => Navigator.of(context).pop(),
-                        child: const Text('กลับไปเข้าสู่ระบบ'),
+                        child: Text(
+                          tr(context, 'กลับไปเข้าสู่ระบบ', 'Back to sign in'),
+                        ),
                       ),
                     ],
                   ),

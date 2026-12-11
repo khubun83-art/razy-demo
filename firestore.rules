@@ -46,31 +46,40 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if isAdmin();
     }
-    // Name and phone, seen by their owner and admins only.
-    match /raffleEntries/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      allow delete: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      allow create, update: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['round', 'name', 'xp', 'choice'])
-        && !exists(/databases/$(database)/documents/banned/$(request.auth.uid))
+    // One spin per player per round; the server's clock decides the result.
+    match /spins/{id} {
+      allow read: if request.auth != null && (resource == null
+        || resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if request.auth != null
+        && id == string(get(/databases/$(database)/documents/raffle/current).data.round) + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'round', 'code', 'at'])
+        && request.resource.data.uid == request.auth.uid
         && request.resource.data.round == get(/databases/$(database)/documents/raffle/current).data.round
-        && get(/databases/$(database)/documents/raffle/current).data.drawn == false
-        && request.resource.data.name is string
         && request.resource.data.name.size() <= 60
-        && request.resource.data.choice is string
-        && request.resource.data.choice.size() <= 60
-        && request.resource.data.xp is int;
+        && request.resource.data.code.matches('^[A-Z0-9]{10}$')
+        && request.resource.data.at == request.time
+        && !exists(/databases/$(database)/documents/banned/$(request.auth.uid));
     }
-    // The gift link, readable by the winner alone.
-    match /raffleWins/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      allow write: if isAdmin();
+    function wonBySpin(code) {
+      let round = get(/databases/$(database)/documents/raffle/current).data;
+      let spin = get(/databases/$(database)/documents/spins/$(string(round.round) + '_' + request.auth.uid)).data;
+      let slot = spin.at.toMillis() % 100;
+      return spin.code == code
+        && round.slots[slot] != ''
+        && request.resource.data.keys().hasOnly(['title', 'money', 'needSurvey', 'claimedBy', 'paid'])
+        && request.resource.data.title == round.slots[slot]
+        && request.resource.data.money == round.moneySlots[slot]
+        && request.resource.data.needSurvey == round.needSurvey
+        && request.resource.data.claimedBy == ''
+        && request.resource.data.paid == false;
     }
     // A prize code: only someone holding it can open it, and only once.
     match /prizeCodes/{code} {
       allow get: if request.auth != null && (resource == null
         || resource.data.claimedBy in ['', request.auth.uid] || isAdmin());
-      allow list, create, delete: if isAdmin();
+      allow list, delete: if isAdmin();
+      // A player may only make the code their own spin won.
+      allow create: if isAdmin() || (request.auth != null && wonBySpin(code));
       // Claim once: money needs a phone number, a condition needs the form.
       allow update: if isAdmin() || (request.auth != null && resource.data.claimedBy == ''
         && request.resource.data.claimedBy == request.auth.uid
@@ -81,20 +90,6 @@ service cloud.firestore {
           || request.resource.data.phone.matches('^0[689][0-9]{8}$'))
         && (resource.data.needSurvey != true
           || exists(/databases/$(database)/documents/satisfaction/$(request.auth.uid))));
-    }
-    // Announcement and where to pay: everyone reads, admins write.
-    match /config/{doc} {
-      allow read: if request.auth != null;
-      allow write: if isAdmin();
-    }
-    // Satisfaction answers: written by their owner, read by admins.
-    match /satisfaction/{userId} {
-      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      allow create, update: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['scores', 'comment', 'at'])
-        && request.resource.data.scores is list
-        && request.resource.data.scores.size() <= 10
-        && request.resource.data.comment.size() <= 300;
     }
     // Each slip counts once: creating it again is an update, and refused.
     match /usedSlips/{ref} {

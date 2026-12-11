@@ -7,33 +7,32 @@ import 'package:razybot/state/progress.dart';
 import 'package:razybot/state/raffle.dart';
 
 class _Fake implements RaffleStore {
-  final saved = <RaffleEntry>[];
-  String? drawnFor;
+  Spin? saved;
+  String? granted;
   String phone = '';
   bool taken = false;
 
+  /// The roll the next spin gets.
+  int roll = 3;
+
   @override
-  Future<Raffle?> current() async => Raffle(
-    round: 1,
-    title: 'รางวัล',
-    drawn: drawnFor != null,
-    choices: const ['ขนม', 'เงิน'],
-  );
+  Future<Raffle?> current() async =>
+      const Raffle(round: 1, title: 'รางวัล', odds: [Odds('ขนม', 10)]);
   @override
-  Future<bool> entered(String uid, int round) async => saved.isNotEmpty;
+  Future<Spin?> spun(String uid, int round) async => saved;
   @override
-  Future<void> enter(int round, RaffleEntry entry) async => saved.add(entry);
+  Future<Spin> spin(String uid, String name, int round) async =>
+      saved = Spin(uid, name, 'CODE', roll);
   @override
-  Future<String?> prize(String uid, int round) async => null;
+  Future<void> grant(Raffle raffle, Spin spin) async {
+    final wheel = wheelOf(raffle.odds);
+    if (wheel[landing(wheel, spin.roll)].title.isNotEmpty) granted = spin.code;
+  }
+
   @override
-  Future<List<RaffleEntry>> entries(int round) async => saved;
+  Future<List<Spin>> spins(int round) async => [];
   @override
   Future<void> start(Raffle next) async {}
-  @override
-  Future<String> draw(Raffle raffle, RaffleEntry winner) async {
-    drawnFor = winner.uid;
-    return 'CODE';
-  }
 
   @override
   Future<String> createCode(Prize prize) async => 'CODE';
@@ -74,7 +73,7 @@ void main() {
     expect(validGiftLink('https://gift.truemoney.com.evil.io/'), isFalse);
   });
 
-  test('the welcome bonus pays for one ticket, once', () {
+  test('the welcome bonus pays for one spin, once', () {
     final progress = LearnerProgress()
       ..claimWelcome()
       ..claimWelcome();
@@ -83,34 +82,31 @@ void main() {
     expect(progress.spendCoins(1), isFalse);
   });
 
-  testWidgets('buy a ticket, then the admin spins with one player', (
-    tester,
-  ) async {
-    _tall(tester);
-    final store = _Fake();
-    final progress = LearnerProgress()..claimWelcome();
-    await tester.pumpWidget(
-      ProgressScope(
-        progress: progress,
-        child: MaterialApp(
-          home: RafflePage(store: store, uid: 'u', name: 'น้อง', admin: true),
+  for (final (roll, text) in [
+    (3, 'คุณได้ ขนม!'),
+    (50, 'ไม่ได้รางวัล ขอบคุณ'),
+  ]) {
+    testWidgets('the player spins once, rolling $roll', (tester) async {
+      _tall(tester);
+      final store = _Fake()..roll = roll;
+      final progress = LearnerProgress()..claimWelcome();
+      await tester.pumpWidget(
+        ProgressScope(
+          progress: progress,
+          child: MaterialApp(
+            home: RafflePage(store: store, uid: 'u', name: 'น', admin: false),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('ซื้อสิทธิ์ 30 เหรียญ'));
-    await tester.pump();
-    expect(store.saved, isEmpty);
-    await tester.tap(find.text('ขนม'));
-    await tester.tap(find.text('ซื้อสิทธิ์ 30 เหรียญ'));
-    await tester.pumpAndSettle();
-    expect(store.saved.single.choice, 'ขนม');
-    expect(progress.coins, 0);
-    await tester.tap(find.text('หมุนวงล้อ'));
-    await tester.pumpAndSettle();
-    expect(store.drawnFor, 'u');
-    expect(tester.takeException(), isNull);
-  });
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('หมุนวงล้อ (30 เหรียญ)'));
+      await tester.pumpAndSettle();
+      expect(progress.coins, 0);
+      expect(find.textContaining(text), findsOneWidget);
+      expect(store.granted, roll == 3 ? 'CODE' : null);
+      expect(find.text('หมุนวงล้อ (30 เหรียญ)'), findsNothing);
+    });
+  }
 
   testWidgets('money needs a phone number before it is claimed', (
     tester,
@@ -137,13 +133,18 @@ void main() {
     expect(find.textContaining('ภายใน 24 ชั่วโมง'), findsOneWidget);
   });
 
-  test('prizes come up by their percent', () {
-    const odds = [Odds('a', 10), Odds('b', 90)];
-    expect(pickOdds(odds, 0)?.title, 'a');
-    expect(pickOdds(odds, 9)?.title, 'a');
-    expect(pickOdds(odds, 10)?.title, 'b');
-    expect(pickOdds(odds, 99)?.title, 'b');
-    expect(pickOdds(const [], 5), isNull);
+  test('the wheel is divided by percent, the rest wins nothing', () {
+    final wheel = wheelOf(const [Odds('a', 10), Odds('b', 30)]);
+    expect(wheel.last.title, '');
+    expect(wheel.last.percent, 60);
+    expect([0, 9, 10, 39, 40, 99].map((r) => landing(wheel, r)), [
+      0,
+      0,
+      1,
+      1,
+      2,
+      2,
+    ]);
   });
 
   test('survey averages and spread', () {

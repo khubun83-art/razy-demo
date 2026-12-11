@@ -110,8 +110,17 @@ class _ProfilePageState extends State<ProfilePage> {
       await user.updateDisplayName(result);
       if (mounted) setState(() {});
     } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text('บันทึกชื่อไม่สำเร็จ (${error.code})')),
+        SnackBar(
+          content: Text(
+            tr(
+              context,
+              'บันทึกชื่อไม่สำเร็จ (${error.code})',
+              'Could not save the name (${error.code})',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -133,7 +142,15 @@ class _ProfilePageState extends State<ProfilePage> {
     } on AvatarImageException catch (error) {
       say(error.message);
     } catch (_) {
-      say('เปิดรูปไม่สำเร็จ ลองใหม่อีกครั้ง');
+      if (mounted) {
+        say(
+          tr(
+            context,
+            'เปิดรูปไม่สำเร็จ ลองใหม่อีกครั้ง',
+            'Could not open the picture',
+          ),
+        );
+      }
     }
   }
 
@@ -147,16 +164,15 @@ class _ProfilePageState extends State<ProfilePage> {
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
+    final denied = tr(
+      context,
+      'ไม่ได้รับอนุญาตแจ้งเตือน เปิดได้ที่ตั้งค่าเครื่อง → แอป → การแจ้งเตือน',
+      'Notifications are blocked. Allow them in Settings, Apps, Notifications',
+    );
     if (await reminders_state.reminders.requestPermission()) {
       progress.setReminder(on: true);
     } else {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'ไม่ได้รับอนุญาตแจ้งเตือน เปิดได้ที่ตั้งค่าเครื่อง → แอป → การแจ้งเตือน',
-          ),
-        ),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(denied)));
     }
   }
 
@@ -191,7 +207,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       : Icons.radio_button_unchecked_rounded,
                 ),
                 title: Text(
-                  'สร้างบอทดิสคอร์ด',
+                  tr(context, 'สร้างบอทดิสคอร์ด', 'Build a Discord bot'),
                   style: TextStyle(fontFamily: f.heading, fontSize: 18),
                 ),
                 subtitle: Text(f.name, style: TextStyle(fontFamily: f.body)),
@@ -300,14 +316,18 @@ class _ProfilePageState extends State<ProfilePage> {
     final user = _user;
     final name = user?.displayName?.isNotEmpty == true
         ? user!.displayName!
-        : 'ผู้เรียน';
+        : tr(context, 'ผู้เรียน', 'Learner');
     // Google and Facebook accounts have no password to change here.
     final hasPassword =
         user?.providerData.any((p) => p.providerId == 'password') ?? false;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        _header(name, user?.email ?? 'โหมดทดสอบ', progress),
+        _header(
+          name,
+          user?.email ?? tr(context, 'โหมดทดสอบ', 'Test mode'),
+          progress,
+        ),
         const SizedBox(height: 18),
         Row(
           children: [
@@ -616,7 +636,11 @@ class _ProfilePageState extends State<ProfilePage> {
                   'บันทึกความคืบหน้าไว้กับบัญชีของคุณ',
                   'Progress is saved to your account',
                 )
-              : 'โหมดเดโม: ความคืบหน้าจะหายเมื่อปิดแอปหรือออกจากระบบ',
+              : tr(
+                  context,
+                  'โหมดเดโม: ความคืบหน้าจะหายเมื่อปิดแอปหรือออกจากระบบ',
+                  'Demo mode: progress is lost when you close the app or sign out',
+                ),
           textAlign: TextAlign.center,
           style: TextStyle(color: context.colors.muted, fontSize: 12),
         ),
