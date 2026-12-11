@@ -97,6 +97,10 @@ class _RafflePageState extends State<RafflePage> {
           spun = await widget.store.spun(widget.uid, raffle.round);
           // A win interrupted before its code was made is finished here.
           if (spun != null) await widget.store.grant(raffle, spun);
+          if (spun != null && mounted && _target == null) {
+            ProgressScope.read(context)
+                .claimSpinXp(raffle.round, spinXp(spun.roll));
+          }
         }
       }
       if (!mounted) return;
@@ -238,7 +242,13 @@ class _RafflePageState extends State<RafflePage> {
         names: [for (final o in wheel) name(o)],
         weights: [for (final o in wheel) o.percent],
         winner: _target,
-        onStopped: () => setState(() => _stopped = true),
+        onStopped: () {
+          if (_spun != null) {
+            ProgressScope.read(context)
+                .claimSpinXp(raffle.round, spinXp(_spun!.roll));
+          }
+          setState(() => _stopped = true);
+        },
       ),
       const SizedBox(height: 12),
       for (final o in wheel) Text('${name(o)}  ${o.percent}%', style: muted),
@@ -247,6 +257,11 @@ class _RafflePageState extends State<RafflePage> {
         PrimaryButton(
           label: 'หมุนวงล้อ (${raffle.cost} เหรียญ)',
           onPressed: _busy ? null : () => _spin(raffle),
+        ),
+      if (show)
+        Text(
+          'ได้ ${spinXp(spun!.roll)} XP จากการหมุน',
+          style: const TextStyle(fontSize: 18),
         ),
       if (show && won.title.isEmpty)
         const Text(

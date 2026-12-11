@@ -115,7 +115,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('หมุนวงล้อ (30 เหรียญ)'));
       await tester.pumpAndSettle();
-      expect(progress.coins, 0);
+      // Every spin earns XP, and XP earns coins.
+      expect(progress.xp, 30 + spinXp(roll));
+      expect(progress.coins, spinXp(roll));
       expect(find.textContaining(text), findsOneWidget);
       expect(store.granted, roll == 3 ? 'CODE' : null);
       expect(find.text('หมุนวงล้อ (30 เหรียญ)'), findsNothing);

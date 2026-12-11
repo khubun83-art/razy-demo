@@ -318,6 +318,16 @@ class LearnerProgress extends ChangeNotifier {
     return true;
   }
 
+  /// Wheel rounds whose XP was already given.
+  final Set<int> _spinRounds = {};
+
+  /// Every spin earns XP, once per round, win or not.
+  void claimSpinXp(int round, int xp) {
+    if (!_spinRounds.add(round)) return;
+    _addXp(xp);
+    _changed();
+  }
+
   /// Gives a ticket's price back when entering failed.
   void refundCoins(int amount) {
     _coins += amount;
@@ -708,6 +718,7 @@ class LearnerProgress extends ChangeNotifier {
     _xpDay = '';
     _goalPaidDay = '';
     _paidStreaks.clear();
+    _spinRounds.clear();
   }
 
   void _changed() {
@@ -746,6 +757,7 @@ class LearnerProgress extends ChangeNotifier {
     'xpDay': _xpDay,
     'goalPaidDay': _goalPaidDay,
     'paidStreaks': _paidStreaks.toList(),
+    'spinRounds': _spinRounds.toList(),
     'onboarded': _onboarded,
     // Copied: the store must not see this map cleared on sign-out.
     'projects': {for (final e in _projects.entries) e.key: e.value},
@@ -759,6 +771,12 @@ class LearnerProgress extends ChangeNotifier {
   };
 
   void _applyJson(Map<String, dynamic> data) {
+    _spinRounds
+      ..clear()
+      ..addAll(
+        (data['spinRounds'] as List?)?.whereType<num>().map((n) => n.toInt()) ??
+            const [],
+      );
     _xp = (data['xp'] as num?)?.toInt() ?? 0;
     // Older saves had no coins: start them with as many as their XP.
     _coins = (data['coins'] as num?)?.toInt() ?? _xp;

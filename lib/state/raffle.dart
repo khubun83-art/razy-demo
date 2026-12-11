@@ -69,6 +69,9 @@ List<Odds> wheelOf(List<Odds> prizes) {
   return [...prizes, if (rest > 0) Odds('', rest)];
 }
 
+/// The XP a spin earns, 5 to 25.
+int spinXp(int roll) => 5 + (roll * 7 % 5) * 5;
+
 /// The event on offer: every player spins once.
 class Raffle {
   const Raffle({
