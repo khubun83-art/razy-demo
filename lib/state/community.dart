@@ -237,8 +237,20 @@ class FirestoreCommunity implements CommunityStore {
       _apps.doc(uid).update({'status': 'approved', 'key': newDevKey()});
 
   @override
-  Future<void> refuseSlip(String uid, String note) =>
-      _apps.doc(uid).update({'status': 'accepted', 'note': note, 'slip': ''});
+  Future<void> refuseSlip(String uid, String note) async {
+    final ref = (await _apps.doc(uid).get()).data()?['slipRef'];
+    final batch = _db.batch()
+      ..update(_apps.doc(uid), {
+        'status': 'accepted',
+        'note': note,
+        'slip': '',
+      });
+    // A slip refused by mistake can be sent again.
+    if (ref is String && ref.isNotEmpty) {
+      batch.delete(_db.collection('usedSlips').doc(ref));
+    }
+    await batch.commit();
+  }
 
   @override
   Future<String> payment() async =>

@@ -198,9 +198,10 @@ class ServerSetup {
           for (final e in ((map['faq'] as Map?) ?? const {}).entries.take(25))
             if (e.key is String && e.value is String)
               (e.key as String).length > 100
-                      ? (e.key as String).substring(0, 100)
-                      : e.key as String:
-                  e.value as String,
+                  ? (e.key as String).substring(0, 100)
+                  : e.key as String: (e.value as String).length > 2000
+                  ? (e.value as String).substring(0, 2000)
+                  : e.value as String,
         },
       );
     } catch (_) {
@@ -280,7 +281,7 @@ class ServerSetup {
         })}',
         'ROLES = list(RULES)',
         '# Emoji cannot open a form, so only plain roles get one.',
-        'PLAIN = [n for n in ROLES if not RULES[n]["ask"] and not RULES[n]["keys"]]',
+        'PLAIN = [n for n in ROLES if not RULES[n]["ask"] and not RULES[n]["keys"]][:10]',
         'EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]',
         'PANEL = "**รับยศ**"',
         '',
@@ -414,6 +415,14 @@ class ServerSetup {
       '    return found or await guild.create_text_channel(name, **kwargs)',
       '',
       '',
+      'async def read_only(guild, name):',
+      '    channel = await room(guild, name)',
+      '    # Also locks a room that was there before.',
+      '    await channel.set_permissions(guild.me, send_messages=True, view_channel=True)',
+      '    await channel.set_permissions(guild.default_role, send_messages=False)',
+      '    return channel',
+      '',
+      '',
       '@tree.command(name="setup", description="สร้างห้องและแผงรับยศ")',
       '@discord.app_commands.default_permissions(administrator=True)',
       '@discord.app_commands.guild_only()',
@@ -438,11 +447,7 @@ class ServerSetup {
         '        await guild.edit(system_channel_flags=flags)',
       ],
       if (panel.isNotEmpty && roles.isNotEmpty) ...[
-        '        locked = {',
-        '            guild.default_role: discord.PermissionOverwrite(send_messages=False),',
-        '            guild.me: discord.PermissionOverwrite(send_messages=True, view_channel=True),',
-        '        }',
-        '        channel = await room(guild, ROLE_ROOM, overwrites=locked)',
+        '        channel = await read_only(guild, ROLE_ROOM)',
         '        # Only the old panels this bot posted are removed.',
         '        await channel.purge(limit=50, check=lambda m: m.author.id == client.user.id and m.content.startswith(PANEL))',
         if (buttons)
@@ -457,7 +462,7 @@ class ServerSetup {
         ],
       ],
       for (final name in readOnlyRooms)
-        '        await room(guild, ${q(_room(name))}, overwrites={guild.default_role: discord.PermissionOverwrite(send_messages=False), guild.me: discord.PermissionOverwrite(send_messages=True)})',
+        '        await read_only(guild, ${q(_room(name))})',
       '        pass',
       '    except discord.Forbidden:',
       '        await interaction.followup.send("บอทไม่มีสิทธิ์พอ ต้องมี Manage Channels, Manage Roles และ Manage Server", ephemeral=True)',

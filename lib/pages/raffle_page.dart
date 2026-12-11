@@ -59,6 +59,11 @@ class _RafflePageState extends State<RafflePage> {
   }
 
   Future<void> _open() async {
+    if (_odds.any(
+      (r) => r.title.trim().isEmpty && r.percent.trim().isNotEmpty,
+    )) {
+      return _say('มีแถวที่ใส่ % แต่ยังไม่ใส่รางวัล');
+    }
     final odds = [
       for (final r in _odds)
         if (r.title.trim().isNotEmpty)
@@ -175,7 +180,19 @@ class _RafflePageState extends State<RafflePage> {
       await widget.store.grant(raffle, spin);
     } catch (_) {
       // The coins are only gone when the spin was recorded.
-      if (_spun == null) progress.refundCoins(raffle.cost);
+      if (_spun == null) {
+        Spin? saved;
+        try {
+          saved = await widget.store.spun(widget.uid, raffle.round);
+        } catch (_) {
+          // Unknown: treated as not recorded.
+        }
+        if (saved == null) {
+          progress.refundCoins(raffle.cost);
+        } else {
+          await _load();
+        }
+      }
       if (mounted) _say('ทำไม่สำเร็จ ลองใหม่อีกครั้ง');
     } finally {
       if (mounted) setState(() => _busy = false);

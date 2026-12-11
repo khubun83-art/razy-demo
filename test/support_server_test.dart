@@ -29,6 +29,24 @@ void main() {
     if (out != null) File(out).writeAsStringSync(code);
   });
 
+  test('existing rooms get locked and a long answer is cut', () {
+    final setup = ServerSetup.decode(
+      ServerSetup(
+        buttons: false,
+        roles: [for (var i = 0; i < 10; i++) RoleRule('r$i')],
+        register: true,
+        registerRole: 'more',
+        readOnlyRooms: const ['news'],
+        faq: {'long': 'a' * 3000},
+      ).encode(),
+    );
+    expect(setup.faq['long']!.length, 2000);
+    final code = setup.python().join('\n');
+    expect(code, contains('await read_only(guild, "news")'));
+    expect(code, contains('await read_only(guild, ROLE_ROOM)'));
+    expect(code, contains('RULES[n]["keys"]][:10]'));
+  });
+
   test('the support bot has registration, answers and a command room', () {
     final back = ServerSetup.decode(supportSetup.encode());
     expect(back.commandOnly, isTrue);
