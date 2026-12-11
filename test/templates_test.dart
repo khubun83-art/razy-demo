@@ -29,4 +29,21 @@ void main() {
     sim.room = 'games';
     expect(sim.message('/dice'), hasLength(1));
   });
+
+  test('switched-on questions become a form on a slash command', () {
+    final register = botTemplates.firstWhere((t) => t.title == 'บอทลงทะเบียน');
+    final blocks = register.build(
+      {},
+      on: {TemplateOption.askName, TemplateOption.askAge},
+    );
+    expect(blocks.single.actions.first.type, ActionType.ask);
+    expect(generatePython(blocks), contains('send_modal(Form0())'));
+    expect(generatePython(blocks), contains('label="อายุ"'));
+    expect(generateJavaScript(blocks), contains('showModal('));
+    expect(generateJavaScript(blocks), contains('isModalSubmit()'));
+    expect(
+      register.build({}, on: {}).single.actions.map((a) => a.type),
+      isNot(contains(ActionType.ask)),
+    );
+  });
 }

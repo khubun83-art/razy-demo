@@ -104,7 +104,13 @@ enum ActionType {
   unrole('ถอดยศ', 'ชื่อยศ', 'สมาชิก', Icons.remove_moderator_rounded),
   thread('สร้างเธรด', 'ชื่อเธรด', 'คุยกันต่อ', Icons.forum_rounded),
   timeout('ปิดปากชั่วคราว', 'นาที', '5', Icons.volume_off_rounded),
-  image('ส่งรูปภาพ', 'ลิงก์รูป', mascotUrl, Icons.image_rounded);
+  image('ส่งรูปภาพ', 'ลิงก์รูป', mascotUrl, Icons.image_rounded),
+  ask(
+    'ถามข้อมูล (บล็อกแรก)',
+    'คำถาม คั่นด้วย ,',
+    'ชื่อ,อายุ',
+    Icons.quiz_rounded,
+  );
 
   const ActionType(this.label, this.field, this.initial, this.icon);
 
@@ -280,7 +286,8 @@ class TriggerBlock {
   /// delete, pin, react to or start a thread from.
   List<ActionType> get allowed => [
     for (final a in type.actions)
-      if (!isSlash || !_needsMessage.contains(a)) a,
+      // Only a slash command can open a form.
+      if (isSlash ? !_needsMessage.contains(a) : a != ActionType.ask) a,
   ];
 
   /// [channel] as typed, without a leading `#`.
@@ -299,6 +306,20 @@ String _imageUrl(String text) {
   return url != null && url.isScheme('https') && url.host.isNotEmpty
       ? text.trim()
       : mascotUrl;
+}
+
+/// Discord forms take at most five questions of 45 characters.
+List<String> questions(String text) => [
+  for (final q in _choices(text).take(5))
+    q.length > 45 ? q.substring(0, 45) : q,
+];
+
+/// The block that opens a form before the rest of a command runs.
+ActionBlock? _form(List<TriggerBlock> stacks) {
+  for (final b in stacks) {
+    if (b.actions.firstOrNull?.type == ActionType.ask) return b.actions.first;
+  }
+  return null;
 }
 
 /// Slash blocks grouped by command name: Discord allows each name once.
@@ -442,6 +463,7 @@ List<String> _pySlash(
     ActionType.react ||
     ActionType.pin ||
     ActionType.thread ||
+    ActionType.ask ||
     ActionType.status => const [],
   };
 }
@@ -510,6 +532,7 @@ List<String> _jsSlash(
     ActionType.react ||
     ActionType.pin ||
     ActionType.thread ||
+    ActionType.ask ||
     ActionType.status => const [],
   };
 }
@@ -543,6 +566,7 @@ String generatePython(List<TriggerBlock> blocks) {
           channel,
           'embed=discord.Embed().set_image(url=${_quote(_imageUrl(a.value))})',
         ),
+        ActionType.ask => const [],
         ActionType.send => post(channel, _quote(a.value)),
         ActionType.embed => post(
           channel,
@@ -722,6 +746,55 @@ String generatePython(List<TriggerBlock> blocks) {
     final option = stacks.any((b) => b.type == TriggerType.startsWith);
     final rooms = {for (final b in stacks) b.room};
     final limited = !rooms.contains('');
+    final form = _form(stacks);
+    final rest = [
+      for (final b in stacks)
+        TriggerBlock(
+          b.type,
+          value: b.value,
+          channel: b.channel,
+          actions: [
+            for (final x in b.actions)
+              if (!identical(x, form)) x,
+          ],
+        ),
+    ];
+    final slow = stacks.any(
+      (b) => _all(b.actions)
+          .any((a) => a.type == ActionType.wait || a.type == ActionType.typing),
+    );
+    List<String> run() => [
+      // Discord gives up after three seconds without an answer.
+      if (slow) 'await interaction.response.defer()',
+      for (final b in rest)
+        if (b.room.isEmpty || rooms.length == 1)
+          ...body(b.actions, 'interaction')
+        else ...[
+          'if getattr(interaction.channel, "name", None) == ${_quote(b.room)}:',
+          ...indent(body(b.actions, 'interaction'), 1),
+        ],
+      'if not interaction.extras.get("said"):',
+      '    await say(interaction, "เรียบร้อย", ephemeral=True)',
+    ];
+    if (form != null) {
+      final asked = questions(form.value);
+      out.addAll([
+        '',
+        '',
+        'class Form$number(discord.ui.Modal, title=${_quote(name)}):',
+        for (var i = 0; i < asked.length; i++)
+          '    q$i = discord.ui.TextInput(label=${_quote(asked[i])}, max_length=100)',
+        '',
+        '    async def on_submit(self, interaction: discord.Interaction):',
+        ...indent([
+          'text = ""',
+          if (slow) 'await interaction.response.defer(ephemeral=True)',
+          // Only the person who answered sees it; nothing is stored.
+          'await say(interaction, ${[for (var i = 0; i < asked.length; i++) '${_quote('${asked[i]}: ')} + self.q$i.value'].join(' + "\\n" + ')}, ephemeral=True)',
+          ...run().where((l) => l != 'await interaction.response.defer()'),
+        ], 2),
+      ]);
+    }
     out.addAll([
       '',
       '',
@@ -734,22 +807,10 @@ String generatePython(List<TriggerBlock> blocks) {
           '    await say(interaction, ${_quote('ใช้คำสั่งนี้ในห้อง ${rooms.map((r) => '#$r').join(' ')}')}, ephemeral=True)',
           '    return',
         ],
-        // Discord gives up after three seconds without an answer.
-        if (stacks.any(
-          (b) => _all(b.actions).any(
-            (a) => a.type == ActionType.wait || a.type == ActionType.typing,
-          ),
-        ))
-          'await interaction.response.defer()',
-        for (final b in stacks)
-          if (b.room.isEmpty || rooms.length == 1)
-            ...body(b.actions, 'interaction')
-          else ...[
-            'if getattr(interaction.channel, "name", None) == ${_quote(b.room)}:',
-            ...indent(body(b.actions, 'interaction'), 1),
-          ],
-        'if not interaction.extras.get("said"):',
-        '    await say(interaction, "เรียบร้อย", ephemeral=True)',
+        if (form != null)
+          'await interaction.response.send_modal(Form${number - 1}())'
+        else
+          ...run(),
       ], 1),
     ]);
   }
@@ -816,6 +877,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
         ActionType.image => [
           'await $channel.send({ embeds: [new EmbedBuilder().setImage(${_quote(_imageUrl(a.value))})] });',
         ],
+        ActionType.ask => const [],
         ActionType.send => ['await $channel.send(${_quote(a.value)});'],
         ActionType.embed => [
           'await $channel.send({ embeds: [new EmbedBuilder().setTitle(${_quote(_title(a.value))})] });',
@@ -954,8 +1016,40 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     out.addAll([
       '',
       'client.on(Events.InteractionCreate, async (interaction) => {',
-      '  if (!interaction.isChatInputCommand()) return;',
     ]);
+    final forms = <String>{};
+    for (final MapEntry(key: name, value: stacks) in slashes.entries) {
+      final form = _form(stacks);
+      if (form == null) continue;
+      forms.add(name);
+      final asked = questions(form.value);
+      out.addAll([
+        '  if (interaction.isModalSubmit() && interaction.customId === ${_quote('form:$name')}) {',
+        '    const text = "";',
+        if (stacks.any(
+          (b) => _all(b.actions).any(
+            (a) => a.type == ActionType.wait || a.type == ActionType.typing,
+          ),
+        ))
+          '    await interaction.deferReply({ flags: 64 });',
+        // Only the person who answered sees it; nothing is stored.
+        '    await say(interaction, { content: ${[for (var i = 0; i < asked.length; i++) '${_quote('${asked[i]}: ')} + interaction.fields.getTextInputValue("q$i")'].join(' + "\\n" + ')}, flags: 64 });',
+        for (final b in stacks) ...[
+          if (b.room.isNotEmpty && {for (final x in stacks) x.room}.length > 1)
+            '    if (interaction.channel.name === ${_quote(b.room)}) {',
+          for (final line in body([
+            for (final x in b.actions)
+              if (!identical(x, form)) x,
+          ], 'interaction'))
+            '    $line',
+          if (b.room.isNotEmpty && {for (final x in stacks) x.room}.length > 1)
+            '    }',
+        ],
+        '    return;',
+        '  }',
+      ]);
+    }
+    out.add('  if (!interaction.isChatInputCommand()) return;');
     for (final MapEntry(key: name, value: stacks) in slashes.entries) {
       final rooms = {for (final b in stacks) b.room};
       out.addAll([
@@ -967,13 +1061,27 @@ String generateJavaScript(List<TriggerBlock> blocks) {
           '      return;',
           '    }',
         ],
-        if (stacks.any(
-          (b) => _all(b.actions).any(
-            (a) => a.type == ActionType.wait || a.type == ActionType.typing,
-          ),
-        ))
+        if (forms.contains(name))
+          '    await interaction.showModal(${jsonEncode({
+            'custom_id': 'form:$name',
+            'title': name,
+            'components': [
+              for (final (i, q) in questions(_form(stacks)!.value).indexed) {
+                  'type': 1,
+                  'components': [
+                    {'type': 4, 'custom_id': 'q$i', 'label': q, 'style': 1, 'max_length': 100},
+                  ],
+                },
+            ],
+          })});\n    return;',
+        if (!forms.contains(name) &&
+            stacks.any(
+              (b) => _all(b.actions).any(
+                (a) => a.type == ActionType.wait || a.type == ActionType.typing,
+              ),
+            ))
           '    await interaction.deferReply();',
-        for (final b in stacks)
+        for (final b in forms.contains(name) ? <TriggerBlock>[] : stacks)
           if (b.room.isEmpty || rooms.length == 1) ...[
             for (final line in body(b.actions, 'interaction')) '    $line',
           ] else ...[
@@ -981,7 +1089,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
             for (final line in body(b.actions, 'interaction')) '      $line',
             '    }',
           ],
-        '    if (!interaction.said) await say(interaction, { content: "เรียบร้อย", flags: 64 });',
+        if (!forms.contains(name)) '    if (!interaction.said) await say(interaction, { content: "เรียบร้อย", flags: 64 });',
         '  }',
       ]);
     }

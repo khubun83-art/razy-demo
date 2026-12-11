@@ -36,6 +36,7 @@ const _actionColors = {
   ActionType.thread: Color(0xFF57534E),
   ActionType.timeout: Color(0xFF7F1D1D),
   ActionType.image: Color(0xFF7F1D1D),
+  ActionType.ask: Color(0xFF7F1D1D),
 };
 
 /// Snap blocks together, then turn them into bot code.
