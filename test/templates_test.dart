@@ -36,14 +36,31 @@ void main() {
       {},
       on: {TemplateOption.askName, TemplateOption.askAge},
     );
-    expect(blocks.single.actions.first.type, ActionType.ask);
-    expect(generatePython(blocks), contains('send_modal(Form0())'));
+    expect(blocks.last.actions.first.type, ActionType.ask);
+    expect(generatePython(blocks), contains('send_modal(Form'));
     expect(generatePython(blocks), contains('label="อายุ"'));
     expect(generateJavaScript(blocks), contains('showModal('));
     expect(generateJavaScript(blocks), contains('isModalSubmit()'));
     expect(
-      register.build({}, on: {}).single.actions.map((a) => a.type),
+      register.build({}, on: {}).last.actions.map((a) => a.type),
       isNot(contains(ActionType.ask)),
     );
+  });
+
+  test('combined templates list their commands in one /help', () {
+    final blocks = combineTemplates(botTemplates, {
+      TemplateField.name: 'RazySupport',
+    });
+    final slash = [
+      for (final b in blocks)
+        if (b.isSlash) b.slashName,
+    ];
+    expect(slash.where((n) => n == 'help'), hasLength(1));
+    expect(slash.where((n) => n == 'register'), hasLength(1));
+    final help = blocks.firstWhere((b) => b.slashName == 'help');
+    expect(help.actions.last.value, contains('/report'));
+    final py = generatePython(blocks);
+    expect(py, contains('name="razy-staff"'));
+    expect(py, contains('AllowedMentions.none()'));
   });
 }

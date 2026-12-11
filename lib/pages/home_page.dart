@@ -8,6 +8,8 @@ import '../widgets/course_picker.dart';
 import '../widgets/lesson_path.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
+import '../widgets/token_dialogs.dart';
+import 'dev_portal_page.dart';
 import 'guide_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -52,6 +54,28 @@ class HomePage extends StatelessWidget {
         _Hero(progress: progress),
         const SizedBox(height: 12),
         _GoalCard(progress: progress),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context)
+                        .push(SmoothPageRoute(const DevPortalPage())),
+                icon: const Icon(Icons.smart_toy_rounded),
+                label: const Text('วิธีสร้างบอท'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => editToken(context),
+                icon: const Icon(Icons.key_rounded),
+                label: const Text('ใส่ Token'),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         const CoursePicker(),
         const SizedBox(height: 24),

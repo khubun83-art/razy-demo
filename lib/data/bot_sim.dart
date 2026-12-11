@@ -102,6 +102,8 @@ class BotSim {
           final asked = questions(value);
           did('📝 หน้าต่างกรอก: ${asked.join(', ')}');
           say([for (final q in asked) '$q: (คำตอบของคุณ)'].join('\n'));
+        case ActionType.forward:
+          did('📨 ส่งต่อไปห้อง #${value.trim()}');
         case ActionType.image:
           out.add(SimEvent(SimKind.image, value.trim()));
         case ActionType.reply:

@@ -110,6 +110,12 @@ enum ActionType {
     'คำถาม คั่นด้วย ,',
     'ชื่อ,อายุ',
     Icons.quiz_rounded,
+  ),
+  forward(
+    'ส่งต่อไปห้อง',
+    'ชื่อห้องผู้ดูแล',
+    'razy-staff',
+    Icons.forward_to_inbox_rounded,
   );
 
   const ActionType(this.label, this.field, this.initial, this.icon);
@@ -308,6 +314,8 @@ String _imageUrl(String text) {
       : mascotUrl;
 }
 
+String _roomName(String text) => text.trim().replaceFirst(RegExp('^#'), '');
+
 /// Discord forms take at most five questions of 45 characters.
 List<String> questions(String text) => [
   for (final q in _choices(text).take(5))
@@ -423,6 +431,11 @@ List<String> _pySlash(
     ActionType.random => say('random.choice(${jsonEncode(_choices(a.value))})'),
     ActionType.dice => say('f"🎲 {random.randint(1, ${_sides(a.value)})}"'),
     ActionType.echo => say('text or "..."'),
+    ActionType.forward => guild([
+      'target = discord.utils.get(interaction.guild.text_channels, name=${_quote(_roomName(a.value))})',
+      'if target:',
+      '    await target.send(f"{interaction.user.mention}: {text}", allowed_mentions=discord.AllowedMentions.none())',
+    ]),
     ActionType.mention => say(
       'interaction.user.mention + ${_quote(' ${a.value}')}',
     ),
@@ -492,6 +505,10 @@ List<String> _jsSlash(
       '"🎲 " + (Math.floor(Math.random() * ${_sides(a.value)}) + 1)',
     ),
     ActionType.echo => say('text || "..."'),
+    ActionType.forward => [
+      '{ const target = interaction.guild?.channels.cache.find((c) => c.name === ${_quote(_roomName(a.value))}); '
+          'if (target) await target.send({ content: interaction.user.toString() + ": " + text, allowedMentions: { parse: [] } }); }',
+    ],
     ActionType.mention => say(
       'interaction.user.toString() + ${_quote(' ${a.value}')}',
     ),
@@ -567,6 +584,12 @@ String generatePython(List<TriggerBlock> blocks) {
           'embed=discord.Embed().set_image(url=${_quote(_imageUrl(a.value))})',
         ),
         ActionType.ask => const [],
+        ActionType.forward => [
+          'if message.guild:',
+          '    target = discord.utils.get(message.guild.text_channels, name=${_quote(_roomName(a.value))})',
+          '    if target:',
+          '        await target.send(f"{message.author.mention}: {message.content}", allowed_mentions=discord.AllowedMentions.none())',
+        ],
         ActionType.send => post(channel, _quote(a.value)),
         ActionType.embed => post(
           channel,
@@ -787,10 +810,10 @@ String generatePython(List<TriggerBlock> blocks) {
         '',
         '    async def on_submit(self, interaction: discord.Interaction):',
         ...indent([
-          'text = ""',
           if (slow) 'await interaction.response.defer(ephemeral=True)',
           // Only the person who answered sees it; nothing is stored.
-          'await say(interaction, ${[for (var i = 0; i < asked.length; i++) '${_quote('${asked[i]}: ')} + self.q$i.value'].join(' + "\\n" + ')}, ephemeral=True)',
+          'text = ${[for (var i = 0; i < asked.length; i++) '${_quote('${asked[i]}: ')} + self.q$i.value'].join(' + "\\n" + ')}',
+          'await say(interaction, text, ephemeral=True)',
           ...run().where((l) => l != 'await interaction.response.defer()'),
         ], 2),
       ]);
@@ -878,6 +901,10 @@ String generateJavaScript(List<TriggerBlock> blocks) {
           'await $channel.send({ embeds: [new EmbedBuilder().setImage(${_quote(_imageUrl(a.value))})] });',
         ],
         ActionType.ask => const [],
+        ActionType.forward => [
+          '{ const target = message.guild?.channels.cache.find((c) => c.name === ${_quote(_roomName(a.value))}); '
+              'if (target) await target.send({ content: message.author.toString() + ": " + message.content, allowedMentions: { parse: [] } }); }',
+        ],
         ActionType.send => ['await $channel.send(${_quote(a.value)});'],
         ActionType.embed => [
           'await $channel.send({ embeds: [new EmbedBuilder().setTitle(${_quote(_title(a.value))})] });',
@@ -1025,7 +1052,6 @@ String generateJavaScript(List<TriggerBlock> blocks) {
       final asked = questions(form.value);
       out.addAll([
         '  if (interaction.isModalSubmit() && interaction.customId === ${_quote('form:$name')}) {',
-        '    const text = "";',
         if (stacks.any(
           (b) => _all(b.actions).any(
             (a) => a.type == ActionType.wait || a.type == ActionType.typing,
@@ -1033,7 +1059,8 @@ String generateJavaScript(List<TriggerBlock> blocks) {
         ))
           '    await interaction.deferReply({ flags: 64 });',
         // Only the person who answered sees it; nothing is stored.
-        '    await say(interaction, { content: ${[for (var i = 0; i < asked.length; i++) '${_quote('${asked[i]}: ')} + interaction.fields.getTextInputValue("q$i")'].join(' + "\\n" + ')}, flags: 64 });',
+        '    const text = ${[for (var i = 0; i < asked.length; i++) '${_quote('${asked[i]}: ')} + interaction.fields.getTextInputValue("q$i")'].join(' + "\\n" + ')};',
+        '    await say(interaction, { content: text, flags: 64 });',
         for (final b in stacks) ...[
           if (b.room.isNotEmpty && {for (final x in stacks) x.room}.length > 1)
             '    if (interaction.channel.name === ${_quote(b.room)}) {',

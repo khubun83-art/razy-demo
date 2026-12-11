@@ -7,6 +7,7 @@ enum TemplateField {
   name('ชื่อบอท', 'razybot'),
   room('ชื่อห้อง (เว้นว่าง = ไม่จำกัด)', ''),
   role('ชื่อยศ', 'สมาชิก'),
+  staff('ห้องผู้ดูแล (สร้างเป็นห้องส่วนตัว)', 'razy-staff'),
   image('ลิงก์รูป (https) ค่าเดิมคือมาสคอต', mascotUrl);
 
   const TemplateField(this.label, this.initial);
@@ -39,8 +40,9 @@ class TemplateInput {
     this.role,
     this.image,
     this.on,
-    this.question,
-  );
+    this.question, [
+    this.staff = 'razy-staff',
+  ]);
 
   final String name;
   final String room;
@@ -48,6 +50,7 @@ class TemplateInput {
   final String image;
   final Set<TemplateOption> on;
   final String question;
+  final String staff;
 
   /// The questions switched on, as the "ask" block takes them.
   String get asks => [
@@ -89,7 +92,7 @@ class BotTemplate {
       return v.isEmpty ? f.initial : v;
     }
 
-    return _build(
+    final blocks = _build(
       TemplateInput(
         get(TemplateField.name),
         get(TemplateField.room),
@@ -97,9 +100,76 @@ class BotTemplate {
         get(TemplateField.image),
         on ?? defaults,
         question,
+        get(TemplateField.staff),
       ),
     );
+    return withHelp(
+      blocks,
+      get(TemplateField.name),
+      get(TemplateField.room) == TemplateField.room.initial
+          ? ''
+          : get(TemplateField.room),
+    );
   }
+}
+
+/// What each template command does, for /help.
+const _about = {
+  '/rules': 'ดูกติกา',
+  '/dice': 'ทอยลูกเต๋า',
+  '/coin': 'ออกหัวหรือก้อย',
+  '/luck': 'ดูดวง',
+  '/report': 'แจ้งปัญหา จะมีหน้าต่างให้กรอก',
+  '/suggest': 'เสนอความคิดเห็น จะมีหน้าต่างให้กรอก',
+  '/register': 'ลงทะเบียน',
+  '/role': 'รับยศ',
+  '/unrole': 'คืนยศ',
+  '/announce': 'ประกาศ (เฉพาะแอดมิน) พิมพ์ข้อความในช่อง text',
+};
+
+/// Replaces any `/help` with one that lists every command in [blocks].
+List<TriggerBlock> withHelp(
+  List<TriggerBlock> blocks,
+  String name,
+  String room,
+) {
+  final rest = [
+    for (final b in blocks)
+      if (!(b.isSlash && b.slashName == 'help')) b,
+  ];
+  final lines = <String>{
+    for (final b in rest)
+      if (b.isSlash)
+        '/${b.slashName} — ${_about['/${b.slashName}'] ?? 'คำสั่งของบอท'}',
+  };
+  // Join-only bots have no command to explain.
+  if (lines.isEmpty) return rest;
+  return [
+    _on(TriggerType.command, room, [
+      _a(ActionType.embed, '$name ใช้ยังไง'),
+      _a(ActionType.send, ['/help — ดูคำสั่งทั้งหมด', ...lines].join('\n')),
+    ], '/help'),
+    ...rest,
+  ];
+}
+
+/// Joins templates into one bot. When two answer the same command the first
+/// one wins; join and leave blocks all stay.
+List<TriggerBlock> combineTemplates(
+  Iterable<BotTemplate> chosen,
+  Map<TemplateField, String> values,
+) {
+  final seen = <String>{};
+  final all = [
+    for (final template in chosen)
+      for (final b in template.build(values))
+        if (!b.type.isMessage ||
+            seen.add('${b.type.name} ${b.value.trim()} ${b.room}'))
+          b,
+  ];
+  final name = values[TemplateField.name]?.trim() ?? '';
+  final room = values[TemplateField.room]?.trim() ?? '';
+  return withHelp(all, name.isEmpty ? TemplateField.name.initial : name, room);
 }
 
 TriggerBlock _on(
@@ -140,6 +210,32 @@ final botTemplates = [
       _on(TriggerType.command, i.room, [
         _a(ActionType.random, 'ดวงดีมาก,ดวงกลาง ๆ,ระวังหน่อยนะ'),
       ], '/luck'),
+    ],
+  ),
+  BotTemplate(
+    'บอทแจ้งปัญหา',
+    '/report กรอกปัญหา แล้วส่งเข้าห้องผู้ดูแล',
+    Icons.bug_report_rounded,
+    [TemplateField.room, TemplateField.staff],
+    (i) => [
+      _on(TriggerType.command, i.room, [
+        _a(ActionType.ask, 'เรื่อง,รายละเอียด'),
+        _a(ActionType.forward, i.staff),
+        _a(ActionType.reply, 'รับเรื่องแล้ว ผู้ดูแลจะตรวจให้'),
+      ], '/report'),
+    ],
+  ),
+  BotTemplate(
+    'บอทเสนอความคิดเห็น',
+    '/suggest ส่งไอเดียเข้าห้องผู้ดูแล',
+    Icons.lightbulb_rounded,
+    [TemplateField.room, TemplateField.staff],
+    (i) => [
+      _on(TriggerType.command, i.room, [
+        _a(ActionType.ask, 'ไอเดียของคุณ'),
+        _a(ActionType.forward, i.staff),
+        _a(ActionType.reply, 'ขอบคุณสำหรับความคิดเห็น'),
+      ], '/suggest'),
     ],
   ),
   BotTemplate(
