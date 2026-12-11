@@ -64,6 +64,31 @@ service cloud.firestore {
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow write: if isAdmin();
     }
+    // Developer applications: sent by their owner, decided by admins only.
+    match /devApplications/{userId} {
+      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['name', 'account', 'method', 'proof', 'status', 'at'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.proof.size() <= 200
+        && request.resource.data.method in ['verify', 'pay']
+        && (resource == null || resource.data.status != 'approved');
+      allow update, delete: if isAdmin();
+    }
+    // Templates from approved developers, shown to all once an admin agrees.
+    match /sharedTemplates/{id} {
+      allow read: if request.auth != null
+        && (resource.data.status == 'approved' || resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['uid', 'author', 'title', 'blocks', 'status'])
+        && request.resource.data.title.size() <= 30
+        && request.resource.data.blocks.size() <= 60
+        && get(/databases/$(database)/documents/devApplications/$(request.auth.uid)).data.status == 'approved';
+      allow update, delete: if isAdmin();
+    }
     // The ranking: signed-in learners see names and XP, and edit only their own.
     match /leaderboard/{userId} {
       allow read: if request.auth != null;

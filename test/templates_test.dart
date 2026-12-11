@@ -8,7 +8,13 @@ void main() {
     for (final t in botTemplates) {
       final blocks = t.build({TemplateField.room: '#bots'});
       for (final b in blocks) {
-        expect(b.room, t.fields.contains(TemplateField.room) ? 'bots' : '');
+        // Link blocking watches every room.
+        final everywhere =
+            t.title == 'บอทดูแลเซิร์ฟเวอร์' && b.type == TriggerType.contains;
+        expect(
+          b.room,
+          !everywhere && t.fields.contains(TemplateField.room) ? 'bots' : '',
+        );
         for (final a in allActions(b.actions)) {
           expect(b.type.actions, contains(a.type), reason: t.title);
         }

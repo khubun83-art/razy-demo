@@ -239,6 +239,36 @@ final botTemplates = [
     ],
   ),
   BotTemplate(
+    'บอทดูแลเซิร์ฟเวอร์',
+    'กันลิงก์เชิญ /announce สำหรับแอดมิน /report และ /rules',
+    Icons.admin_panel_settings_rounded,
+    [TemplateField.name, TemplateField.room, TemplateField.staff],
+    (i) => [
+      // Links are removed in every room, not only the command room.
+      _on(TriggerType.contains, '', [
+        _a(ActionType.forward, i.staff),
+        _a(ActionType.delete),
+        _a(ActionType.send, 'ห้ามโพสต์ลิงก์เชิญ'),
+      ], 'discord.gg/'),
+      _on(TriggerType.startsWith, i.room, [
+        ActionBlock.when(
+          Condition.isAdmin,
+          null,
+          [_a(ActionType.embed, 'ประกาศจาก ${i.name}'), _a(ActionType.echo)],
+          [_a(ActionType.reply, 'เฉพาะแอดมินเท่านั้น')],
+        ),
+      ], '/announce'),
+      _on(TriggerType.command, i.room, [
+        _a(ActionType.ask, 'เรื่อง,รายละเอียด'),
+        _a(ActionType.forward, i.staff),
+        _a(ActionType.reply, 'รับเรื่องแล้ว'),
+      ], '/report'),
+      _on(TriggerType.command, i.room, [
+        _a(ActionType.reply, 'สุภาพ ไม่สแปม และช่วยเหลือกัน'),
+      ], '/rules'),
+    ],
+  ),
+  BotTemplate(
     'บอทลงทะเบียน',
     '/register ถามข้อมูลในหน้าต่าง แล้วให้ยศ',
     Icons.assignment_ind_rounded,

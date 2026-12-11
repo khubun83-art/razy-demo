@@ -1,7 +1,9 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
 import '../data/templates.dart';
+import '../state/community.dart';
 import '../theme.dart';
 import 'combine_page.dart';
 import '../widgets/primary_button.dart';
@@ -47,6 +49,24 @@ class TemplatesPage extends StatelessWidget {
                     onTap: () => _fill(context, template),
                   ),
                 ),
+              ),
+            ),
+          if (Firebase.apps.isNotEmpty)
+            FutureBuilder<List<SharedTemplate>>(
+              future: FirestoreCommunity().approvedTemplates(),
+              builder: (context, snapshot) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (snapshot.data?.isNotEmpty ?? false)
+                    const Text('จากนักพัฒนา'),
+                  for (final t in snapshot.data ?? const <SharedTemplate>[])
+                    ListTile(
+                      leading: const Icon(Icons.people_rounded),
+                      title: Text(t.title),
+                      subtitle: Text('โดย ${t.author}'),
+                      onTap: () => Navigator.of(context).pop(t.blocks),
+                    ),
+                ],
               ),
             ),
         ],

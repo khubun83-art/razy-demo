@@ -1,0 +1,150 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../data/blocks.dart';
+
+/// Ways to apply to be a template developer.
+const applyVerify = 'verify';
+const applyPay = 'pay';
+const devPrice = '49 บาท';
+
+class DevApplication {
+  const DevApplication({
+    required this.uid,
+    required this.name,
+    required this.account,
+    required this.method,
+    required this.proof,
+    this.status = 'pending',
+  });
+
+  final String uid;
+  final String name;
+  final String account;
+  final String method;
+
+  /// A reference code, or the gift link for the paid way. Never a password.
+  final String proof;
+
+  /// pending, approved or rejected.
+  final String status;
+}
+
+class SharedTemplate {
+  const SharedTemplate({
+    required this.id,
+    required this.title,
+    required this.author,
+    required this.blocks,
+    required this.approved,
+  });
+
+  final String id;
+  final String title;
+  final String author;
+  final List<TriggerBlock> blocks;
+  final bool approved;
+}
+
+abstract class CommunityStore {
+  Future<DevApplication?> application(String uid);
+  Future<void> apply(DevApplication application);
+  Future<void> submit(
+    String uid,
+    String author,
+    String title,
+    List<TriggerBlock> blocks,
+  );
+  Future<List<SharedTemplate>> approvedTemplates();
+
+  // Admins only; the database rules enforce it.
+  Future<List<DevApplication>> applications();
+  Future<void> decide(String uid, bool approve);
+  Future<List<SharedTemplate>> waitingTemplates();
+  Future<void> decideTemplate(String id, bool approve);
+}
+
+class FirestoreCommunity implements CommunityStore {
+  final _db = FirebaseFirestore.instance;
+
+  CollectionReference<Map<String, dynamic>> get _apps =>
+      _db.collection('devApplications');
+  CollectionReference<Map<String, dynamic>> get _shared =>
+      _db.collection('sharedTemplates');
+
+  DevApplication _application(String uid, Map<String, dynamic> d) =>
+      DevApplication(
+        uid: uid,
+        name: d['name'] as String? ?? '',
+        account: d['account'] as String? ?? '',
+        method: d['method'] as String? ?? applyVerify,
+        proof: d['proof'] as String? ?? '',
+        status: d['status'] as String? ?? 'pending',
+      );
+
+  @override
+  Future<DevApplication?> application(String uid) async {
+    final data = (await _apps.doc(uid).get()).data();
+    return data == null ? null : _application(uid, data);
+  }
+
+  @override
+  Future<void> apply(DevApplication a) => _apps.doc(a.uid).set({
+    'name': a.name,
+    'account': a.account,
+    'method': a.method,
+    'proof': a.proof,
+    'status': 'pending',
+    'at': DateTime.now().toIso8601String(),
+  });
+
+  @override
+  Future<void> submit(
+    String uid,
+    String author,
+    String title,
+    List<TriggerBlock> blocks,
+  ) => _shared.add({
+    'uid': uid,
+    'author': author,
+    'title': title,
+    'blocks': blocksToJson(blocks),
+    'status': 'pending',
+  });
+
+  Future<List<SharedTemplate>> _templates(String status) async {
+    final found = await _shared
+        .where('status', isEqualTo: status)
+        .limit(50)
+        .get();
+    return [
+      for (final d in found.docs)
+        SharedTemplate(
+          id: d.id,
+          title: d.data()['title'] as String? ?? '',
+          author: d.data()['author'] as String? ?? '',
+          blocks: blocksFromJson(d.data()['blocks']),
+          approved: status == 'approved',
+        ),
+    ];
+  }
+
+  @override
+  Future<List<SharedTemplate>> approvedTemplates() => _templates('approved');
+
+  @override
+  Future<List<SharedTemplate>> waitingTemplates() => _templates('pending');
+
+  @override
+  Future<List<DevApplication>> applications() async {
+    final found = await _apps.where('status', isEqualTo: 'pending').get();
+    return [for (final d in found.docs) _application(d.id, d.data())];
+  }
+
+  @override
+  Future<void> decide(String uid, bool approve) =>
+      _apps.doc(uid).update({'status': approve ? 'approved' : 'rejected'});
+
+  @override
+  Future<void> decideTemplate(String id, bool approve) =>
+      _shared.doc(id).update({'status': approve ? 'approved' : 'rejected'});
+}

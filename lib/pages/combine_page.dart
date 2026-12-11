@@ -19,7 +19,7 @@ class CombinePage extends StatefulWidget {
 class _CombinePageState extends State<CombinePage> {
   /// Switched on to begin with: a support server.
   static const _support = [
-    'บอทแจ้งปัญหา',
+    'บอทดูแลเซิร์ฟเวอร์',
     'บอทเสนอความคิดเห็น',
     'บอทช่วยเหลือ',
     'บอทต้อนรับ',

@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+
+import '../state/community.dart';
+import '../state/raffle.dart';
+import '../state/stats.dart';
+import '../widgets/smooth_page_route.dart';
+import 'admin_page.dart';
+import 'bot_lab_page.dart';
+import 'raffle_page.dart';
+
+/// Everything an admin does, in one place.
+class AdminHubPage extends StatefulWidget {
+  const AdminHubPage({
+    super.key,
+    required this.store,
+    required this.uid,
+    required this.name,
+  });
+
+  final CommunityStore store;
+  final String uid;
+  final String name;
+
+  @override
+  State<AdminHubPage> createState() => _AdminHubPageState();
+}
+
+class _AdminHubPageState extends State<AdminHubPage> {
+  List<DevApplication> _applications = const [];
+  List<SharedTemplate> _templates = const [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final applications = await widget.store.applications();
+      final templates = await widget.store.waitingTemplates();
+      if (!mounted) return;
+      setState(() {
+        _applications = applications;
+        _templates = templates;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'โหลดไม่ได้ ตรวจกฎ Firestore และอินเทอร์เน็ต');
+    }
+  }
+
+  Future<void> _do(Future<void> Function() change) async {
+    try {
+      await change();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'ทำไม่สำเร็จ ลองใหม่');
+      return;
+    }
+    await _load();
+  }
+
+  void _open(Widget page) => Navigator.of(context).push(SmoothPageRoute(page));
+
+  Widget _decide(ValueChanged<bool> onDecide) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      IconButton(
+        tooltip: 'อนุมัติ',
+        icon: const Icon(Icons.check_circle_rounded),
+        onPressed: () => onDecide(true),
+      ),
+      IconButton(
+        tooltip: 'ไม่อนุมัติ',
+        icon: const Icon(Icons.cancel_rounded),
+        onPressed: () => onDecide(false),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('แผงผู้ดูแล'),
+      actions: [
+        IconButton(
+          tooltip: 'โหลดใหม่',
+          onPressed: _load,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+      ],
+    ),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ListTile(
+            leading: const Icon(Icons.insights_rounded),
+            title: const Text('สถิติและความเห็น'),
+            onTap: () => _open(const AdminPage(load: loadAdminStats)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.redeem_rounded),
+            title: const Text('จัดการชิงโชค'),
+            onTap: () => _open(
+              RafflePage(
+                store: FirestoreRaffle(),
+                uid: widget.uid,
+                name: widget.name,
+                admin: true,
+              ),
+            ),
+          ),
+          if (_error != null) Text(_error!),
+          const Divider(height: 32),
+          Text('ใบสมัครนักพัฒนา (${_applications.length})'),
+          for (final a in _applications)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('${a.name} • ${a.account}'),
+              subtitle: SelectableText(
+                '${a.method == applyPay ? 'จ่าย $devPrice' : 'ยืนยันตัวตน'}: ${a.proof}',
+              ),
+              trailing: _decide(
+                (ok) => _do(() => widget.store.decide(a.uid, ok)),
+              ),
+            ),
+          const Divider(height: 32),
+          Text('เทมเพลตรอตรวจ (${_templates.length})'),
+          for (final t in _templates)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(t.title),
+              subtitle: Text('โดย ${t.author} • แตะเพื่อลอง'),
+              onTap: () => _open(BotLabPage(blocks: t.blocks)),
+              trailing: _decide(
+                (ok) => _do(() => widget.store.decideTemplate(t.id, ok)),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}

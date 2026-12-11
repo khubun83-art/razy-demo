@@ -18,14 +18,16 @@ import '../main.dart';
 import '../state/leaderboard.dart';
 import '../state/progress.dart';
 import '../state/bot_token.dart';
+import '../state/community.dart';
 import '../state/fingerprint.dart';
 import '../state/token_vault.dart';
+import 'dev_apply_page.dart';
 import 'dev_portal_page.dart';
 import 'token_page.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
 import '../state/stats.dart';
-import 'admin_page.dart';
+import 'admin_hub_page.dart';
 import 'avatar_crop_page.dart';
 import 'change_password_page.dart';
 import 'onboarding_page.dart';
@@ -425,15 +427,35 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
           if (user != null)
+            _setting(
+              Icons.code_rounded,
+              'สมัครเป็นนักพัฒนาเทมเพลต',
+              () => Navigator.of(context).push(
+                SmoothPageRoute(
+                  DevApplyPage(
+                    store: FirestoreCommunity(),
+                    uid: user.uid,
+                    account: user.email ?? user.uid,
+                  ),
+                ),
+              ),
+            ),
+          if (user != null)
             FutureBuilder<bool>(
               future: isAdmin(user.uid),
               builder: (context, snapshot) => snapshot.data == true
                   ? _setting(
-                      Icons.insights_rounded,
-                      'สถิติผู้ดูแล',
-                      () => Navigator.of(
-                        context,
-                      ).push(SmoothPageRoute(AdminPage(load: loadAdminStats))),
+                      Icons.admin_panel_settings_rounded,
+                      'แผงผู้ดูแล',
+                      () => Navigator.of(context).push(
+                        SmoothPageRoute(
+                          AdminHubPage(
+                            store: FirestoreCommunity(),
+                            uid: user.uid,
+                            name: user.displayName ?? 'ผู้ดูแล',
+                          ),
+                        ),
+                      ),
                     )
                   : const SizedBox.shrink(),
             ),
