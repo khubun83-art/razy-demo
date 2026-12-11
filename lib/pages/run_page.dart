@@ -10,6 +10,7 @@ import '../state/token_vault.dart';
 import '../widgets/smooth_page_route.dart';
 import '../widgets/token_dialogs.dart';
 import 'dev_portal_page.dart';
+import 'token_page.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 
@@ -155,18 +156,21 @@ class _RunPageState extends State<RunPage> {
     FocusScope.of(context).unfocus();
     var token = botToken.trim();
     if (token.isEmpty && _code.text.contains('DISCORD_TOKEN')) {
-      if (!await tokenVault.exists()) {
+      final names = await tokenVault.names();
+      if (names.isEmpty) {
         if (mounted) {
           setState(() => _output = 'ใส่ Token ของบอทในช่องด้านบนก่อนรัน');
         }
         return;
       }
       if (!mounted) return;
-      // Asked every time: the token is never kept unlocked.
-      final password = await askTokenPassword(context);
+      final name = await pickToken(context, names);
+      if (name == null || !mounted) return;
+      // Asked every time: a saved token is never kept unlocked.
+      final password = await unlockTokens(context);
       if (password == null || !mounted) return;
       setState(() => _output = 'กำลังปลดล็อก...');
-      final saved = await tokenVault.read(password);
+      final saved = await tokenVault.read(name, password);
       if (!mounted) return;
       if (saved == null) {
         setState(() => _output = 'รหัสผ่านไม่ถูกต้อง');
@@ -293,9 +297,10 @@ class _RunPageState extends State<RunPage> {
         spacing: 8,
         children: [
           TextButton.icon(
-            onPressed: () => editToken(context),
+            onPressed: () =>
+                Navigator.of(context).push(SmoothPageRoute(const TokenPage())),
             icon: const Icon(Icons.lock_rounded),
-            label: const Text('ให้จำ Token'),
+            label: const Text('Token ที่บันทึกไว้'),
           ),
           TextButton.icon(
             onPressed: () =>

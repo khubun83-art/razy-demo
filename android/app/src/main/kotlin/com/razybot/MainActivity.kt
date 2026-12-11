@@ -9,12 +9,13 @@ import android.util.Log
 import android.os.Looper
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
-class MainActivity : FlutterActivity() {
+// A fragment activity, which the fingerprint prompt needs.
+class MainActivity : FlutterFragmentActivity() {
     // Starting and stopping Python can take seconds, so keep it off the UI thread.
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())

@@ -8,9 +8,9 @@ import '../widgets/course_picker.dart';
 import '../widgets/lesson_path.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
-import '../widgets/token_dialogs.dart';
 import 'dev_portal_page.dart';
 import 'guide_page.dart';
+import 'token_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -69,7 +69,9 @@ class HomePage extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: () => editToken(context),
+                onPressed: () =>
+                    Navigator.of(context)
+                        .push(SmoothPageRoute(const TokenPage())),
                 icon: const Icon(Icons.key_rounded),
                 label: const Text('ใส่ Token'),
               ),

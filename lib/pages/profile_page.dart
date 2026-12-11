@@ -18,9 +18,10 @@ import '../main.dart';
 import '../state/leaderboard.dart';
 import '../state/progress.dart';
 import '../state/bot_token.dart';
+import '../state/fingerprint.dart';
 import '../state/token_vault.dart';
-import '../widgets/token_dialogs.dart';
 import 'dev_portal_page.dart';
+import 'token_page.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
 import '../state/stats.dart';
@@ -56,32 +57,14 @@ class _ProfilePageState extends State<ProfilePage> {
   User? get _user =>
       Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
 
-  @override
-  void initState() {
-    super.initState();
-    _checkVault();
-  }
-
-  bool _remembered = false;
-
-  Future<void> _checkVault() async {
-    final saved = await tokenVault.exists();
-    if (mounted && saved != _remembered) setState(() => _remembered = saved);
-  }
-
-  Future<void> _editToken() async {
-    await editToken(context);
-    await _checkVault();
-    if (mounted) setState(() {});
-  }
-
   Future<void> _signOut() async {
     final progress = ProgressScope.read(context);
     final navigator = Navigator.of(context);
     if (Firebase.apps.isNotEmpty) await FirebaseAuth.instance.signOut();
     progress.signOut();
     botToken = '';
-    unawaited(tokenVault.delete());
+    unawaited(tokenVault.clear());
+    unawaited(fingerprint.disable());
     navigator.pushAndRemoveUntil(
       // Firebase start-up has long finished by the time anyone signs out.
       SmoothPageRoute(WelcomePage(firebaseReady: Future<void>.value())),
@@ -415,18 +398,11 @@ class _ProfilePageState extends State<ProfilePage> {
               'เวลา ${_clock(progress.reminderMinutes)}',
               () => _pickReminderTime(progress),
             ),
-          ListTile(
-            leading: const Icon(Icons.key_rounded),
-            title: const Text('Token ของบอท'),
-            subtitle: Text(
-              botToken.isNotEmpty
-                  ? 'ใส่แล้ว (ปิดแอปแล้วหาย)'
-                  : _remembered
-                  ? 'จำไว้แล้ว ต้องใช้รหัสผ่าน'
-                  : 'ยังไม่ได้ใส่',
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _editToken,
+          _setting(
+            Icons.key_rounded,
+            'Token ของบอท',
+            () =>
+                Navigator.of(context).push(SmoothPageRoute(const TokenPage())),
           ),
           _setting(
             Icons.smart_toy_rounded,

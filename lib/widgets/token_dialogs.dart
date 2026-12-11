@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../state/bot_token.dart';
-import '../state/token_vault.dart';
+import '../state/fingerprint.dart';
 
-/// Asks for the token and whether to remember it behind a password.
-Future<void> editToken(BuildContext context) =>
-    showDialog<void>(context: context, builder: (_) => const _TokenDialog());
-
-/// The password for the remembered token, or null when cancelled.
+/// Asks for the token password; null when cancelled.
 Future<String?> askTokenPassword(BuildContext context) {
   var text = '';
   return showDialog<String>(
@@ -35,108 +30,32 @@ Future<String?> askTokenPassword(BuildContext context) {
   );
 }
 
-class _TokenDialog extends StatefulWidget {
-  const _TokenDialog();
-
-  @override
-  State<_TokenDialog> createState() => _TokenDialogState();
+/// Fingerprint first when switched on, otherwise the password.
+Future<String?> unlockTokens(BuildContext context) async {
+  final scanned = await fingerprint.password();
+  if (scanned != null) return scanned;
+  if (!context.mounted) return null;
+  return askTokenPassword(context);
 }
 
-class _TokenDialogState extends State<_TokenDialog> {
-  String _token = botToken;
-  String _password = '';
-  bool _remember = false;
-  bool _saving = false;
-  String? _error;
-
-  Future<void> _use() async {
-    final token = _token.trim();
-    if (token.isEmpty) return setState(() => _error = 'ยังไม่ได้ใส่ Token');
-    final navigator = Navigator.of(context);
-    if (!_remember) {
-      botToken = token;
-      return navigator.pop();
-    }
-    if (_password.length < TokenVault.minPassword) {
-      return setState(
-        () => _error = 'รหัสผ่านอย่างน้อย ${TokenVault.minPassword} ตัว',
-      );
-    }
-    setState(() => _saving = true);
-    try {
-      await tokenVault.save(token, _password);
-      // From now on it is only readable with the password.
-      botToken = '';
-      navigator.pop();
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = 'บันทึกไม่สำเร็จ';
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Token ของบอท'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+/// Which saved token to use; no question when there is only one.
+Future<String?> pickToken(BuildContext context, List<String> names) async {
+  if (names.length == 1) return names.single;
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
         children: [
-          TextFormField(
-            key: const ValueKey('settings-token'),
-            initialValue: _token,
-            onChanged: (v) => _token = v,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: const InputDecoration(
-              labelText: 'Token',
-              helperText: 'ห้ามส่งให้ใคร',
-            ),
-          ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('จำไว้ในเครื่องนี้'),
-            value: _remember,
-            onChanged: (v) => setState(() => _remember = v ?? false),
-          ),
-          if (_remember)
-            TextFormField(
-              key: const ValueKey('settings-password'),
-              onChanged: (v) => _password = v,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'ตั้งรหัสผ่าน',
-                helperText: 'ต้องใส่ทุกครั้งที่รันบอท ลืมแล้วกู้ไม่ได้',
-                helperMaxLines: 2,
-              ),
-            ),
-          if (_error != null)
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+          for (final name in names)
+            ListTile(
+              leading: const Icon(Icons.smart_toy_rounded),
+              title: Text(name),
+              onTap: () => Navigator.of(context).pop(name),
             ),
         ],
       ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () async {
-          final navigator = Navigator.of(context);
-          botToken = '';
-          await tokenVault.delete();
-          navigator.pop();
-        },
-        child: const Text('ลบ Token'),
-      ),
-      FilledButton(
-        onPressed: _saving ? null : _use,
-        child: Text(_saving ? 'กำลังบันทึก...' : 'ใช้ Token นี้'),
-      ),
-    ],
   );
 }
