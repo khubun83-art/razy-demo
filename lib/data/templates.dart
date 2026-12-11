@@ -73,7 +73,11 @@ class BotTemplate {
     this._build, {
     this.options = const [],
     this.defaults = const {},
+    this.adminOnly = false,
   });
+
+  /// Shown only in the admin's Discord tab.
+  final bool adminOnly;
 
   final String title;
   final String text;
@@ -272,6 +276,7 @@ final botTemplates = [
         _a(ActionType.reply, 'สุภาพ ไม่สแปม และช่วยเหลือกัน'),
       ], '/rules'),
     ],
+    adminOnly: true,
   ),
   BotTemplate(
     'บอทรับยศ person/dev',

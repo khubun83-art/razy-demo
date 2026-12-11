@@ -1,16 +1,23 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../state/progress.dart';
 import '../state/reminders.dart';
+import '../state/stats.dart';
 import '../widgets/app_bottom_navigation.dart';
 import 'create_page.dart';
+import 'discord_admin_page.dart';
 import 'home_page.dart';
 import 'lessons_page.dart';
 import 'profile_page.dart';
 import 'rewards_page.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({super.key, this.adminCheck});
+
+  /// Replaceable in tests; by default asks the database rules.
+  final Future<bool> Function()? adminCheck;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -19,6 +26,19 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell>
     with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+  bool _admin = false;
+
+  Future<void> _checkAdmin() async {
+    var admin = false;
+    final check = widget.adminCheck;
+    if (check != null) {
+      admin = await check();
+    } else if (Firebase.apps.isNotEmpty) {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) admin = await isAdmin(user.uid);
+    }
+    if (mounted && admin) setState(() => _admin = true);
+  }
 
   /// Fades a tab in when it is chosen.
   late final _fade = AnimationController(
@@ -34,6 +54,7 @@ class _AppShellState extends State<AppShell>
     'สร้างบอท',
     'รางวัล',
     'โปรไฟล์',
+    'ดูแล Discord',
   ];
 
   @override
@@ -42,6 +63,7 @@ class _AppShellState extends State<AppShell>
     // Keeps the daily reminder matching the learner's settings.
     _reminderSync = ReminderSync(ProgressScope.read(context), reminders)
       ..start();
+    _checkAdmin();
   }
 
   @override
@@ -53,12 +75,13 @@ class _AppShellState extends State<AppShell>
 
   @override
   Widget build(BuildContext context) {
-    const pages = <Widget>[
-      HomePage(),
-      LessonsPage(),
-      CreatePage(),
-      RewardsPage(),
-      ProfilePage(),
+    final pages = <Widget>[
+      const HomePage(),
+      const LessonsPage(),
+      const CreatePage(),
+      const RewardsPage(),
+      const ProfilePage(),
+      if (_admin) const DiscordAdminPage(),
     ];
 
     return Scaffold(
@@ -76,6 +99,7 @@ class _AppShellState extends State<AppShell>
       ),
       bottomNavigationBar: AppBottomNavigation(
         currentIndex: _selectedIndex,
+        admin: _admin,
         onSelected: (index) {
           if (index == _selectedIndex) return;
           setState(() => _selectedIndex = index);

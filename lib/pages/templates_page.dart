@@ -7,7 +7,6 @@ import '../data/templates.dart';
 import '../state/community.dart';
 import '../state/bot_picture.dart';
 import '../theme.dart';
-import 'combine_page.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'bot_lab_page.dart';
@@ -23,20 +22,7 @@ class TemplatesPage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: PrimaryButton(
-              label: 'รวมหลายเทมเพลต / ของที่สร้างไว้',
-              onPressed: () async {
-                final navigator = Navigator.of(context);
-                final blocks = await navigator.push<List<TriggerBlock>>(
-                  MaterialPageRoute(builder: (_) => const CombinePage()),
-                );
-                if (blocks != null) navigator.pop(blocks);
-              },
-            ),
-          ),
-          for (final template in botTemplates)
+          for (final template in botTemplates.where((t) => !t.adminOnly))
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Container(
