@@ -6,7 +6,7 @@ class AppConfig {
     this.email = 'aichao.cn.co@gmail.com',
     this.communityTh = 'https://discord.gg/aBrfF5Grt',
     this.communityEn = 'https://discord.gg/YUJ2YAFE4',
-    this.download = 'https://github.com/khubun83-art/razy-demo/releases/latest',
+    this.download = 'https://github.com/khubun83-art/razy-demo/releases/latest/download/razybot.apk',
     this.devPrice = '49 บาท',
     this.welcomeBonus = 30,
   });
