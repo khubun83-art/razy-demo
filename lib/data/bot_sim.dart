@@ -106,7 +106,7 @@ class BotSim {
           did('📝 เลือก person/dev แล้วกรอกชื่อ (dev ต้องมี key)');
           did('สร้างเธรดส่วนตัวและให้ยศ');
         case ActionType.serverSetup:
-          for (final line in ServerSetup.decode(value).help) {
+          for (final line in ServerSetup.decode(value).summary) {
             did(line);
           }
         case ActionType.image:

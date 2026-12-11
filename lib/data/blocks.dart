@@ -902,14 +902,21 @@ String generatePython(List<TriggerBlock> blocks) {
   final out = <String>[
     if (waits) 'import asyncio',
     if (timeouts) 'import datetime',
-    if (slashes.values.any((s) => _panel(s) != null)) 'import hashlib',
+    if (slashes.values.any((s) => _panel(s) != null) ||
+        (setup?.imports.contains('hashlib') ?? false))
+      'import hashlib',
+    if (setup?.moderates ?? false) ...[
+      if (!timeouts) 'import datetime',
+      'import time',
+    ],
     'import os',
     if (randoms) 'import random',
     '',
     'import discord',
     '',
     'intents = discord.Intents.default()',
-    if (messages.isNotEmpty) 'intents.message_content = True',
+    if (messages.isNotEmpty || (setup?.moderates ?? false))
+      'intents.message_content = True',
     if (joins.isNotEmpty || leaves.isNotEmpty) 'intents.members = True',
     'client = discord.Client(intents=intents)',
     if (hasTree) ...[
@@ -1022,7 +1029,7 @@ String generatePython(List<TriggerBlock> blocks) {
       ], 1),
     ]);
   }
-  if (messages.isNotEmpty) {
+  if (messages.isNotEmpty || (setup?.moderates ?? false)) {
     out.addAll([
       '',
       '',
@@ -1030,6 +1037,10 @@ String generatePython(List<TriggerBlock> blocks) {
       'async def on_message(message):',
       '    if message.author.bot:',
       '        return',
+      if (setup?.moderates ?? false) ...[
+        '    if await moderate(message):',
+        '        return',
+      ],
       for (final b in messages) ...[
         '    if ${switch (b.type) {
           TriggerType.command => 'message.content == ${_quote(b.value.trim())}',

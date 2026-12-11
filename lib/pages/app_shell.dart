@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../data/lang.dart';
 import '../state/progress.dart';
 import '../state/reminders.dart';
 import '../state/stats.dart';
@@ -57,15 +58,6 @@ class _AppShellState extends State<AppShell>
   );
   ReminderSync? _reminderSync;
 
-  static const _titles = [
-    'หน้าหลัก',
-    'บทเรียน',
-    'สร้างบอท',
-    'รางวัล',
-    'โปรไฟล์',
-    'ดูแล Discord',
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -96,7 +88,18 @@ class _AppShellState extends State<AppShell>
     return Scaffold(
       appBar: _selectedIndex == 0
           ? null
-          : AppBar(title: Text(_titles[_selectedIndex])),
+          : AppBar(
+              title: Text(
+                [
+                  tr(context, 'หน้าหลัก', 'Home'),
+                  tr(context, 'บทเรียน', 'Lessons'),
+                  tr(context, 'สร้างบอท', 'Create a bot'),
+                  tr(context, 'รางวัล', 'Rewards'),
+                  tr(context, 'โปรไฟล์', 'Profile'),
+                  tr(context, 'แอดมิน', 'Admin'),
+                ][_selectedIndex],
+              ),
+            ),
       body: SafeArea(
         // Home has no AppBar, so keep content below the status bar there.
         // Other tabs use an AppBar that already handles the top system inset.

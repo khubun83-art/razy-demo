@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
 import '../data/challenges.dart';
+import '../data/lang.dart';
 import '../data/templates.dart';
 import '../state/progress.dart';
 import '../theme.dart';
@@ -75,36 +76,51 @@ class _CreatePageState extends State<CreatePage> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
     children: [
-      Text('อยากสร้างบอทแบบไหน', style: TextStyle(color: context.colors.muted)),
+      Text(
+        tr(context, 'อยากสร้างบอทแบบไหน', 'What kind of bot?'),
+        style: TextStyle(color: context.colors.muted),
+      ),
       const SizedBox(height: 14),
       _choice(
         icon: Icons.extension_rounded,
         color: AppColors.accent,
-        title: 'ต่อบล็อก',
-        text: 'ลากบล็อกมาต่อกัน ไม่ต้องพิมพ์โค้ด',
+        title: tr(context, 'ต่อบล็อก', 'Block builder'),
+        text: tr(
+          context,
+          'ลากบล็อกมาต่อกัน ไม่ต้องพิมพ์โค้ด',
+          'Drag blocks together, no typing',
+        ),
         onTap: () => _open(BlocksPage(blocks: _blocks)),
       ),
       const SizedBox(height: 12),
       _choice(
         icon: Icons.build_rounded,
         color: const Color(0xFF7C2D12),
-        title: 'ตั้งเซิร์ฟเวอร์ (/setup)',
-        text: 'เปิดสวิตช์ รันบอท แล้วให้บอทสร้างห้องและยศ',
+        title: tr(context, 'ตั้งเซิร์ฟเวอร์ (/setup)', 'Server setup (/setup)'),
+        text: tr(
+          context,
+          'เปิดสวิตช์ รันบอท แล้วให้บอทสร้างห้องและยศ',
+          'Flip switches, run, and the bot builds rooms and roles',
+        ),
         onTap: () => _open(const ServerSetupPage()),
       ),
       const SizedBox(height: 12),
       _choice(
         icon: Icons.dashboard_customize_rounded,
         color: const Color(0xFFB45309),
-        title: 'เทมเพลตบอท',
-        text: 'ช่วยเหลือ เกม รับยศ ต้อนรับ แก้แค่ชื่อ ห้อง ยศ',
+        title: tr(context, 'เทมเพลตบอท', 'Bot templates'),
+        text: tr(
+          context,
+          'ช่วยเหลือ เกม รับยศ ต้อนรับ แก้แค่ชื่อ ห้อง ยศ',
+          'Help, games, roles, welcome: edit name, room, role',
+        ),
         onTap: _useTemplate,
       ),
       const SizedBox(height: 12),
       _choice(
         icon: Icons.emoji_events_rounded,
         color: const Color(0xFF0F766E),
-        title: 'ด่านฝึกต่อบล็อก',
+        title: tr(context, 'ด่านฝึกต่อบล็อก', 'Block challenges'),
         text:
             'ทำแล้ว ${ProgressScope.of(context).challengesDone}/${challenges.length} ด่าน ได้ XP ทุกด่าน',
         onTap: () => _open(const ChallengesPage()),
@@ -113,21 +129,31 @@ class _CreatePageState extends State<CreatePage> {
       _choice(
         icon: Icons.code_rounded,
         color: const Color(0xFF2563EB),
-        title: 'เขียนโค้ด',
-        text: 'เขียน discord.py แล้วรันบอทในมือถือ',
+        title: tr(context, 'เขียนโค้ด', 'Write code'),
+        text: tr(
+          context,
+          'เขียน discord.py แล้วรันบอทในมือถือ',
+          'Write discord.py and run it on your phone',
+        ),
         onTap: () => _open(const RunPage()),
       ),
       ..._saved(),
       const SizedBox(height: 24),
-      const Text('เทมเพลต', style: TextStyle(fontSize: 17)),
+      Text(tr(context, 'เทมเพลต', 'Templates'), style: TextStyle(fontSize: 17)),
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(
           Icons.dashboard_customize_rounded,
           color: AppColors.accent,
         ),
-        title: const Text('รวมหลายเทมเพลต (Mix)'),
-        subtitle: const Text('เปิดสวิตช์หลายแบบ แล้วสร้างเป็นบอทเดียว'),
+        title: Text(tr(context, 'รวมหลายเทมเพลต (Mix)', 'Mix templates')),
+        subtitle: Text(
+          tr(
+            context,
+            'เปิดสวิตช์หลายแบบ แล้วสร้างเป็นบอทเดียว',
+            'Switch several on and build one bot',
+          ),
+        ),
         onTap: () async {
           final chosen = await Navigator.of(context).push<List<TriggerBlock>>(
             MaterialPageRoute(builder: (_) => const CombinePage()),
@@ -173,7 +199,10 @@ class _CreatePageState extends State<CreatePage> {
     final progress = ProgressScope.of(context);
     return [
       const SizedBox(height: 24),
-      const Text('สิ่งที่สร้างไว้', style: TextStyle(fontSize: 17)),
+      Text(
+        tr(context, 'สิ่งที่สร้างไว้', 'Saved bots'),
+        style: TextStyle(fontSize: 17),
+      ),
       if (progress.projectNames.isEmpty)
         Text(
           'ยังไม่มี กดรูปแผ่นดิสก์ในหน้าต่อบล็อกเพื่อบันทึก',

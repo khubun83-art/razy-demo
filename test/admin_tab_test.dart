@@ -16,9 +16,9 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('ดูแล Discord'), admin ? findsOneWidget : findsNothing);
+      expect(find.text('แอดมิน'), admin ? findsOneWidget : findsNothing);
       if (!admin) return;
-      await tester.tap(find.text('ดูแล Discord'));
+      await tester.tap(find.text('แอดมิน'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('สร้างเทมเพลตรวม'), findsOneWidget);
     });

@@ -1,15 +1,44 @@
 import 'dart:convert';
 
+/// One role people can take, with what they must fill in first.
+class RoleRule {
+  const RoleRule(this.name, {this.questions = const [], this.keys = const []});
+
+  final String name;
+
+  /// Shown in a form before the role is given.
+  final List<String> questions;
+
+  /// SHA-256 of the secret codes that unlock the role; empty means none.
+  final List<String> keys;
+
+  /// Discord forms take five boxes; the code box is one of them.
+  RoleRule get limited => RoleRule(
+    name,
+    questions: [
+      for (final q in questions.take(keys.isEmpty ? 5 : 4))
+        q.length > 45 ? q.substring(0, 45) : q,
+    ],
+    keys: keys,
+  );
+}
+
 /// What the learner switched on for `/setup`.
 class ServerSetup {
   const ServerSetup({
     this.commandRoom = 'bot-commands',
     this.roleRoom = 'รับยศ',
     this.buttons = true,
-    this.roles = const ['สมาชิก'],
-    this.questions = const [],
+    this.roles = const [RoleRule('สมาชิก')],
     this.clear = true,
+    this.clearPinned = false,
+    this.clearBots = true,
+    this.clearPeople = true,
     this.ticket = false,
+    this.spamLimit = 0,
+    this.badWords = const [],
+    this.blockLinks = false,
+    this.timeout = false,
   });
 
   /// Empty means no room, and commands work everywhere.
@@ -20,21 +49,43 @@ class ServerSetup {
 
   /// Buttons, otherwise emoji reactions.
   final bool buttons;
-  final List<String> roles;
+  final List<RoleRule> roles;
 
-  /// Asked by `/register`; at most five.
-  final List<String> questions;
+  /// Which messages `/clear` removes.
   final bool clear;
+  final bool clearPinned;
+  final bool clearBots;
+  final bool clearPeople;
   final bool ticket;
+
+  /// Messages allowed in eight seconds; 0 turns the check off.
+  final int spamLimit;
+  final List<String> badWords;
+  final bool blockLinks;
+
+  /// Also mute for five minutes when a message is removed.
+  final bool timeout;
+
+  /// Whether the bot has to read messages.
+  bool get moderates => spamLimit > 0 || badWords.isNotEmpty || blockLinks;
 
   String encode() => jsonEncode({
     'commandRoom': commandRoom,
     'roleRoom': roleRoom,
     'buttons': buttons,
-    'roles': roles,
-    'questions': questions,
+    'roles': [
+      for (final r in roles)
+        {'name': r.name, 'questions': r.questions, 'keys': r.keys},
+    ],
     'clear': clear,
+    'clearPinned': clearPinned,
+    'clearBots': clearBots,
+    'clearPeople': clearPeople,
     'ticket': ticket,
+    'spamLimit': spamLimit,
+    'badWords': badWords,
+    'blockLinks': blockLinks,
+    'timeout': timeout,
   });
 
   /// Reads [encode] back; anything unreadable gives the defaults.
@@ -46,33 +97,56 @@ class ServerSetup {
           for (final item in raw.take(most))
             if (item is String && item.trim().isNotEmpty) item.trim(),
       ];
+      final seen = <String>{};
       return ServerSetup(
         commandRoom: map['commandRoom'] as String? ?? '',
         roleRoom: map['roleRoom'] as String? ?? '',
         buttons: map['buttons'] != false,
-        roles: list(map['roles'], 10),
-        questions: [
-          for (final q in list(map['questions'], 5))
-            q.length > 45 ? q.substring(0, 45) : q,
+        roles: [
+          for (final r in (map['roles'] as List? ?? const []).take(10))
+            if (r is Map &&
+                (r['name'] as String? ?? '').trim().isNotEmpty &&
+                seen.add((r['name'] as String).trim()))
+              RoleRule(
+                (r['name'] as String).trim(),
+                questions: list(r['questions'], 5),
+                keys: list(r['keys'], 100),
+              ).limited,
         ],
         clear: map['clear'] != false,
+        clearPinned: map['clearPinned'] == true,
+        clearBots: map['clearBots'] != false,
+        clearPeople: map['clearPeople'] != false,
         ticket: map['ticket'] == true,
+        spamLimit: ((map['spamLimit'] as num?)?.toInt() ?? 0).clamp(0, 30),
+        badWords: list(map['badWords'], 100),
+        blockLinks: map['blockLinks'] == true,
+        timeout: map['timeout'] == true,
       );
     } catch (_) {
       return const ServerSetup();
     }
   }
 
-  /// Lines for `/help`.
-  List<String> get help => [
+  /// What the pretend chat says about these settings.
+  List<String> get summary => [
+    '/help — ดูคำสั่งทั้งหมด',
+    '/info — ข้อมูลเซิร์ฟเวอร์',
     '/setup — สร้างห้องและแผงรับยศ (แอดมิน)',
     if (clear) '/clear — ลบข้อความล่าสุด (แอดมิน)',
-    if (questions.isNotEmpty) '/register — กรอกข้อมูลแล้วรับยศ',
+    if (roles.isNotEmpty) '/getrole — รับยศ',
     if (ticket) '/ticket — เปิดห้องส่วนตัวคุยกับผู้ดูแล',
   ];
 
   /// Command names `/setup` brings with it.
-  static const commands = {'setup', 'clear', 'register', 'ticket'};
+  static const commands = {
+    'help',
+    'info',
+    'setup',
+    'clear',
+    'getrole',
+    'ticket',
+  };
 
   /// Discord channel names: lower case, dashes for spaces.
   static String _room(String text) => text
@@ -81,90 +155,140 @@ class ServerSetup {
       .toLowerCase()
       .replaceAll(RegExp(r'\s+'), '-');
 
+  List<String> get imports => [
+    if (roles.any((r) => r.keys.isNotEmpty)) 'hashlib',
+    if (moderates) ...['time', 'datetime'],
+  ];
+
   /// Keeps buttons working after the bot restarts.
   List<String> get onReady => [
-    if (buttons) 'client.add_view(RolePanel())',
+    if (buttons && roles.isNotEmpty) 'client.add_view(RolePanel())',
     if (ticket) 'client.add_view(CloseTicket())',
   ];
 
   /// discord.py code; needs `client` and `tree` above it.
   List<String> python() {
     String q(String s) => jsonEncode(s);
+    String py(bool b) => b ? 'True' : 'False';
     final cmd = _room(commandRoom), panel = _room(roleRoom);
-    final lines = <String>[
-      '',
-      '',
-      'COMMAND_ROOM = ${q(cmd)}',
-      'ROLE_ROOM = ${q(panel)}',
-      'ROLES = ${jsonEncode(roles)}',
-      'EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]',
-      'PANEL = "**รับยศ**"',
-      '',
-      '',
-      'async def toggle_role(guild, member, name):',
-      '    role = discord.utils.get(guild.roles, name=name)',
-      '    if not role:',
-      '        return f"ไม่พบยศ {name} ให้แอดมินพิมพ์ /setup อีกครั้ง"',
-      '    try:',
-      '        if role in member.roles:',
-      '            await member.remove_roles(role)',
-      '            return f"ถอดยศ {name} แล้ว"',
-      '        await member.add_roles(role)',
-      '        return f"ได้ยศ {name} แล้ว"',
-      '    except discord.Forbidden:',
-      '        return "บอทไม่มีสิทธิ์ ให้ลากยศของบอทขึ้นเหนือยศนี้"',
-    ];
-    if (buttons) {
+    final lines = <String>['', '', 'COMMAND_ROOM = ${q(cmd)}'];
+    if (roles.isNotEmpty) {
       lines.addAll([
+        'ROLE_ROOM = ${q(panel)}',
+        'RULES = ${jsonEncode({
+          for (final r in roles) r.name: {'ask': r.questions, 'keys': r.keys},
+        })}',
+        'ROLES = list(RULES)',
+        '# Emoji cannot open a form, so only plain roles get one.',
+        'PLAIN = [n for n in ROLES if not RULES[n]["ask"] and not RULES[n]["keys"]]',
+        'EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]',
+        'PANEL = "**รับยศ**"',
         '',
         '',
-        'class RolePanel(discord.ui.View):',
-        '    def __init__(self):',
-        '        super().__init__(timeout=None)',
-        '        for index, name in enumerate(ROLES):',
-        '            button = discord.ui.Button(label=name[:80], style=discord.ButtonStyle.primary, custom_id=f"razy-role-{index}")',
-        '            button.callback = self.press(name)',
-        '            self.add_item(button)',
-        '',
-        '    def press(self, name):',
-        '        async def run(interaction):',
-        '            await interaction.response.defer(ephemeral=True)',
-        '            await interaction.followup.send(await toggle_role(interaction.guild, interaction.user, name), ephemeral=True)',
-        '        return run',
-      ]);
-    } else {
-      lines.addAll([
-        '',
-        '',
-        'async def by_emoji(payload, give):',
-        '    if payload.user_id == client.user.id or not payload.guild_id:',
-        '        return',
-        '    guild = client.get_guild(payload.guild_id)',
-        '    channel = guild.get_channel(payload.channel_id) if guild else None',
-        '    if not channel or channel.name != ROLE_ROOM or str(payload.emoji) not in EMOJIS[:len(ROLES)]:',
-        '        return',
-        '    message = await channel.fetch_message(payload.message_id)',
-        '    if message.author.id != client.user.id or not message.content.startswith(PANEL):',
-        '        return',
-        '    role = discord.utils.get(guild.roles, name=ROLES[EMOJIS.index(str(payload.emoji))])',
+        'async def change_role(guild, member, name, remove):',
+        '    role = discord.utils.get(guild.roles, name=name)',
         '    if not role:',
-        '        return',
+        '        return f"ไม่พบยศ {name} ให้แอดมินพิมพ์ /setup อีกครั้ง"',
         '    try:',
-        '        member = await guild.fetch_member(payload.user_id)',
-        '        await (member.add_roles(role) if give else member.remove_roles(role))',
-        '    except discord.HTTPException:',
-        '        pass',
+        '        if remove:',
+        '            await member.remove_roles(role)',
+        '            return f"ถอดยศ {name} แล้ว"',
+        '        await member.add_roles(role)',
+        '        return f"ได้ยศ {name} แล้ว"',
+        '    except discord.Forbidden:',
+        '        return "บอทไม่มีสิทธิ์ ให้ลากยศของบอทขึ้นเหนือยศนี้"',
         '',
         '',
-        '@client.event',
-        'async def on_raw_reaction_add(payload):',
-        '    await by_emoji(payload, True)',
+        'class RoleForm(discord.ui.Modal):',
+        '    def __init__(self, name):',
+        '        super().__init__(title=name[:45])',
+        '        self.role_name = name',
+        '        self.boxes = []',
+        '        for text in RULES[name]["ask"]:',
+        '            box = discord.ui.TextInput(label=text, max_length=100)',
+        '            self.add_item(box)',
+        '            self.boxes.append((text, box))',
+        '        self.code = None',
+        '        if RULES[name]["keys"]:',
+        '            self.code = discord.ui.TextInput(label="รหัสของยศนี้", max_length=64)',
+        '            self.add_item(self.code)',
+        '',
+        '    async def on_submit(self, interaction: discord.Interaction):',
+        '        await interaction.response.defer(ephemeral=True)',
+        if (roles.any((r) => r.keys.isNotEmpty)) ...[
+          '        if self.code and hashlib.sha256(self.code.value.strip().encode()).hexdigest() not in RULES[self.role_name]["keys"]:',
+          '            await interaction.followup.send("รหัสไม่ถูกต้อง", ephemeral=True)',
+          '            return',
+        ],
+        r'        answers = "\n".join(f"{text}: {box.value}" for text, box in self.boxes)',
+        '        result = await change_role(interaction.guild, interaction.user, self.role_name, False)',
+        '        staff = discord.utils.get(interaction.guild.text_channels, name="razy-staff")',
+        '        if staff and answers:',
+        r'            await staff.send(f"{interaction.user.mention} ขอยศ {self.role_name}\n{answers}", allowed_mentions=discord.AllowedMentions.none())',
+        r'        await interaction.followup.send("\n".join(x for x in (answers, result) if x), ephemeral=True)',
         '',
         '',
-        '@client.event',
-        'async def on_raw_reaction_remove(payload):',
-        '    await by_emoji(payload, False)',
+        'async def pick_role(interaction, name):',
+        '    rule = RULES[name]',
+        '    has = discord.utils.get(interaction.user.roles, name=name) is not None',
+        '    if not has and (rule["ask"] or rule["keys"]):',
+        '        await interaction.response.send_modal(RoleForm(name))',
+        '        return',
+        '    await interaction.response.defer(ephemeral=True)',
+        '    await interaction.followup.send(await change_role(interaction.guild, interaction.user, name, has), ephemeral=True)',
+        '',
+        '',
+        '@tree.command(name="getrole", description="รับหรือถอดยศ")',
+        '@discord.app_commands.choices(role=[discord.app_commands.Choice(name=n, value=n) for n in ROLES])',
+        '@discord.app_commands.guild_only()',
+        'async def get_role(interaction: discord.Interaction, role: discord.app_commands.Choice[str]):',
+        '    await pick_role(interaction, role.value)',
       ]);
+      if (buttons) {
+        lines.addAll([
+          '',
+          '',
+          'class RolePanel(discord.ui.View):',
+          '    def __init__(self):',
+          '        super().__init__(timeout=None)',
+          '        for index, name in enumerate(ROLES):',
+          '            button = discord.ui.Button(label=name[:80], style=discord.ButtonStyle.primary, custom_id=f"razy-role-{index}")',
+          '            button.callback = self.press(name)',
+          '            self.add_item(button)',
+          '',
+          '    def press(self, name):',
+          '        async def run(interaction):',
+          '            await pick_role(interaction, name)',
+          '        return run',
+        ]);
+      } else {
+        lines.addAll([
+          '',
+          '',
+          'async def by_emoji(payload, give):',
+          '    if payload.user_id == client.user.id or not payload.guild_id:',
+          '        return',
+          '    guild = client.get_guild(payload.guild_id)',
+          '    channel = guild.get_channel(payload.channel_id) if guild else None',
+          '    if not channel or channel.name != ROLE_ROOM or str(payload.emoji) not in EMOJIS[:len(PLAIN)]:',
+          '        return',
+          '    message = await channel.fetch_message(payload.message_id)',
+          '    if message.author.id != client.user.id or not message.content.startswith(PANEL):',
+          '        return',
+          '    member = await guild.fetch_member(payload.user_id)',
+          '    await change_role(guild, member, PLAIN[EMOJIS.index(str(payload.emoji))], not give)',
+          '',
+          '',
+          '@client.event',
+          'async def on_raw_reaction_add(payload):',
+          '    await by_emoji(payload, True)',
+          '',
+          '',
+          '@client.event',
+          'async def on_raw_reaction_remove(payload):',
+          '    await by_emoji(payload, False)',
+        ]);
+      }
     }
     lines.addAll([
       '',
@@ -184,9 +308,11 @@ class ServerSetup {
       '    await interaction.response.defer(ephemeral=True)',
       '    guild = interaction.guild',
       '    try:',
-      '        for name in ROLES:',
-      '            if not discord.utils.get(guild.roles, name=name):',
-      '                await guild.create_role(name=name)',
+      if (roles.isNotEmpty) ...[
+        '        for name in ROLES:',
+        '            if not discord.utils.get(guild.roles, name=name):',
+        '                await guild.create_role(name=name)',
+      ],
       if (cmd.isNotEmpty) '        await room(guild, COMMAND_ROOM)',
       if (panel.isNotEmpty && roles.isNotEmpty) ...[
         '        locked = {',
@@ -197,21 +323,47 @@ class ServerSetup {
         '        # Only the old panels this bot posted are removed.',
         '        await channel.purge(limit=50, check=lambda m: m.author.id == client.user.id and m.content.startswith(PANEL))',
         if (buttons)
-          '        await channel.send(PANEL + "\\nกดปุ่มเพื่อรับหรือถอดยศ", view=RolePanel())'
+          r'        await channel.send(PANEL + "\nกดปุ่มเพื่อรับหรือถอดยศ", view=RolePanel())'
         else ...[
-          '        text = "\\n".join(f"{EMOJIS[i]} {name}" for i, name in enumerate(ROLES))',
-          '        message = await channel.send(PANEL + "\\nกดอีโมจิเพื่อรับยศ\\n" + text, allowed_mentions=discord.AllowedMentions.none())',
-          '        for i in range(len(ROLES)):',
+          r'        text = "\n".join(f"{EMOJIS[i]} {name}" for i, name in enumerate(PLAIN))',
+          '        if len(PLAIN) < len(ROLES):',
+          r'            text += "\nยศอื่นพิมพ์ /getrole"',
+          r'        message = await channel.send(PANEL + "\nกดอีโมจิเพื่อรับยศ\n" + text, allowed_mentions=discord.AllowedMentions.none())',
+          '        for i in range(len(PLAIN)):',
           '            await message.add_reaction(EMOJIS[i])',
         ],
       ],
+      '        pass',
       '    except discord.Forbidden:',
       '        await interaction.followup.send("บอทไม่มีสิทธิ์พอ ต้องมี Manage Channels และ Manage Roles", ephemeral=True)',
       '        return',
       '    await interaction.followup.send("ตั้งค่าเรียบร้อย", ephemeral=True)',
+      '',
+      '',
+      '@tree.command(name="help", description="ดูคำสั่งทั้งหมด")',
+      'async def help_command(interaction: discord.Interaction):',
+      r'    text = "\n".join(f"/{c.name} — {c.description}" for c in tree.get_commands())',
+      '    await interaction.response.send_message(text, ephemeral=True)',
+      '',
+      '',
+      '@tree.command(name="info", description="ข้อมูลเซิร์ฟเวอร์")',
+      '@discord.app_commands.guild_only()',
+      'async def info(interaction: discord.Interaction):',
+      '    guild = interaction.guild',
+      '    embed = discord.Embed(title=guild.name)',
+      '    embed.add_field(name="สมาชิก", value=str(guild.member_count))',
+      '    embed.add_field(name="ห้องข้อความ", value=str(len(guild.text_channels)))',
+      '    embed.add_field(name="ยศ", value=str(len(guild.roles)))',
+      '    await interaction.response.send_message(embed=embed, ephemeral=True)',
     ]);
     if (clear) {
       lines.addAll([
+        '',
+        '',
+        'def should_clear(message):',
+        '    if message.pinned and not ${py(clearPinned)}:',
+        '        return False',
+        '    return ${py(clearBots)} if message.author.bot else ${py(clearPeople)}',
         '',
         '',
         '@tree.command(name="clear", description="ลบข้อความล่าสุดในห้องนี้")',
@@ -223,38 +375,10 @@ class ServerSetup {
         '        return',
         '    await interaction.response.defer(ephemeral=True)',
         '    try:',
-        '        deleted = await interaction.channel.purge(limit=amount)',
+        '        deleted = await interaction.channel.purge(limit=amount, check=should_clear)',
         '        await interaction.followup.send(f"ลบ {len(deleted)} ข้อความแล้ว", ephemeral=True)',
         '    except discord.Forbidden:',
         '        await interaction.followup.send("บอทต้องมี Manage Messages", ephemeral=True)',
-      ]);
-    }
-    if (questions.isNotEmpty) {
-      lines.addAll([
-        '',
-        '',
-        'class Register(discord.ui.Modal, title="ลงทะเบียน"):',
-        for (final (i, text) in questions.indexed)
-          '    a$i = discord.ui.TextInput(label=${q(text)}, max_length=100)',
-        '',
-        '    async def on_submit(self, interaction: discord.Interaction):',
-        '        await interaction.response.defer(ephemeral=True)',
-        '        answers = ${[for (final (i, text) in questions.indexed) '${q('$text: ')} + self.a$i.value'].join(' + "\\n" + ')}',
-        '        results = []',
-        '        for name in ROLES:',
-        '            role = discord.utils.get(interaction.guild.roles, name=name)',
-        '            if role and role not in interaction.user.roles:',
-        '                results.append(await toggle_role(interaction.guild, interaction.user, name))',
-        '        staff = discord.utils.get(interaction.guild.text_channels, name="razy-staff")',
-        '        if staff:',
-        '            await staff.send(f"{interaction.user.mention}\\n{answers}", allowed_mentions=discord.AllowedMentions.none())',
-        '        await interaction.followup.send("\\n".join([answers] + results), ephemeral=True)',
-        '',
-        '',
-        '@tree.command(name="register", description="กรอกข้อมูลแล้วรับยศ")',
-        '@discord.app_commands.guild_only()',
-        'async def register(interaction: discord.Interaction):',
-        '    await interaction.response.send_modal(Register())',
       ]);
     }
     if (ticket) {
@@ -291,6 +415,45 @@ class ServerSetup {
         '        await interaction.followup.send(f"ห้องของคุณ: {channel.mention}", ephemeral=True)',
         '    except discord.Forbidden:',
         '        await interaction.followup.send("บอทต้องมี Manage Channels", ephemeral=True)',
+      ]);
+    }
+    if (moderates) {
+      lines.addAll([
+        '',
+        '',
+        'BAD_WORDS = ${jsonEncode([for (final w in badWords) w.toLowerCase()])}',
+        'SPAM_LIMIT = $spamLimit',
+        'recent = {}',
+        '',
+        '',
+        'async def moderate(message):',
+        '    """Removes a message that breaks the rules. True when it did."""',
+        '    if not message.guild or message.author.guild_permissions.manage_messages:',
+        '        return False',
+        '    text = message.content.lower()',
+        '    reason = None',
+        '    if any(word in text for word in BAD_WORDS):',
+        '        reason = "ใช้คำไม่สุภาพ"',
+        if (blockLinks) ...[
+          '    elif "http://" in text or "https://" in text or "discord.gg/" in text:',
+          '        reason = "ห้ามส่งลิงก์"',
+        ],
+        '    elif SPAM_LIMIT:',
+        '        now = time.monotonic()',
+        '        times = [t for t in recent.get(message.author.id, []) if now - t < 8] + [now]',
+        '        recent[message.author.id] = times',
+        '        if len(times) > SPAM_LIMIT:',
+        '            reason = "ส่งข้อความถี่เกินไป"',
+        '    if not reason:',
+        '        return False',
+        '    try:',
+        '        await message.delete()',
+        '        await message.channel.send(f"{message.author.mention} {reason}", delete_after=8)',
+        if (timeout)
+          '        await message.author.timeout(datetime.timedelta(minutes=5))',
+        '    except discord.HTTPException:',
+        '        pass',
+        '    return True',
       ]);
     }
     if (cmd.isNotEmpty) {

@@ -16,6 +16,7 @@ import '../data/avatars.dart';
 import '../data/courses.dart';
 import '../main.dart';
 import '../state/leaderboard.dart';
+import '../data/lang.dart';
 import '../state/progress.dart';
 import '../state/bot_token.dart';
 import '../state/community.dart';
@@ -28,7 +29,6 @@ import '../theme.dart';
 import '../widgets/account_check.dart';
 import '../widgets/smooth_page_route.dart';
 import '../state/stats.dart';
-import 'admin_hub_page.dart';
 import 'avatar_crop_page.dart';
 import 'change_password_page.dart';
 import 'onboarding_page.dart';
@@ -324,7 +324,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ]),
         ],
-        _title('คอร์สของฉัน'),
+        _title(tr(context, 'คอร์สของฉัน', 'My courses')),
         _group([
           for (final course in courses)
             ListTile(
@@ -349,33 +349,55 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             ),
         ]),
-        _title('บัญชี'),
+        _title(tr(context, 'บัญชี', 'Account')),
         _group([
           if (user != null)
-            _setting(Icons.badge_rounded, 'แก้ชื่อที่แสดง', _rename),
+            _setting(
+              Icons.badge_rounded,
+              tr(context, 'แก้ชื่อที่แสดง', 'Edit display name'),
+              _rename,
+            ),
           if (hasPassword)
             _setting(
               Icons.lock_reset_rounded,
-              'เปลี่ยนรหัสผ่าน',
+              tr(context, 'เปลี่ยนรหัสผ่าน', 'Change password'),
               () =>
                   Navigator.of(context)
                       .push(SmoothPageRoute(const ChangePasswordPage())),
             ),
-          _setting(Icons.logout_rounded, 'ออกจากระบบ', _signOut),
+          _setting(
+            Icons.logout_rounded,
+            tr(context, 'ออกจากระบบ', 'Sign out'),
+            _signOut,
+          ),
         ]),
-        _title('การตั้งค่า'),
+        _title(tr(context, 'การตั้งค่า', 'Settings')),
         _group([
           SwitchListTile(
             secondary: const Icon(Icons.leaderboard_rounded),
-            title: const Text('แสดงชื่อฉันในอันดับ'),
-            subtitle: const Text('ปิดแล้วชื่อและ XP จะไม่ปรากฏให้คนอื่นเห็น'),
+            title: Text(
+              tr(context, 'แสดงชื่อฉันในอันดับ', 'Show my name in the ranking'),
+            ),
+            subtitle: Text(
+              tr(
+                context,
+                'ปิดแล้วชื่อและ XP จะไม่ปรากฏให้คนอื่นเห็น',
+                'Off hides your name and XP from others',
+              ),
+            ),
             value: progress.showInRanking,
             onChanged: progress.setShowInRanking,
           ),
           SwitchListTile(
             secondary: const Icon(Icons.volume_up_rounded),
-            title: const Text('เสียงเอฟเฟกต์'),
-            subtitle: const Text('เสียงตอนตอบถูก ตอบผิด และจบบทเรียน'),
+            title: Text(tr(context, 'เสียงเอฟเฟกต์', 'Sound effects')),
+            subtitle: Text(
+              tr(
+                context,
+                'เสียงตอนตอบถูก ตอบผิด และจบบทเรียน',
+                'Right, wrong and lesson-done sounds',
+              ),
+            ),
             value: progress.soundOn,
             onChanged: progress.setSound,
           ),
@@ -390,8 +412,14 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           SwitchListTile(
             secondary: const Icon(Icons.notifications_active_rounded),
-            title: const Text('เตือนให้เรียนทุกวัน'),
-            subtitle: const Text('ถ้าวันนั้นเรียนแล้ว จะไม่เตือน'),
+            title: Text(tr(context, 'เตือนให้เรียนทุกวัน', 'Daily reminder')),
+            subtitle: Text(
+              tr(
+                context,
+                'ถ้าวันนั้นเรียนแล้ว จะไม่เตือน',
+                'Skipped on days you already studied',
+              ),
+            ),
             value: progress.reminderOn,
             onChanged: (on) => _toggleReminder(progress, on),
           ),
@@ -403,13 +431,17 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           _setting(
             Icons.key_rounded,
-            'Token ของบอท',
+            tr(context, 'Token ของบอท', 'Bot tokens'),
             () =>
                 Navigator.of(context).push(SmoothPageRoute(const TokenPage())),
           ),
           _setting(
             Icons.smart_toy_rounded,
-            'วิธีสร้างบอทและเอา Token',
+            tr(
+              context,
+              'วิธีสร้างบอทและเอา Token',
+              'How to create a bot and get a token',
+            ),
             () =>
                 Navigator.of(context)
                     .push(SmoothPageRoute(const DevPortalPage())),
@@ -417,7 +449,7 @@ class _ProfilePageState extends State<ProfilePage> {
           if (user != null)
             _setting(
               Icons.sentiment_satisfied_rounded,
-              'ให้คะแนนและส่งความเห็น',
+              tr(context, 'ให้คะแนนและส่งความเห็น', 'Rate and send feedback'),
               () => Navigator.of(context).push(
                 SmoothPageRoute(
                   SurveyPage(
@@ -430,13 +462,17 @@ class _ProfilePageState extends State<ProfilePage> {
           if (user != null)
             _setting(
               Icons.verified_user_rounded,
-              'ตรวจสิทธิ์บัญชี',
+              tr(context, 'ตรวจสิทธิ์บัญชี', 'Check account rights'),
               () => showAccountCheck(context, user),
             ),
           if (user != null)
             _setting(
               Icons.code_rounded,
-              'สมัครเป็นนักพัฒนาเทมเพลต',
+              tr(
+                context,
+                'สมัครเป็นนักพัฒนาเทมเพลต',
+                'Apply as template developer',
+              ),
               () => Navigator.of(context).push(
                 SmoothPageRoute(
                   DevApplyPage(
@@ -447,35 +483,34 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
             ),
-          if (user != null)
-            FutureBuilder<bool>(
-              future: isAdmin(user.uid),
-              builder: (context, snapshot) => snapshot.data == true
-                  ? _setting(
-                      Icons.admin_panel_settings_rounded,
-                      'แผงผู้ดูแล',
-                      () => Navigator.of(context).push(
-                        SmoothPageRoute(
-                          AdminHubPage(
-                            store: FirestoreCommunity(),
-                            uid: user.uid,
-                            name: user.displayName ?? 'ผู้ดูแล',
-                          ),
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'th', label: Text('ไทย')),
+                ButtonSegment(value: 'en', label: Text('English')),
+              ],
+              showSelectedIcon: false,
+              selected: {progress.language},
+              onSelectionChanged: (v) => progress.setLanguage(v.first),
             ),
+          ),
           Padding(
             padding: const EdgeInsets.all(12),
             child: SegmentedButton<ThemeMode>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: ThemeMode.system,
-                  label: Text('ตามเครื่อง'),
+                  label: Text(tr(context, 'ตามเครื่อง', 'System')),
                 ),
-                ButtonSegment(value: ThemeMode.light, label: Text('สว่าง')),
-                ButtonSegment(value: ThemeMode.dark, label: Text('มืด')),
+                ButtonSegment(
+                  value: ThemeMode.light,
+                  label: Text(tr(context, 'สว่าง', 'Light')),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.dark,
+                  label: Text(tr(context, 'มืด', 'Dark')),
+                ),
               ],
               showSelectedIcon: false,
               selected: {progress.themeMode},
@@ -487,12 +522,16 @@ class _ProfilePageState extends State<ProfilePage> {
             'รูปแบบตัวอักษร: ${appFontById(progress.font).name}',
             () => _pickFont(progress),
           ),
-          _setting(Icons.help_outline_rounded, 'คำแนะนำการใช้งาน', () {
-            final navigator = Navigator.of(context);
-            navigator.push(
-              SmoothPageRoute(OnboardingPage(onDone: navigator.pop)),
-            );
-          }),
+          _setting(
+            Icons.help_outline_rounded,
+            tr(context, 'คำแนะนำการใช้งาน', 'How to use'),
+            () {
+              final navigator = Navigator.of(context);
+              navigator.push(
+                SmoothPageRoute(OnboardingPage(onDone: navigator.pop)),
+              );
+            },
+          ),
           _setting(Icons.straighten_rounded, 'วัดระดับใหม่', () {
             final navigator = Navigator.of(context);
             navigator.push(

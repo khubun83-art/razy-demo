@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/lang.dart';
 import '../theme.dart';
 
 class AppBottomNavigation extends StatelessWidget {
@@ -25,32 +26,32 @@ class AppBottomNavigation extends StatelessWidget {
     indicatorColor: context.colors.surfaceHigh,
     surfaceTintColor: Colors.transparent,
     destinations: [
-      ...const [
+      ...[
         NavigationDestination(
-          icon: Icon(Icons.home_rounded),
-          label: 'หน้าหลัก',
+          icon: const Icon(Icons.home_rounded),
+          label: tr(context, 'หน้าหลัก', 'Home'),
         ),
         NavigationDestination(
-          icon: Icon(Icons.menu_book_rounded),
-          label: 'บทเรียน',
+          icon: const Icon(Icons.menu_book_rounded),
+          label: tr(context, 'บทเรียน', 'Lessons'),
         ),
         NavigationDestination(
-          icon: Icon(Icons.extension_rounded),
-          label: 'สร้างบอท',
+          icon: const Icon(Icons.extension_rounded),
+          label: tr(context, 'สร้างบอท', 'Create'),
         ),
         NavigationDestination(
-          icon: Icon(Icons.emoji_events_rounded),
-          label: 'รางวัล',
+          icon: const Icon(Icons.emoji_events_rounded),
+          label: tr(context, 'รางวัล', 'Rewards'),
         ),
         NavigationDestination(
-          icon: Icon(Icons.person_rounded),
-          label: 'โปรไฟล์',
+          icon: const Icon(Icons.person_rounded),
+          label: tr(context, 'โปรไฟล์', 'Profile'),
         ),
       ],
       if (admin)
-        const NavigationDestination(
-          icon: Icon(Icons.shield_rounded),
-          label: 'ดูแล Discord',
+        NavigationDestination(
+          icon: const Icon(Icons.shield_rounded),
+          label: tr(context, 'แอดมิน', 'Admin'),
         ),
     ],
   );

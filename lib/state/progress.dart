@@ -190,6 +190,18 @@ class LearnerProgress extends ChangeNotifier {
   /// Id of the chosen look for the Thai text (see appFonts).
   String get font => _font;
 
+  String _language = 'th';
+
+  /// `th` or `en`, for the app's own labels.
+  String get language => _language;
+
+  void setLanguage(String code) {
+    final next = code == 'en' ? 'en' : 'th';
+    if (_language == next) return;
+    _language = next;
+    _changed();
+  }
+
   void setFont(String id) {
     if (_font == id) return;
     _font = id;
@@ -591,6 +603,7 @@ class LearnerProgress extends ChangeNotifier {
     _read.clear();
     _themeMode = ThemeMode.system;
     _font = 'mix';
+    _language = 'th';
     _avatar = null;
     _photo = null;
     _showInRanking = true;
@@ -630,6 +643,7 @@ class LearnerProgress extends ChangeNotifier {
     'read': _read.toList(),
     'theme': _themeMode.name,
     'font': _font,
+    'language': _language,
     'avatar': _avatar,
     'soundOn': _soundOn,
     'vibrationOn': _vibrationOn,
@@ -711,6 +725,7 @@ class LearnerProgress extends ChangeNotifier {
     _themeMode =
         ThemeMode.values.asNameMap()[data['theme']] ?? ThemeMode.system;
     _font = appFontById(data['font'] as String?).id;
+    _language = data['language'] == 'en' ? 'en' : 'th';
     _startAt.clear();
     _read
       ..clear()
