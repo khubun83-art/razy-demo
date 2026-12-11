@@ -22,6 +22,9 @@ class PrizeCode {
     this.claimedBy = '',
     this.phone = '',
     this.paid = false,
+    this.name = '',
+    this.slip = '',
+    this.note = '',
   });
 
   final String code;
@@ -31,6 +34,13 @@ class PrizeCode {
 
   /// The admin has handed the prize over.
   final bool paid;
+
+  /// The winner's name, when the code came from the wheel.
+  final String name;
+
+  /// The admin's transfer slip (base64) and message to the winner.
+  final String slip;
+  final String note;
 }
 
 /// A prize on the wheel and its chance, in percent.
@@ -126,7 +136,7 @@ abstract class RaffleStore {
   Future<void> start(Raffle next);
   Future<String> createCode(Prize prize);
   Future<List<PrizeCode>> claims();
-  Future<void> markPaid(String code);
+  Future<void> markPaid(String code, {String slip = '', String note = ''});
   Future<void> setNews(String text);
 }
 
@@ -256,17 +266,21 @@ class FirestoreRaffle implements RaffleStore {
     'paid': false,
   };
 
-  PrizeCode _read(String code, Map<String, dynamic> d) => PrizeCode(
-    code,
-    Prize(
-      d['title'] as String? ?? '',
-      money: d['money'] == true,
-      needSurvey: d['needSurvey'] == true,
-    ),
-    claimedBy: d['claimedBy'] as String? ?? '',
-    phone: d['phone'] as String? ?? '',
-    paid: d['paid'] == true,
-  );
+  PrizeCode _read(String code, Map<String, dynamic> d, {String name = ''}) =>
+      PrizeCode(
+        code,
+        Prize(
+          d['title'] as String? ?? '',
+          money: d['money'] == true,
+          needSurvey: d['needSurvey'] == true,
+        ),
+        claimedBy: d['claimedBy'] as String? ?? '',
+        phone: d['phone'] as String? ?? '',
+        paid: d['paid'] == true,
+        name: name,
+        slip: d['slip'] as String? ?? '',
+        note: d['note'] as String? ?? '',
+      );
 
   @override
   Future<String> createCode(Prize prize) async {
@@ -301,14 +315,23 @@ class FirestoreRaffle implements RaffleStore {
   Future<bool> surveyed(String uid) async =>
       (await _db.collection('satisfaction').doc(uid).get()).exists;
 
+  /// Every code given out, claimed or not.
   @override
   Future<List<PrizeCode>> claims() async {
-    final found = await _codes.where('claimedBy', isNotEqualTo: '').get();
-    return [for (final d in found.docs) _read(d.id, d.data())];
+    final found = await _codes.get();
+    final names = {
+      for (final d in (await _db.collection('spins').get()).docs)
+        d.data()['code']: d.data()['name'] as String? ?? '',
+    };
+    return [
+      for (final d in found.docs)
+        _read(d.id, d.data(), name: names[d.id] ?? ''),
+    ];
   }
 
   @override
-  Future<void> markPaid(String code) => _codes.doc(code).update({'paid': true});
+  Future<void> markPaid(String code, {String slip = '', String note = ''}) =>
+      _codes.doc(code).update({'paid': true, 'slip': slip, 'note': note});
 
   @override
   Future<String> news() async =>

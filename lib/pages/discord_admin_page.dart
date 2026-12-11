@@ -177,8 +177,8 @@ class DiscordAdminPage extends StatelessWidget {
                 ),
                 (
                   Icons.payments_rounded,
-                  'คำขอรับรางวัล',
-                  'ดูเบอร์ที่ต้องโอน แล้วกดว่าส่งแล้ว',
+                  'ผู้ได้รางวัล',
+                  'โอนแล้วแนบสลิปและฝากข้อความ',
                   () => _open(context, ClaimsPage(store: FirestoreRaffle())),
                 ),
               ]),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../data/lang.dart';
@@ -107,6 +109,14 @@ class _RedeemPageState extends State<RedeemPage> {
                     'ถ้าไม่ได้รับ $contact'
               : 'รับสิทธิ์แล้ว ผู้ดูแลจะติดต่อให้\nสอบถาม $contact',
         ),
+        if (found.paid && found.note.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('ข้อความจากผู้ดูแล: ${found.note}'),
+        ],
+        if (found.paid && found.slip.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Image.memory(base64Decode(found.slip), height: 320),
+        ],
         TextButton(
           onPressed: () =>
               Navigator.of(context).push(SmoothPageRoute(const AboutPage())),

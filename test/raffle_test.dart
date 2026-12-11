@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:razybot/data/survey.dart';
+import 'package:razybot/pages/claims_page.dart';
 import 'package:razybot/pages/raffle_page.dart';
 import 'package:razybot/pages/redeem_page.dart';
 import 'package:razybot/state/progress.dart';
@@ -53,8 +56,19 @@ class _Fake implements RaffleStore {
   Future<bool> surveyed(String uid) async => false;
   @override
   Future<List<PrizeCode>> claims() async => [];
+  String sentSlip = '';
+  String sentNote = '';
+
   @override
-  Future<void> markPaid(String code) async {}
+  Future<void> markPaid(
+    String code, {
+    String slip = '',
+    String note = '',
+  }) async {
+    sentSlip = slip;
+    sentNote = note;
+  }
+
   @override
   Future<String> news() async => '';
   @override
@@ -145,6 +159,33 @@ void main() {
       2,
       2,
     ]);
+  });
+
+  testWidgets('the admin sends a slip and a message', (tester) async {
+    _tall(tester);
+    final store = _Fake();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SendPrizePage(
+          store: store,
+          claim: const PrizeCode('CODE', Prize('50', money: true)),
+          // A one-pixel PNG.
+          pick: (_) async => base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('แนบสลิปโอน'));
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const ValueKey('prize-note')),
+      'ยินดีด้วย',
+    );
+    await tester.tap(find.text('บันทึกว่าส่งแล้ว'));
+    await tester.pump();
+    expect(store.sentSlip, isNotEmpty);
+    expect(store.sentNote, 'ยินดีด้วย');
   });
 
   test('survey averages and spread', () {
