@@ -5,8 +5,9 @@ import 'blocks.dart';
 /// The only things a learner fills in.
 enum TemplateField {
   name('ชื่อบอท', 'razybot'),
-  room('ชื่อห้อง (เว้นว่าง = ไม่จำกัด)', ''),
+  room('ชื่อห้อง คั่นด้วย , (เว้นว่าง = ไม่จำกัด)', ''),
   role('ชื่อยศ', 'สมาชิก'),
+  devRole('ยศนักพัฒนา', 'dev'),
   staff('ห้องผู้ดูแล (สร้างเป็นห้องส่วนตัว)', 'razy-staff'),
   image('ลิงก์รูป (https) ค่าเดิมคือมาสคอต', mascotUrl);
 
@@ -42,6 +43,7 @@ class TemplateInput {
     this.on,
     this.question, [
     this.staff = 'razy-staff',
+    this.devRole = 'dev',
   ]);
 
   final String name;
@@ -51,6 +53,7 @@ class TemplateInput {
   final Set<TemplateOption> on;
   final String question;
   final String staff;
+  final String devRole;
 
   /// The questions switched on, as the "ask" block takes them.
   String get asks => [
@@ -101,6 +104,7 @@ class BotTemplate {
         on ?? defaults,
         question,
         get(TemplateField.staff),
+        get(TemplateField.devRole),
       ),
     );
     return withHelp(
@@ -116,6 +120,7 @@ class BotTemplate {
 /// What each template command does, for /help.
 const _about = {
   '/rules': 'ดูกติกา',
+  '/getrole': 'เลือก type เป็น person หรือ dev แล้วกรอกชื่อ',
   '/dice': 'ทอยลูกเต๋า',
   '/coin': 'ออกหัวหรือก้อย',
   '/luck': 'ดูดวง',
@@ -266,6 +271,17 @@ final botTemplates = [
       _on(TriggerType.command, i.room, [
         _a(ActionType.reply, 'สุภาพ ไม่สแปม และช่วยเหลือกัน'),
       ], '/rules'),
+    ],
+  ),
+  BotTemplate(
+    'บอทรับยศ person/dev',
+    '/getrole เลือกประเภท กรอกชื่อ แล้วได้ยศกับเธรดส่วนตัว',
+    Icons.how_to_reg_rounded,
+    [TemplateField.room, TemplateField.role, TemplateField.devRole],
+    (i) => [
+      _on(TriggerType.command, i.room, [
+        _a(ActionType.rolePanel, '${i.role},${i.devRole}'),
+      ], '/getrole'),
     ],
   ),
   BotTemplate(

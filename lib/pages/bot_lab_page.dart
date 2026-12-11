@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
@@ -138,6 +140,8 @@ class _BotLabPageState extends State<BotLabPage> {
   /// The mascot comes from the app; other links are fetched.
   Widget _picture(String url) => url == mascotUrl
       ? Image.asset(AppColors.logo, height: 140)
+      : url.startsWith('/')
+      ? Image.file(File(url), height: 140)
       : Image.network(
           url,
           height: 140,

@@ -122,6 +122,8 @@ class _DevApplyPageState extends State<DevApplyPage> {
       final names = ProgressScope.of(context).projectNames;
       return [
         const Text('คุณเป็นนักพัฒนาแล้ว', style: TextStyle(fontSize: 18)),
+        Text('Dev key ใช้กับ /getrole ห้ามให้คนอื่น', style: muted),
+        SelectableText(_application?.key ?? ''),
         Text('เลือกโปรเจกต์ที่บันทึกไว้ เพื่อส่งเป็นเทมเพลต', style: muted),
         if (names.isEmpty) const Text('ยังไม่มีโปรเจกต์ที่บันทึกไว้'),
         for (final name in names)

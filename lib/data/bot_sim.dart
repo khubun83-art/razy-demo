@@ -30,11 +30,8 @@ class BotSim {
   /// The room being typed in.
   String room = lobby;
 
-  List<String> get rooms => {
-    lobby,
-    for (final b in blocks)
-      if (b.room.isNotEmpty) b.room,
-  }.toList();
+  List<String> get rooms =>
+      {lobby, for (final b in blocks) ...b.rooms}.toList();
 
   static const user = 'คุณ';
 
@@ -51,7 +48,7 @@ class BotSim {
     for (final b in blocks) {
       final value = b.value.trim();
       if (!b.type.isMessage || value.isEmpty) continue;
-      if (b.room.isNotEmpty && b.room != room) continue;
+      if (b.rooms.isNotEmpty && !b.rooms.contains(room)) continue;
       final hit = switch (b.type) {
         TriggerType.command => text == value,
         TriggerType.startsWith => text.startsWith(value),
@@ -104,6 +101,9 @@ class BotSim {
           say([for (final q in asked) '$q: (คำตอบของคุณ)'].join('\n'));
         case ActionType.forward:
           did('📨 ส่งต่อไปห้อง #${value.trim()}');
+        case ActionType.rolePanel:
+          did('📝 เลือก person/dev แล้วกรอกชื่อ (dev ต้องมี key)');
+          did('สร้างเธรดส่วนตัวและให้ยศ');
         case ActionType.image:
           out.add(SimEvent(SimKind.image, value.trim()));
         case ActionType.reply:

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../data/blocks.dart';
@@ -15,6 +17,7 @@ class DevApplication {
     required this.method,
     required this.proof,
     this.status = 'pending',
+    this.key = '',
   });
 
   final String uid;
@@ -27,6 +30,9 @@ class DevApplication {
 
   /// pending, approved or rejected.
   final String status;
+
+  /// Given on approval; the developer types it into the Discord bot.
+  final String key;
 }
 
 class SharedTemplate {
@@ -45,6 +51,12 @@ class SharedTemplate {
   final bool approved;
 }
 
+String newDevKey() {
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+  final random = Random.secure();
+  return 'rz-${List.generate(24, (_) => letters[random.nextInt(letters.length)]).join()}';
+}
+
 abstract class CommunityStore {
   Future<DevApplication?> application(String uid);
   Future<void> apply(DevApplication application);
@@ -59,6 +71,7 @@ abstract class CommunityStore {
   // Admins only; the database rules enforce it.
   Future<List<DevApplication>> applications();
   Future<void> decide(String uid, bool approve);
+  Future<List<String>> approvedKeys();
   Future<List<SharedTemplate>> waitingTemplates();
   Future<void> decideTemplate(String id, bool approve);
 }
@@ -79,6 +92,7 @@ class FirestoreCommunity implements CommunityStore {
         method: d['method'] as String? ?? applyVerify,
         proof: d['proof'] as String? ?? '',
         status: d['status'] as String? ?? 'pending',
+        key: d['key'] as String? ?? '',
       );
 
   @override
@@ -141,8 +155,19 @@ class FirestoreCommunity implements CommunityStore {
   }
 
   @override
-  Future<void> decide(String uid, bool approve) =>
-      _apps.doc(uid).update({'status': approve ? 'approved' : 'rejected'});
+  Future<void> decide(String uid, bool approve) => _apps.doc(uid).update({
+    'status': approve ? 'approved' : 'rejected',
+    if (approve) 'key': newDevKey(),
+  });
+
+  @override
+  Future<List<String>> approvedKeys() async {
+    final found = await _apps.where('status', isEqualTo: 'approved').get();
+    return [
+      for (final d in found.docs)
+        if (d.data()['key'] case final String key) key,
+    ];
+  }
 
   @override
   Future<void> decideTemplate(String id, bool approve) =>

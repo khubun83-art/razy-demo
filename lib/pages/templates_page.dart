@@ -2,8 +2,10 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
+import '../data/key_hash.dart';
 import '../data/templates.dart';
 import '../state/community.dart';
+import '../state/bot_picture.dart';
 import '../theme.dart';
 import 'combine_page.dart';
 import '../widgets/primary_button.dart';
@@ -100,9 +102,60 @@ class _TemplateSheetState extends State<_TemplateSheet> {
   final _values = <TemplateField, String>{};
   late final _on = {...widget.template.defaults};
   String _question = '';
+  final _off = <String>{};
+  List<String> _keys = const [];
+  int _picked = 0;
 
-  List<TriggerBlock> _build() =>
+  @override
+  void initState() {
+    super.initState();
+    _loadKeys();
+  }
+
+  /// Only an admin can read the approved developers' keys.
+  Future<void> _loadKeys() async {
+    if (Firebase.apps.isEmpty) return;
+    try {
+      final keys = await FirestoreCommunity().approvedKeys();
+      final hashes = [for (final k in keys) await hashKey(k)];
+      if (mounted) setState(() => _keys = hashes);
+    } catch (_) {
+      // Not an admin: the dev choice then accepts no key.
+    }
+  }
+
+  List<TriggerBlock> _all() =>
       widget.template.build(_values, on: _on, question: _question);
+
+  List<TriggerBlock> _build() {
+    var blocks = _all();
+    if (_off.isNotEmpty) {
+      final name = _values[TemplateField.name]?.trim() ?? '';
+      blocks = withHelp(
+        [
+          for (final b in blocks)
+            if (!(b.isSlash && _off.contains(b.slashName))) b,
+        ],
+        name.isEmpty ? TemplateField.name.initial : name,
+        _values[TemplateField.room]?.trim() ?? '',
+      );
+    }
+    for (final b in blocks) {
+      for (final a in b.actions) {
+        if (a.type == ActionType.rolePanel) a.keys = _keys;
+      }
+    }
+    return blocks;
+  }
+
+  Future<void> _pickPicture() async {
+    final path = await pickBotPicture();
+    if (path == null || !mounted) return;
+    setState(() {
+      _values[TemplateField.image] = path;
+      _picked++;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -123,11 +176,42 @@ class _TemplateSheetState extends State<_TemplateSheet> {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: TextFormField(
-                key: ValueKey('template-${field.name}'),
-                initialValue: field.initial,
+                key: ValueKey(
+                  field == TemplateField.image
+                      ? 'template-image-$_picked'
+                      : 'template-${field.name}',
+                ),
+                initialValue: _values[field] ?? field.initial,
                 onChanged: (v) => _values[field] = v,
                 decoration: InputDecoration(labelText: field.label),
               ),
+            ),
+          if (template.fields.contains(TemplateField.image))
+            OutlinedButton.icon(
+              onPressed: _pickPicture,
+              icon: const Icon(Icons.photo_rounded),
+              label: const Text('เลือกรูปจากเครื่อง'),
+            ),
+          if (_all().where((b) => b.isSlash && b.slashName != 'help').length >
+              1)
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final c in {
+                  for (final b in _all())
+                    if (b.isSlash && b.slashName != 'help') b.slashName,
+                })
+                  FilterChip(
+                    label: Text('/$c'),
+                    selected: !_off.contains(c),
+                    onSelected: (v) =>
+                        setState(() => v ? _off.remove(c) : _off.add(c)),
+                  ),
+              ],
+            ),
+          if (template.title.contains('person/dev') && _keys.isEmpty)
+            const Text(
+              'ยังไม่มี dev key (ต้องเป็นผู้ดูแลและมีคนที่อนุมัติแล้ว)',
             ),
           for (final option in template.options)
             SwitchListTile(

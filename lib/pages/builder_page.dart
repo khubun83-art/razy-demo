@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/blocks.dart';
+import '../state/bot_picture.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
@@ -36,6 +37,7 @@ const _actionColors = {
   ActionType.thread: Color(0xFF57534E),
   ActionType.timeout: Color(0xFF7F1D1D),
   ActionType.image: Color(0xFF7F1D1D),
+  ActionType.rolePanel: Color(0xFF7F1D1D),
   ActionType.forward: Color(0xFF7F1D1D),
   ActionType.ask: Color(0xFF7F1D1D),
 };
@@ -430,7 +432,23 @@ class _BuilderPageState extends State<BuilderPage> {
       value: action.value,
       onChanged: (v) => action.value = v,
       onDelete: () => _remove(list, action),
-      extra: isWhen
+      extra: action.type == ActionType.image
+          ? TextButton.icon(
+              onPressed: () async {
+                final path = await pickBotPicture();
+                if (path != null && mounted) {
+                  // A new block object, so the text field shows the path.
+                  final at = list.indexOf(action);
+                  if (at < 0) return;
+                  setState(
+                    () => list[at] = ActionBlock(ActionType.image, path),
+                  );
+                }
+              },
+              icon: const Icon(Icons.photo_rounded),
+              label: const Text('เลือกรูปจากเครื่อง'),
+            )
+          : isWhen
           ? DropdownButton<Condition>(
               value: action.condition,
               isExpanded: true,

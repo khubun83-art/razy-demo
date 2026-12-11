@@ -28,6 +28,8 @@ class _Fake implements CommunityStore {
   @override
   Future<void> decide(String uid, bool approve) async {}
   @override
+  Future<List<String>> approvedKeys() async => [];
+  @override
   Future<void> decideTemplate(String id, bool approve) async {}
 }
 

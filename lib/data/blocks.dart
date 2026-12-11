@@ -116,6 +116,12 @@ enum ActionType {
     'ชื่อห้องผู้ดูแล',
     'razy-staff',
     Icons.forward_to_inbox_rounded,
+  ),
+  rolePanel(
+    'รับยศ person/dev + เธรด',
+    'ยศทั่วไป,ยศ dev',
+    'สมาชิก,dev',
+    Icons.how_to_reg_rounded,
   );
 
   const ActionType(this.label, this.field, this.initial, this.icon);
@@ -173,6 +179,9 @@ class ActionBlock {
   final ActionType type;
   String value;
   Condition condition;
+
+  /// SHA-256 of the developer keys the role panel accepts.
+  List<String> keys = [];
   final List<ActionBlock> then;
   final List<ActionBlock> otherwise;
 
@@ -191,6 +200,7 @@ class ActionBlock {
 Map<String, dynamic> _actionToJson(ActionBlock a) => {
   'type': a.type.name,
   'value': a.value,
+  if (a.keys.isNotEmpty) 'keys': a.keys,
   if (a.type == ActionType.when) 'condition': a.condition.name,
   if (a.isContainer) 'then': [for (final b in a.then) _actionToJson(b)],
   if (a.type == ActionType.when)
@@ -225,7 +235,13 @@ ActionBlock? _actionFromJson(Object? json) {
       list(json['otherwise']),
     ),
     ActionType.repeat => ActionBlock.repeat(value, list(json['then'])),
-    _ => ActionBlock(type, value),
+    _ =>
+      ActionBlock(type, value)
+        ..keys = [
+          if (json['keys'] is List)
+            for (final k in json['keys'] as List)
+              if (k is String) k,
+        ],
   };
 }
 
@@ -293,11 +309,22 @@ class TriggerBlock {
   List<ActionType> get allowed => [
     for (final a in type.actions)
       // Only a slash command can open a form.
-      if (isSlash ? !_needsMessage.contains(a) : a != ActionType.ask) a,
+      if (isSlash
+          ? !_needsMessage.contains(a) &&
+                (a != ActionType.rolePanel || type == TriggerType.command)
+          : a != ActionType.ask && a != ActionType.rolePanel)
+        a,
   ];
 
-  /// [channel] as typed, without a leading `#`.
-  String get room => channel.trim().replaceFirst(RegExp('^#'), '');
+  /// Room names typed with commas between, without a leading `#`.
+  List<String> get rooms => [
+    for (final r in channel.split(','))
+      if (r.trim().replaceFirst(RegExp('^#'), '').isNotEmpty)
+        r.trim().replaceFirst(RegExp('^#'), ''),
+  ];
+
+  /// [rooms] as one text, empty when the block works everywhere.
+  String get room => rooms.join(',');
 }
 
 const _needsMessage = {
@@ -307,11 +334,121 @@ const _needsMessage = {
   ActionType.thread,
 };
 
+/// A picture picked on the phone is a file path; the bot uploads it.
+bool _isFile(String text) => text.trim().startsWith('/');
+
+String _pyImage(String text) => _isFile(text)
+    ? 'file=discord.File(${_quote(text.trim())}, filename="picture.png"), embed=discord.Embed().set_image(url="attachment://picture.png")'
+    : 'embed=discord.Embed().set_image(url=${_quote(_imageUrl(text))})';
+
+String _jsImage(String text) => _isFile(text)
+    ? '{ files: [{ attachment: ${_quote(text.trim())}, name: "picture.png" }] }'
+    : '{ embeds: [new EmbedBuilder().setImage(${_quote(_imageUrl(text))})] }';
+
 String _imageUrl(String text) {
   final url = Uri.tryParse(text.trim());
   return url != null && url.isScheme('https') && url.host.isNotEmpty
       ? text.trim()
       : mascotUrl;
+}
+
+String _pyIn(List<String> rooms) =>
+    rooms.length == 1 ? '== ${_quote(rooms.first)}' : 'in ${jsonEncode(rooms)}';
+
+ActionBlock? _panel(List<TriggerBlock> stacks) {
+  for (final b in stacks) {
+    if (b.actions.firstOrNull?.type == ActionType.rolePanel) {
+      return b.actions.first;
+    }
+  }
+  return null;
+}
+
+(String, String) _roleNames(ActionBlock a) {
+  final parts = _choices(a.value);
+  return (parts.first, parts.length > 1 ? parts[1] : 'dev');
+}
+
+/// `/name type:person|dev`, a form, the role, and a private thread.
+List<String> _pyPanel(String name, int n, ActionBlock a) {
+  final (person, dev) = _roleNames(a);
+  return [
+    '',
+    '',
+    'class RoleForm$n(discord.ui.Modal):',
+    '    def __init__(self, kind):',
+    '        super().__init__(title=${_quote(name)})',
+    '        self.kind = kind',
+    '        self.shown = discord.ui.TextInput(label="ชื่อที่ต้องการแสดง", max_length=32)',
+    '        self.add_item(self.shown)',
+    '        if kind == "dev":',
+    '            self.key = discord.ui.TextInput(label="Dev key จากการสมัครในแอป", max_length=64)',
+    '            self.add_item(self.key)',
+    '',
+    '    async def on_submit(self, interaction: discord.Interaction):',
+    '        await interaction.response.defer(ephemeral=True)',
+    '        if self.kind == "dev" and hashlib.sha256(self.key.value.strip().encode()).hexdigest() not in ${jsonEncode(a.keys)}:',
+    '            await interaction.followup.send("key ไม่ถูกต้อง", ephemeral=True)',
+    '            return',
+    '        role = discord.utils.get(interaction.guild.roles, name=${_quote(dev)} if self.kind == "dev" else ${_quote(person)})',
+    '        try:',
+    '            if role:',
+    '                await interaction.user.add_roles(role)',
+    '            await interaction.user.edit(nick=self.shown.value)',
+    '        except discord.Forbidden:',
+    '            pass',
+    '        try:',
+    '            thread = await interaction.channel.create_thread(name=f"{self.kind}: {self.shown.value}", type=discord.ChannelType.private_thread)',
+    '            await thread.add_user(interaction.user)',
+    '            await thread.send(f"ยินดีต้อนรับ {self.shown.value} ถามหรือตอบต่อในเธรดนี้ได้เลย", allowed_mentions=discord.AllowedMentions.none())',
+    '            await interaction.followup.send(f"เรียบร้อย ดูที่ {thread.mention}", ephemeral=True)',
+    '        except discord.HTTPException:',
+    '            await interaction.followup.send("รับเรื่องแล้ว แต่สร้างเธรดไม่ได้ ตรวจสิทธิ์ของบอท", ephemeral=True)',
+    '',
+    '',
+    '@tree.command(name=${_quote(name)}, description="รับยศ")',
+    '@discord.app_commands.rename(kind="type")',
+    '@discord.app_commands.choices(kind=[discord.app_commands.Choice(name=v, value=v) for v in ("person", "dev")])',
+    'async def slash_$n(interaction: discord.Interaction, kind: discord.app_commands.Choice[str]):',
+    '    if not interaction.guild:',
+    '        return',
+    '    await interaction.response.send_modal(RoleForm$n(kind.value))',
+  ];
+}
+
+List<String> _jsPanel(String name, ActionBlock a) {
+  final (person, dev) = _roleNames(a);
+  final head = '"role:$name:"';
+  return [
+    '  if (interaction.isChatInputCommand() && interaction.commandName === ${_quote(name)}) {',
+    '    const kind = interaction.options.getString("type");',
+    '    const fields = [{ type: 4, custom_id: "shown", label: "ชื่อที่ต้องการแสดง", style: 1, max_length: 32 }];',
+    '    if (kind === "dev") fields.push({ type: 4, custom_id: "key", label: "Dev key จากการสมัครในแอป", style: 1, max_length: 64 });',
+    '    await interaction.showModal({ custom_id: $head + kind, title: ${_quote(name)}, components: fields.map((f) => ({ type: 1, components: [f] })) });',
+    '    return;',
+    '  }',
+    '  if (interaction.isModalSubmit() && interaction.customId.startsWith($head)) {',
+    '    const kind = interaction.customId.split(":")[2];',
+    '    const shown = interaction.fields.getTextInputValue("shown");',
+    '    await interaction.deferReply({ flags: 64 });',
+    '    if (kind === "dev" && !${jsonEncode(a.keys)}.includes(createHash("sha256").update(interaction.fields.getTextInputValue("key").trim()).digest("hex"))) {',
+    '      await interaction.followUp("key ไม่ถูกต้อง");',
+    '      return;',
+    '    }',
+    '    const role = interaction.guild.roles.cache.find((r) => r.name === (kind === "dev" ? ${_quote(dev)} : ${_quote(person)}));',
+    '    if (role) await interaction.member.roles.add(role).catch(() => {});',
+    '    await interaction.member.setNickname(shown).catch(() => {});',
+    '    try {',
+    '      const thread = await interaction.channel.threads.create({ name: kind + ": " + shown, type: 12 });',
+    '      await thread.members.add(interaction.user.id);',
+    '      await thread.send({ content: "ยินดีต้อนรับ " + shown + " ถามหรือตอบต่อในเธรดนี้ได้เลย", allowedMentions: { parse: [] } });',
+    '      await interaction.followUp("เรียบร้อย ดูที่ " + thread.toString());',
+    '    } catch {',
+    '      await interaction.followUp("รับเรื่องแล้ว แต่สร้างเธรดไม่ได้ ตรวจสิทธิ์ของบอท");',
+    '    }',
+    '    return;',
+    '  }',
+  ];
 }
 
 String _roomName(String text) => text.trim().replaceFirst(RegExp('^#'), '');
@@ -422,9 +559,7 @@ List<String> _pySlash(
   List<String> say(String what) => ['await say(interaction, $what)'];
   return switch (a.type) {
     ActionType.send || ActionType.reply => say(_quote(a.value)),
-    ActionType.image => say(
-      'embed=discord.Embed().set_image(url=${_quote(_imageUrl(a.value))})',
-    ),
+    ActionType.image => say(_pyImage(a.value)),
     ActionType.embed => say(
       'embed=discord.Embed(title=${_quote(_title(a.value))})',
     ),
@@ -477,6 +612,7 @@ List<String> _pySlash(
     ActionType.pin ||
     ActionType.thread ||
     ActionType.ask ||
+    ActionType.rolePanel ||
     ActionType.status => const [],
   };
 }
@@ -494,9 +630,7 @@ List<String> _jsSlash(
       'if (role) await interaction.member.roles.$verb(role); }';
   return switch (a.type) {
     ActionType.send || ActionType.reply => say(_quote(a.value)),
-    ActionType.image => say(
-      '{ embeds: [new EmbedBuilder().setImage(${_quote(_imageUrl(a.value))})] }',
-    ),
+    ActionType.image => say(_jsImage(a.value)),
     ActionType.embed => say(
       '{ embeds: [new EmbedBuilder().setTitle(${_quote(_title(a.value))})] }',
     ),
@@ -550,6 +684,7 @@ List<String> _jsSlash(
     ActionType.pin ||
     ActionType.thread ||
     ActionType.ask ||
+    ActionType.rolePanel ||
     ActionType.status => const [],
   };
 }
@@ -579,11 +714,8 @@ String generatePython(List<TriggerBlock> blocks) {
     for (final a in actions)
       ...switch (a.type) {
         _ when channel == 'interaction' => _pySlash(a, body),
-        ActionType.image => post(
-          channel,
-          'embed=discord.Embed().set_image(url=${_quote(_imageUrl(a.value))})',
-        ),
-        ActionType.ask => const [],
+        ActionType.image => post(channel, _pyImage(a.value)),
+        ActionType.ask || ActionType.rolePanel => const [],
         ActionType.forward => [
           'if message.guild:',
           '    target = discord.utils.get(message.guild.text_channels, name=${_quote(_roomName(a.value))})',
@@ -707,10 +839,11 @@ String generatePython(List<TriggerBlock> blocks) {
     for (final b in stacks)
       if (b.room.isEmpty)
         ...body(b.actions, 'member.guild.system_channel')
-      else ...[
-        'room = discord.utils.get(member.guild.text_channels, name=${_quote(b.room)})',
-        ...body(b.actions, 'room'),
-      ],
+      else
+        for (final r in b.rooms) ...[
+          'room = discord.utils.get(member.guild.text_channels, name=${_quote(r)})',
+          ...body(b.actions, 'room'),
+        ],
   ];
 
   final randoms = used.any(
@@ -727,6 +860,7 @@ String generatePython(List<TriggerBlock> blocks) {
   final out = <String>[
     if (waits) 'import asyncio',
     if (timeouts) 'import datetime',
+    if (slashes.values.any((s) => _panel(s) != null)) 'import hashlib',
     'import os',
     if (randoms) 'import random',
     '',
@@ -766,8 +900,15 @@ String generatePython(List<TriggerBlock> blocks) {
   }
   var number = 0;
   for (final MapEntry(key: name, value: stacks) in slashes.entries) {
+    final panel = _panel(stacks);
+    if (panel != null) {
+      out.addAll(_pyPanel(name, number++, panel));
+      continue;
+    }
     final option = stacks.any((b) => b.type == TriggerType.startsWith);
-    final rooms = {for (final b in stacks) b.room};
+    final rooms = {
+      for (final b in stacks) ...b.rooms.isEmpty ? [''] : b.rooms,
+    };
     final limited = !rooms.contains('');
     final form = _form(stacks);
     final rest = [
@@ -790,10 +931,10 @@ String generatePython(List<TriggerBlock> blocks) {
       // Discord gives up after three seconds without an answer.
       if (slow) 'await interaction.response.defer()',
       for (final b in rest)
-        if (b.room.isEmpty || rooms.length == 1)
+        if (b.room.isEmpty || {for (final x in stacks) x.room}.length == 1)
           ...body(b.actions, 'interaction')
         else ...[
-          'if getattr(interaction.channel, "name", None) == ${_quote(b.room)}:',
+          'if getattr(interaction.channel, "name", None) ${_pyIn(b.rooms)}:',
           ...indent(body(b.actions, 'interaction'), 1),
         ],
       'if not interaction.extras.get("said"):',
@@ -850,7 +991,7 @@ String generatePython(List<TriggerBlock> blocks) {
           TriggerType.command => 'message.content == ${_quote(b.value.trim())}',
           TriggerType.startsWith => 'message.content.startswith(${_quote(b.value.trim())})',
           _ => '${_quote(b.value.trim())} in message.content',
-        }}${b.room.isEmpty ? '' : ' and getattr(message.channel, "name", None) == ${_quote(b.room)}'}:',
+        }}${b.rooms.isEmpty ? '' : ' and getattr(message.channel, "name", None) ${_pyIn(b.rooms)}'}:',
         ...indent(body(b.actions, 'message.channel', b.value.trim()), 2),
       ],
     ]);
@@ -897,10 +1038,8 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     for (final a in actions)
       ...switch (a.type) {
         _ when channel == 'interaction' => _jsSlash(a, body),
-        ActionType.image => [
-          'await $channel.send({ embeds: [new EmbedBuilder().setImage(${_quote(_imageUrl(a.value))})] });',
-        ],
-        ActionType.ask => const [],
+        ActionType.image => ['await $channel.send(${_jsImage(a.value)});'],
+        ActionType.ask || ActionType.rolePanel => const [],
         ActionType.forward => [
           '{ const target = message.guild?.channels.cache.find((c) => c.name === ${_quote(_roomName(a.value))}); '
               'if (target) await target.send({ content: message.author.toString() + ": " + message.content, allowedMentions: { parse: [] } }); }',
@@ -983,12 +1122,13 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     for (final b in stacks)
       if (b.room.isEmpty)
         ...body(b.actions, 'member.guild.systemChannel?')
-      else ...[
-        '{',
-        '  const room = member.guild.channels.cache.find((c) => c.name === ${_quote(b.room)});',
-        for (final line in body(b.actions, 'room?')) '  $line',
-        '}',
-      ],
+      else
+        for (final r in b.rooms) ...[
+          '{',
+          '  const room = member.guild.channels.cache.find((c) => c.name === ${_quote(r)});',
+          for (final line in body(b.actions, 'room?')) '  $line',
+          '}',
+        ],
   ];
 
   final intents = [
@@ -998,6 +1138,8 @@ String generateJavaScript(List<TriggerBlock> blocks) {
   ].map((name) => 'GatewayIntentBits.$name').join(', ');
 
   final out = <String>[
+    if (slashes.values.any((s) => _panel(s) != null))
+      'const { createHash } = require("node:crypto");',
     'const { Client, Events, GatewayIntentBits${used.any((b) => _all(b.actions).any((a) => a.type == ActionType.embed || a.type == ActionType.image)) ? ', EmbedBuilder' : ''} } = require("discord.js");',
     if (waits) 'const { setTimeout: sleep } = require("node:timers/promises");',
     '',
@@ -1016,7 +1158,17 @@ String generateJavaScript(List<TriggerBlock> blocks) {
         '  ${jsonEncode({
           'name': name,
           'description': 'คำสั่ง $name',
-          if (stacks.any((b) => b.type == TriggerType.startsWith)) 'options': [
+          if (_panel(stacks) != null) 'options': [
+              {
+                'type': 3,
+                'name': 'type',
+                'description': 'person หรือ dev',
+                'required': true,
+                'choices': [
+                  for (final v in ['person', 'dev']) {'name': v, 'value': v},
+                ],
+              },
+            ] else if (stacks.any((b) => b.type == TriggerType.startsWith)) 'options': [
               {'type': 3, 'name': 'text', 'description': 'ข้อความ'},
             ],
         })},',
@@ -1046,6 +1198,8 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     ]);
     final forms = <String>{};
     for (final MapEntry(key: name, value: stacks) in slashes.entries) {
+      final panel = _panel(stacks);
+      if (panel != null) out.addAll(_jsPanel(name, panel));
       final form = _form(stacks);
       if (form == null) continue;
       forms.add(name);
@@ -1063,7 +1217,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
         '    await say(interaction, { content: text, flags: 64 });',
         for (final b in stacks) ...[
           if (b.room.isNotEmpty && {for (final x in stacks) x.room}.length > 1)
-            '    if (interaction.channel.name === ${_quote(b.room)}) {',
+            '    if (${jsonEncode(b.rooms)}.includes(interaction.channel.name)) {',
           for (final line in body([
             for (final x in b.actions)
               if (!identical(x, form)) x,
@@ -1078,7 +1232,10 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     }
     out.add('  if (!interaction.isChatInputCommand()) return;');
     for (final MapEntry(key: name, value: stacks) in slashes.entries) {
-      final rooms = {for (final b in stacks) b.room};
+      if (_panel(stacks) != null) continue;
+      final rooms = {
+        for (final b in stacks) ...b.rooms.isEmpty ? [''] : b.rooms,
+      };
       out.addAll([
         '  if (interaction.commandName === ${_quote(name)}) {',
         '    const text = interaction.options.getString("text") ?? "";',
@@ -1109,10 +1266,11 @@ String generateJavaScript(List<TriggerBlock> blocks) {
             ))
           '    await interaction.deferReply();',
         for (final b in forms.contains(name) ? <TriggerBlock>[] : stacks)
-          if (b.room.isEmpty || rooms.length == 1) ...[
+          if (b.room.isEmpty ||
+              {for (final x in stacks) x.room}.length == 1) ...[
             for (final line in body(b.actions, 'interaction')) '    $line',
           ] else ...[
-            '    if (interaction.channel.name === ${_quote(b.room)}) {',
+            '    if (${jsonEncode(b.rooms)}.includes(interaction.channel.name)) {',
             for (final line in body(b.actions, 'interaction')) '      $line',
             '    }',
           ],
@@ -1132,7 +1290,11 @@ String generateJavaScript(List<TriggerBlock> blocks) {
           TriggerType.command => 'message.content === ${_quote(b.value.trim())}',
           TriggerType.startsWith => 'message.content.startsWith(${_quote(b.value.trim())})',
           _ => 'message.content.includes(${_quote(b.value.trim())})',
-        }}${b.room.isEmpty ? '' : ' && message.channel.name === ${_quote(b.room)}'}) {',
+        }}${b.rooms.isEmpty
+            ? ''
+            : b.rooms.length == 1
+            ? ' && message.channel.name === ${_quote(b.rooms.first)}'
+            : ' && ${jsonEncode(b.rooms)}.includes(message.channel.name)'}) {',
         for (final line in body(b.actions, 'message.channel', b.value.trim()))
           '    $line',
         '  }',
