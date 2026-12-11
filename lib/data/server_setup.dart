@@ -42,7 +42,19 @@ class ServerSetup {
     this.welcomeRoom = '',
     this.quietGeneral = false,
     this.bans = false,
+    this.commandOnly = false,
+    this.readOnlyRooms = const [],
+    this.faq = const {},
   });
+
+  /// Chat typed in the command room is removed; slash commands still work.
+  final bool commandOnly;
+
+  /// Rooms `/setup` creates where only the staff can write.
+  final List<String> readOnlyRooms;
+
+  /// Common problems and their answers, for `/faq`.
+  final Map<String, String> faq;
 
   /// Empty means no room, and commands work everywhere.
   final String commandRoom;
@@ -79,7 +91,11 @@ class ServerSetup {
   final bool bans;
 
   /// Whether the bot has to read messages.
-  bool get moderates => spamLimit > 0 || badWords.isNotEmpty || blockLinks;
+  bool get moderates =>
+      spamLimit > 0 ||
+      badWords.isNotEmpty ||
+      blockLinks ||
+      (commandOnly && commandRoom.isNotEmpty);
 
   String encode() => jsonEncode({
     'commandRoom': commandRoom,
@@ -101,6 +117,9 @@ class ServerSetup {
     'welcomeRoom': welcomeRoom,
     'quietGeneral': quietGeneral,
     'bans': bans,
+    'commandOnly': commandOnly,
+    'readOnlyRooms': readOnlyRooms,
+    'faq': faq,
   });
 
   /// Reads [encode] back; anything unreadable gives the defaults.
@@ -140,6 +159,17 @@ class ServerSetup {
         welcomeRoom: map['welcomeRoom'] as String? ?? '',
         quietGeneral: map['quietGeneral'] == true,
         bans: map['bans'] == true,
+        commandOnly: map['commandOnly'] == true,
+        readOnlyRooms: list(map['readOnlyRooms'], 10),
+        faq: {
+          // Discord allows 25 choices of up to 100 characters.
+          for (final e in ((map['faq'] as Map?) ?? const {}).entries.take(25))
+            if (e.key is String && e.value is String)
+              (e.key as String).length > 100
+                      ? (e.key as String).substring(0, 100)
+                      : e.key as String:
+                  e.value as String,
+        },
       );
     } catch (_) {
       return const ServerSetup();
@@ -155,6 +185,7 @@ class ServerSetup {
     if (roles.isNotEmpty) '/getrole — รับยศ',
     if (bans) '/ban /kick /mute — ลงโทษสมาชิก (ผู้มีสิทธิ์)',
     if (ticket) '/ticket — เปิดห้องส่วนตัวคุยกับผู้ดูแล',
+    if (faq.isNotEmpty) '/faq — คำตอบของปัญหาที่เจอบ่อย',
   ];
 
   /// Command names `/setup` brings with it.
@@ -168,6 +199,7 @@ class ServerSetup {
     'ban',
     'kick',
     'mute',
+    'faq',
   };
 
   /// Discord channel names: lower case, dashes for spaces.
@@ -373,6 +405,8 @@ class ServerSetup {
           '            await message.add_reaction(EMOJIS[i])',
         ],
       ],
+      for (final name in readOnlyRooms)
+        '        await room(guild, ${q(_room(name))}, overwrites={guild.default_role: discord.PermissionOverwrite(send_messages=False), guild.me: discord.PermissionOverwrite(send_messages=True)})',
       '        pass',
       '    except discord.Forbidden:',
       '        await interaction.followup.send("บอทไม่มีสิทธิ์พอ ต้องมี Manage Channels, Manage Roles และ Manage Server", ephemeral=True)',
@@ -457,6 +491,19 @@ class ServerSetup {
         '        await interaction.followup.send("บอทต้องมี Manage Channels", ephemeral=True)',
       ]);
     }
+    if (faq.isNotEmpty) {
+      lines.addAll([
+        '',
+        '',
+        'FAQ = ${jsonEncode(faq)}',
+        '',
+        '',
+        '@tree.command(name="faq", description="คำตอบของปัญหาที่เจอบ่อย")',
+        '@discord.app_commands.choices(topic=[discord.app_commands.Choice(name=n, value=n) for n in FAQ])',
+        'async def faq_command(interaction: discord.Interaction, topic: discord.app_commands.Choice[str]):',
+        '    await interaction.response.send_message(FAQ[topic.value], ephemeral=True)',
+      ]);
+    }
     if (bans) {
       for (final (name, label, permission, action) in const [
         ('ban', 'แบน', 'ban_members', 'member.ban(reason=reason)'),
@@ -505,7 +552,12 @@ class ServerSetup {
         '        return False',
         '    text = message.content.lower()',
         '    reason = None',
-        '    if any(word in text for word in BAD_WORDS):',
+        if (commandOnly && cmd.isNotEmpty) ...[
+          '    if message.channel.name == COMMAND_ROOM:',
+          '        reason = "ห้องนี้ใช้คำสั่ง / เท่านั้น"',
+          '    elif any(word in text for word in BAD_WORDS):',
+        ] else
+          '    if any(word in text for word in BAD_WORDS):',
         '        reason = "ใช้คำไม่สุภาพ"',
         if (blockLinks) ...[
           '    elif "http://" in text or "https://" in text or "discord.gg/" in text:',

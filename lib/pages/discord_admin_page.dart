@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
 import '../data/lang.dart';
+import '../data/support_server.dart';
 import '../data/templates.dart';
 import '../state/community.dart';
 import '../state/progress.dart';
@@ -21,6 +22,7 @@ import 'combine_page.dart';
 import 'dev_portal_page.dart';
 import 'donations_page.dart';
 import 'raffle_page.dart';
+import 'run_page.dart';
 import 'server_setup_page.dart';
 import 'survey_results_page.dart';
 import 'token_page.dart';
@@ -66,6 +68,15 @@ class DiscordAdminPage extends StatelessWidget {
     final progress = ProgressScope.of(context);
     return [
       for (final item in <_Item>[
+        (
+          Icons.support_agent_rounded,
+          'เซิร์ฟเวอร์ RazySupport',
+          'สมัคร /faq /ticket กันสแปม ห้องอ่านอย่างเดียว',
+          () {
+            progress.saveProject('RazySupport server', supportBlocks());
+            _open(context, RunPage(code: generatePython(supportBlocks())));
+          },
+        ),
         (
           Icons.build_rounded,
           'ตั้งเซิร์ฟเวอร์ (/setup)',
