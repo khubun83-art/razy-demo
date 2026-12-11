@@ -137,6 +137,15 @@ void main() {
     expect(find.textContaining('ภายใน 24 ชั่วโมง'), findsOneWidget);
   });
 
+  test('prizes come up by their percent', () {
+    const odds = [Odds('a', 10), Odds('b', 90)];
+    expect(pickOdds(odds, 0)?.title, 'a');
+    expect(pickOdds(odds, 9)?.title, 'a');
+    expect(pickOdds(odds, 10)?.title, 'b');
+    expect(pickOdds(odds, 99)?.title, 'b');
+    expect(pickOdds(const [], 5), isNull);
+  });
+
   test('survey averages and spread', () {
     final result = summarise(
       ['a'],

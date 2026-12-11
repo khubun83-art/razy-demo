@@ -33,6 +33,25 @@ class PrizeCode {
   final bool paid;
 }
 
+/// A prize on the wheel and its chance, in percent.
+class Odds {
+  const Odds(this.title, this.percent, {this.money = false});
+
+  final String title;
+  final int percent;
+  final bool money;
+}
+
+/// The row [roll] (0 to 99) lands on, or null when there are none.
+Odds? pickOdds(List<Odds> odds, int roll) {
+  var passed = 0;
+  for (final o in odds) {
+    passed += o.percent;
+    if (roll < passed) return o;
+  }
+  return odds.isEmpty ? null : odds.last;
+}
+
 /// The event on offer: one winner, picked by the wheel.
 class Raffle {
   const Raffle({
@@ -43,6 +62,7 @@ class Raffle {
     this.choices = const [],
     this.money = false,
     this.needSurvey = false,
+    this.odds = const [],
   });
 
   final int round;
@@ -58,6 +78,9 @@ class Raffle {
   final List<String> choices;
   final bool money;
   final bool needSurvey;
+
+  /// When set, the winner's prize is drawn from these, adding up to 100.
+  final List<Odds> odds;
 
   /// The prize [choice] stands for.
   Prize prizeFor(String choice) => Prize(
@@ -143,6 +166,15 @@ class FirestoreRaffle implements RaffleStore {
       choices: [...?(data['choices'] as List?)?.whereType<String>()],
       money: data['money'] == true,
       needSurvey: data['needSurvey'] == true,
+      odds: [
+        for (final o in data['odds'] as List? ?? const [])
+          if (o is Map)
+            Odds(
+              o['title'] as String? ?? '',
+              (o['percent'] as num?)?.toInt() ?? 0,
+              money: o['money'] == true,
+            ),
+      ],
     );
   }
 
@@ -193,6 +225,10 @@ class FirestoreRaffle implements RaffleStore {
       'choices': next.choices,
       'money': next.money,
       'needSurvey': next.needSurvey,
+      'odds': [
+        for (final o in next.odds)
+          {'title': o.title, 'percent': o.percent, 'money': o.money},
+      ],
       'drawn': false,
     });
   }
@@ -223,9 +259,13 @@ class FirestoreRaffle implements RaffleStore {
   @override
   Future<String> draw(Raffle raffle, RaffleEntry winner) async {
     final code = newPrizeCode();
+    final lucky = pickOdds(raffle.odds, Random.secure().nextInt(100));
+    final prize = lucky == null
+        ? raffle.prizeFor(winner.choice)
+        : Prize(lucky.title, money: lucky.money, needSurvey: raffle.needSurvey);
     // All together, so there is never a second winner or a lost prize.
     final batch = _db.batch()
-      ..set(_codes.doc(code), _codeData(raffle.prizeFor(winner.choice)))
+      ..set(_codes.doc(code), _codeData(prize))
       ..set(_db.collection('raffleWins').doc(winner.uid), {
         'round': raffle.round,
         'code': code,

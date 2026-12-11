@@ -47,12 +47,51 @@ class _RafflePageState extends State<RafflePage> {
   String _reward = '';
   bool _money = true;
   bool _needSurvey = true;
+
+  /// Rows of the prize chances being written for the next round.
+  final _odds = <_Row>[];
   String _news = '';
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  Future<void> _open() async {
+    final odds = [
+      for (final r in _odds)
+        if (r.title.trim().isNotEmpty)
+          Odds(
+            r.title.trim(),
+            int.tryParse(r.percent.trim()) ?? 0,
+            money: r.money,
+          ),
+    ];
+    final total = odds.fold(0, (sum, o) => sum + o.percent);
+    if (odds.isNotEmpty && (total != 100 || odds.any((o) => o.percent <= 0))) {
+      return _say('% ของรางวัลต้องรวมได้ 100 (ตอนนี้ $total)');
+    }
+    await _do(() async {
+      await widget.store.start(
+        Raffle(
+          round: 0,
+          title: _title.trim(),
+          drawn: false,
+          cost: max(0, int.tryParse(_cost.trim()) ?? 30),
+          // Chances decide the prize, so there is nothing to choose.
+          choices: [
+            if (odds.isEmpty)
+              for (final c in _choices.split(','))
+                if (c.trim().isNotEmpty) c.trim(),
+          ],
+          money: _money,
+          needSurvey: _needSurvey,
+          odds: odds,
+        ),
+      );
+      if (mounted) setState(() => _winner = null);
+    });
   }
 
   Future<void> _load() async {
@@ -189,6 +228,12 @@ class _RafflePageState extends State<RafflePage> {
                         ],
                       ),
                     ),
+                    if (raffle.odds.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      const Text('ผู้ชนะมีโอกาสได้'),
+                      for (final o in raffle.odds)
+                        Text('${o.title}  ${o.percent}%', style: muted),
+                    ],
                     const SizedBox(height: 16),
                     ..._learner(raffle, muted),
                   ],
@@ -299,26 +344,51 @@ class _RafflePageState extends State<RafflePage> {
         value: _needSurvey,
         onChanged: (v) => setState(() => _needSurvey = v),
       ),
-      OutlinedButton(
-        onPressed: () => _do(() async {
-          await widget.store.start(
-            Raffle(
-              round: 0,
-              title: _title.trim(),
-              drawn: false,
-              cost: max(0, int.tryParse(_cost.trim()) ?? 30),
-              choices: [
-                for (final c in _choices.split(','))
-                  if (c.trim().isNotEmpty) c.trim(),
-              ],
-              money: _money,
-              needSurvey: _needSurvey,
-            ),
-          );
-          if (mounted) setState(() => _winner = null);
-        }),
-        child: const Text('เปิดกิจกรรมรอบใหม่'),
+      const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text('โอกาสออกรางวัล (ไม่ใส่ก็ได้ ต้องรวม 100%)'),
       ),
+      for (final r in _odds)
+        Row(
+          key: ObjectKey(r),
+          children: [
+            Expanded(
+              flex: 4,
+              child: TextFormField(
+                onChanged: (v) => r.title = v,
+                decoration: const InputDecoration(labelText: 'รางวัล'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: TextFormField(
+                onChanged: (v) => r.percent = v,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: '%'),
+              ),
+            ),
+            IconButton(
+              tooltip: 'เป็นเงิน',
+              icon: Icon(
+                Icons.payments_rounded,
+                color: r.money ? AppColors.accent : context.colors.muted,
+              ),
+              onPressed: () => setState(() => r.money = !r.money),
+            ),
+            IconButton(
+              tooltip: 'เอารางวัลนี้ออก',
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () => setState(() => _odds.remove(r)),
+            ),
+          ],
+        ),
+      TextButton.icon(
+        onPressed: () => setState(() => _odds.add(_Row())),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('เพิ่มรางวัลและ %'),
+      ),
+      OutlinedButton(onPressed: _open, child: const Text('เปิดกิจกรรมรอบใหม่')),
       const Divider(height: 32),
       TextFormField(
         key: const ValueKey('raffle-reward'),
@@ -346,4 +416,10 @@ class _RafflePageState extends State<RafflePage> {
       ),
     ];
   }
+}
+
+class _Row {
+  String title = '';
+  String percent = '';
+  bool money = false;
 }
