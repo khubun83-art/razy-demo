@@ -1,13 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
+import '../state/app_config.dart';
 import '../state/community.dart';
-import '../state/raffle.dart';
-import '../state/stats.dart';
 import '../widgets/smooth_page_route.dart';
-import 'admin_page.dart';
 import 'bot_lab_page.dart';
 import '../widgets/shared_code.dart';
-import 'raffle_page.dart';
 
 /// Statistics, the draw, applications and templates, inside the admin tab.
 class AdminReviews extends StatefulWidget {
@@ -30,7 +29,6 @@ class _AdminReviewsState extends State<AdminReviews> {
   List<DevApplication> _applications = const [];
   List<SharedTemplate> _templates = const [];
   List<SharedTemplate> _published = const [];
-  String _payment = '';
   String? _error;
 
   @override
@@ -69,6 +67,52 @@ class _AdminReviewsState extends State<AdminReviews> {
 
   void _open(Widget page) => Navigator.of(context).push(SmoothPageRoute(page));
 
+  /// The admin compares the receiver and amount before confirming.
+  Future<void> _checkSlip(DevApplication a) async {
+    var receiver = '';
+    try {
+      receiver = await widget.store.payment();
+    } catch (_) {
+      // Shown as unknown below.
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('สลิปของ ${a.name}'),
+        content: SingleChildScrollView(
+          child: Column(
+            children: [
+              Text(
+                'ตรวจให้ตรง: ผู้รับ ${receiver.isEmpty ? '(ยังไม่ได้ตั้ง)' : receiver} '
+                'ยอด ${appConfig.devPrice} ผ่าน ${payMethods[a.method] ?? a.method}\n'
+                '${a.slipQr ? 'สลิปนี้มี QR และยังไม่เคยใช้ในแอพ' : 'อ่าน QR ในสลิปไม่ได้ ให้เช็กยอดในแอพธนาคารก่อน'}',
+              ),
+              const SizedBox(height: 12),
+              if (a.slip.isNotEmpty) Image.memory(base64Decode(a.slip)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('สลิปไม่ถูก'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('รับเงินแล้ว'),
+          ),
+        ],
+      ),
+    );
+    if (ok == null) return;
+    await _do(
+      () => ok
+          ? widget.store.confirmPayment(a.uid)
+          : widget.store.refuseSlip(a.uid, 'ชื่อผู้รับหรือยอดไม่ตรง'),
+    );
+  }
+
   Widget _decide(ValueChanged<bool> onDecide) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -91,36 +135,20 @@ class _AdminReviewsState extends State<AdminReviews> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          leading: const Icon(Icons.insights_rounded),
-          title: const Text('สถิติและความเห็น'),
-          onTap: () => _open(const AdminPage(load: loadAdminStats)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.redeem_rounded),
-          title: const Text('จัดการชิงโชค'),
-          onTap: () => _open(
-            RafflePage(
-              store: FirestoreRaffle(),
-              uid: widget.uid,
-              name: widget.name,
-              admin: true,
-            ),
-          ),
-        ),
         if (_error != null) Text(_error!),
-        const Divider(height: 32),
         Text('ใบสมัครนักพัฒนา (${_applications.length})'),
         for (final a in _applications)
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('${a.name} • ${a.account}'),
-            subtitle: SelectableText(
-              '${payMethods[a.method] ?? a.method}: ${a.proof}\nติดต่อ ${a.contact} • อายุ ${a.age}\n${a.about}',
+            subtitle: Text(
+              'ติดต่อ ${a.contact} • อายุ ${a.age}\n${a.about}'
+              '${a.status == 'paid' ? '\nส่งสลิปแล้ว แตะเพื่อตรวจ' : ''}',
             ),
-            trailing: _decide(
-              (ok) => _do(() => widget.store.decide(a.uid, ok)),
-            ),
+            onTap: a.status == 'paid' ? () => _checkSlip(a) : null,
+            trailing: a.status == 'paid'
+                ? const Icon(Icons.receipt_long_rounded)
+                : _decide((ok) => _do(() => widget.store.decide(a.uid, ok))),
           ),
         const Divider(height: 32),
         Text('เทมเพลตรอตรวจ (${_templates.length})'),
@@ -152,24 +180,6 @@ class _AdminReviewsState extends State<AdminReviews> {
                         _do(() => widget.store.decideTemplate(t.id, false)),
                   ),
           ),
-        const Divider(height: 32),
-        TextField(
-          onChanged: (v) => _payment = v,
-          decoration: const InputDecoration(
-            labelText: 'ช่องทางรับเงินค่า Dev (พร้อมเพย์/บัญชี)',
-            helperText: 'ผู้สมัครจะเห็นข้อความนี้',
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: () {
-              final text = _payment.trim();
-              if (text.isNotEmpty) _do(() => widget.store.setPayment(text));
-            },
-            child: const Text('บันทึกช่องทางรับเงิน'),
-          ),
-        ),
         if (_published.isNotEmpty) ...[
           const Divider(height: 32),
           Text('เทมเพลตที่เผยแพร่อยู่ (${_published.length})'),

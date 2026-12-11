@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../state/app_config.dart';
+import '../data/slip.dart';
 import '../state/community.dart';
 import '../state/progress.dart';
-import '../state/raffle.dart' show validGiftLink;
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'blocks_page.dart';
 import 'dev_code_page.dart';
+import '../widgets/payment_section.dart';
 import 'terms_page.dart';
 
 /// Shown to approved developers: how each part works.
@@ -53,13 +54,10 @@ class _DevApplyPageState extends State<DevApplyPage> {
   bool _loading = true;
   bool _failed = false;
   bool _busy = false;
-  String _method = 'angpao';
   String _name = '';
   String _contact = '';
   String _age = '';
   String _about = '';
-  String _proof = '';
-  String _payment = '';
   bool _agreed = false;
   bool _parent = false;
 
@@ -77,14 +75,7 @@ class _DevApplyPageState extends State<DevApplyPage> {
     } catch (_) {
       failed = true;
     }
-    var payment = '';
-    try {
-      payment = await widget.store.payment();
-    } catch (_) {
-      // Not set up yet.
-    }
     if (!mounted) return;
-    _payment = payment;
     setState(() {
       _application = found;
       _failed = failed;
@@ -97,14 +88,11 @@ class _DevApplyPageState extends State<DevApplyPage> {
     ..showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _send() async {
-    final name = _name.trim(), proof = _proof.trim();
+    final name = _name.trim();
     final contact = _contact.trim(), about = _about.trim();
     final age = int.tryParse(_age.trim()) ?? 0;
-    if ([name, contact, about, proof].any((v) => v.isEmpty) || age < 1) {
+    if ([name, contact, about].any((v) => v.isEmpty) || age < 1) {
       return _say('กรอกให้ครบ');
-    }
-    if (_method == 'angpao' && !validGiftLink(proof)) {
-      return _say('ใส่ลิงก์อั่งเปา https://gift.truemoney.com/...');
     }
     if (age < 18 && !_parent) return _say('ต้องให้ผู้ปกครองยินยอมก่อน');
     if (!_agreed) return _say('ติ๊กยอมรับข้อกำหนดก่อนส่ง');
@@ -115,8 +103,6 @@ class _DevApplyPageState extends State<DevApplyPage> {
           uid: widget.uid,
           name: name,
           account: widget.account,
-          method: _method,
-          proof: proof,
           contact: contact,
           age: age,
           about: about,
@@ -162,6 +148,28 @@ class _DevApplyPageState extends State<DevApplyPage> {
     final status = _application?.status;
     if (status == 'pending') {
       return const [Text('ส่งใบสมัครแล้ว รออนุมัติภายใน 3 วันทำการ')];
+    }
+    if (status == 'accepted') {
+      return [
+        PaymentSection(
+          store: widget.store,
+          uid: widget.uid,
+          note: _application?.note ?? '',
+          onPaid: _load,
+        ),
+      ];
+    }
+    if (status == 'paid') {
+      return [
+        Text(
+          'ส่งสลิปแล้ว ${reviewRound(DateTime.now())}',
+          style: const TextStyle(fontSize: 17),
+        ),
+        Text(
+          'ถ้าเกินรอบแล้วยังไม่ผ่าน ติดต่อ ${appConfig.email}',
+          style: muted,
+        ),
+      ];
     }
     if (status == 'approved') {
       final names = ProgressScope.of(context).projectNames;
@@ -220,7 +228,7 @@ class _DevApplyPageState extends State<DevApplyPage> {
       if (status == 'rejected')
         const Text('ใบสมัครก่อนหน้าไม่ผ่าน สมัครใหม่ได้'),
       Text(
-        'ค่าสมัคร ${appConfig.devPrice} ครั้งเดียว ใช้ได้ตลอด อนุมัติภายใน 3 วันทำการ',
+        'ค่าสมัคร ${appConfig.devPrice} ครั้งเดียว จ่ายหลังได้รับอนุมัติ ใช้ได้ตลอด',
       ),
       const SizedBox(height: 12),
       _field('dev-name', 'ชื่อ', (v) => _name = v, 60),
@@ -232,53 +240,6 @@ class _DevApplyPageState extends State<DevApplyPage> {
       ),
       _field('dev-age', 'อายุ', (v) => _age = v, 3, number: true),
       _field('dev-about', 'อยากทำเทมเพลตอะไร', (v) => _about = v, 300),
-      const Padding(
-        padding: EdgeInsets.only(top: 4, bottom: 8),
-        child: Text('วิธีจ่ายเงิน', style: TextStyle(fontSize: 17)),
-      ),
-      for (final m in payMethods.entries)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Container(
-            decoration: cardDecoration(
-              context,
-              border: _method == m.key ? AppColors.accent : null,
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: ListTile(
-                title: Text(m.value),
-                trailing: Icon(
-                  _method == m.key
-                      ? Icons.radio_button_checked_rounded
-                      : Icons.radio_button_off_rounded,
-                  color: _method == m.key
-                      ? AppColors.accent
-                      : context.colors.muted,
-                ),
-                onTap: () => setState(() {
-                  _method = m.key;
-                  _proof = '';
-                }),
-              ),
-            ),
-          ),
-        ),
-      if (_method != 'angpao')
-        Padding(
-          padding: const EdgeInsets.only(top: 4, bottom: 12),
-          child: SelectableText(
-            _payment.isEmpty ? 'ผู้ดูแลยังไม่ได้ใส่ช่องทางรับเงิน' : _payment,
-          ),
-        ),
-      _field(
-        'dev-proof-$_method',
-        _method == 'angpao'
-            ? 'ลิงก์อั่งเปา ${appConfig.devPrice}'
-            : 'โอนเมื่อไร จากชื่อบัญชีอะไร',
-        (v) => _proof = v,
-        200,
-      ),
       if ((int.tryParse(_age.trim()) ?? 18) < 18)
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,

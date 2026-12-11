@@ -905,10 +905,9 @@ String generatePython(List<TriggerBlock> blocks) {
     if (slashes.values.any((s) => _panel(s) != null) ||
         (setup?.imports.contains('hashlib') ?? false))
       'import hashlib',
-    if (setup?.moderates ?? false) ...[
-      if (!timeouts) 'import datetime',
-      'import time',
-    ],
+    if (!timeouts && (setup?.imports.contains('datetime') ?? false))
+      'import datetime',
+    if (setup?.moderates ?? false) 'import time',
     'import os',
     if (randoms) 'import random',
     '',

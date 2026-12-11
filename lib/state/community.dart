@@ -5,19 +5,18 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../data/blocks.dart';
 
 /// Ways to pay the developer fee.
-const payMethods = {
-  'angpao': 'อั่งเปา TrueMoney',
-  'promptpay': 'พร้อมเพย์',
-  'bank': 'โอนธนาคาร',
-};
+const payMethods = {'promptpay': 'พร้อมเพย์', 'truemoney': 'TrueMoney Wallet'};
 
 class DevApplication {
   const DevApplication({
     required this.uid,
     required this.name,
     required this.account,
-    required this.method,
-    required this.proof,
+    this.method = '',
+    this.slip = '',
+    this.slipRef = '',
+    this.slipQr = false,
+    this.note = '',
     this.contact = '',
     this.age = 0,
     this.about = '',
@@ -30,15 +29,20 @@ class DevApplication {
   final String account;
   final String method;
 
-  /// The gift link, or when and from whom a transfer was made.
-  final String proof;
+  /// The slip picture, base64; its reference and whether it had a QR code.
+  final String slip;
+  final String slipRef;
+  final bool slipQr;
+
+  /// Why the admin sent the slip back.
+  final String note;
   final String contact;
   final int age;
 
   /// What they want to build.
   final String about;
 
-  /// pending, approved or rejected.
+  /// pending, accepted (to pay), paid, approved or rejected.
   final String status;
 
   /// Given on approval; the developer types it into the Discord bot.
@@ -86,8 +90,23 @@ abstract class CommunityStore {
   /// Where to send money, set by the admin.
   Future<String> payment();
 
+  /// The admin's payment QR pictures, base64, by method.
+  Future<Map<String, String>> payQr();
+
+  /// Sends the slip. Throws when this slip was already used.
+  Future<void> pay(
+    String uid,
+    String method,
+    String slip,
+    String slipRef,
+    bool slipQr,
+  );
+
   // Admins only; the database rules enforce it.
   Future<void> setPayment(String text);
+  Future<void> setPayQr(String method, String image);
+  Future<void> confirmPayment(String uid);
+  Future<void> refuseSlip(String uid, String note);
   Future<List<DevApplication>> applications();
   Future<void> decide(String uid, bool approve);
   Future<List<String>> approvedKeys();
@@ -108,11 +127,14 @@ class FirestoreCommunity implements CommunityStore {
         uid: uid,
         name: d['name'] as String? ?? '',
         account: d['account'] as String? ?? '',
-        method: d['method'] as String? ?? 'angpao',
+        method: d['method'] as String? ?? '',
         contact: d['contact'] as String? ?? '',
         age: (d['age'] as num?)?.toInt() ?? 0,
         about: d['about'] as String? ?? '',
-        proof: d['proof'] as String? ?? '',
+        slip: d['slip'] as String? ?? '',
+        slipRef: d['slipRef'] as String? ?? '',
+        slipQr: d['slipQr'] == true,
+        note: d['note'] as String? ?? '',
         status: d['status'] as String? ?? 'pending',
         key: d['key'] as String? ?? '',
       );
@@ -127,8 +149,6 @@ class FirestoreCommunity implements CommunityStore {
   Future<void> apply(DevApplication a) => _apps.doc(a.uid).set({
     'name': a.name,
     'account': a.account,
-    'method': a.method,
-    'proof': a.proof,
     'contact': a.contact,
     'age': a.age,
     'about': a.about,
@@ -176,6 +196,50 @@ class FirestoreCommunity implements CommunityStore {
   @override
   Future<List<SharedTemplate>> waitingTemplates() => _templates('pending');
 
+  DocumentReference<Map<String, dynamic>> get _qr =>
+      _db.collection('config').doc('payQr');
+
+  @override
+  Future<Map<String, String>> payQr() async => {
+    for (final e in ((await _qr.get()).data() ?? const {}).entries)
+      if (e.value is String) e.key: e.value as String,
+  };
+
+  @override
+  Future<void> setPayQr(String method, String image) =>
+      _qr.set({method: image}, SetOptions(merge: true));
+
+  @override
+  Future<void> pay(
+    String uid,
+    String method,
+    String slip,
+    String slipRef,
+    bool slipQr,
+  ) {
+    // Creating the used-slip record fails if someone already has it.
+    final batch = _db.batch()
+      ..set(_db.collection('usedSlips').doc(slipRef), {'uid': uid})
+      ..update(_apps.doc(uid), {
+        'status': 'paid',
+        'method': method,
+        'slip': slip,
+        'slipRef': slipRef,
+        'slipQr': slipQr,
+        'note': '',
+        'paidAt': DateTime.now().toIso8601String(),
+      });
+    return batch.commit();
+  }
+
+  @override
+  Future<void> confirmPayment(String uid) =>
+      _apps.doc(uid).update({'status': 'approved', 'key': newDevKey()});
+
+  @override
+  Future<void> refuseSlip(String uid, String note) =>
+      _apps.doc(uid).update({'status': 'accepted', 'note': note, 'slip': ''});
+
   @override
   Future<String> payment() async =>
       (await _db.collection('config').doc('payment').get()).data()?['text']
@@ -188,14 +252,16 @@ class FirestoreCommunity implements CommunityStore {
 
   @override
   Future<List<DevApplication>> applications() async {
-    final found = await _apps.where('status', isEqualTo: 'pending').get();
+    final found = await _apps
+        .where('status', whereIn: ['pending', 'paid'])
+        .get();
     return [for (final d in found.docs) _application(d.id, d.data())];
   }
 
   @override
   Future<void> decide(String uid, bool approve) => _apps.doc(uid).update({
-    'status': approve ? 'approved' : 'rejected',
-    if (approve) 'key': newDevKey(),
+    // Accepted applicants pay next; the key comes after the slip.
+    'status': approve ? 'accepted' : 'rejected',
   });
 
   @override

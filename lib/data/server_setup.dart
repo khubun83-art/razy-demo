@@ -41,6 +41,7 @@ class ServerSetup {
     this.timeout = false,
     this.welcomeRoom = '',
     this.quietGeneral = false,
+    this.bans = false,
   });
 
   /// Empty means no room, and commands work everywhere.
@@ -74,6 +75,9 @@ class ServerSetup {
   /// Turns off Discord's own "someone joined" lines.
   final bool quietGeneral;
 
+  /// `/ban`, `/kick` and `/mute` for those allowed to.
+  final bool bans;
+
   /// Whether the bot has to read messages.
   bool get moderates => spamLimit > 0 || badWords.isNotEmpty || blockLinks;
 
@@ -96,6 +100,7 @@ class ServerSetup {
     'timeout': timeout,
     'welcomeRoom': welcomeRoom,
     'quietGeneral': quietGeneral,
+    'bans': bans,
   });
 
   /// Reads [encode] back; anything unreadable gives the defaults.
@@ -134,6 +139,7 @@ class ServerSetup {
         timeout: map['timeout'] == true,
         welcomeRoom: map['welcomeRoom'] as String? ?? '',
         quietGeneral: map['quietGeneral'] == true,
+        bans: map['bans'] == true,
       );
     } catch (_) {
       return const ServerSetup();
@@ -147,6 +153,7 @@ class ServerSetup {
     '/setup — สร้างห้องและแผงรับยศ (แอดมิน)',
     if (clear) '/clear — ลบข้อความล่าสุด (แอดมิน)',
     if (roles.isNotEmpty) '/getrole — รับยศ',
+    if (bans) '/ban /kick /mute — ลงโทษสมาชิก (ผู้มีสิทธิ์)',
     if (ticket) '/ticket — เปิดห้องส่วนตัวคุยกับผู้ดูแล',
   ];
 
@@ -158,6 +165,9 @@ class ServerSetup {
     'clear',
     'getrole',
     'ticket',
+    'ban',
+    'kick',
+    'mute',
   };
 
   /// Discord channel names: lower case, dashes for spaces.
@@ -169,7 +179,8 @@ class ServerSetup {
 
   List<String> get imports => [
     if (roles.any((r) => r.keys.isNotEmpty)) 'hashlib',
-    if (moderates) ...['time', 'datetime'],
+    if (moderates) 'time',
+    if (moderates || bans) 'datetime',
   ];
 
   /// Keeps buttons working after the bot restarts.
@@ -445,6 +456,39 @@ class ServerSetup {
         '    except discord.Forbidden:',
         '        await interaction.followup.send("บอทต้องมี Manage Channels", ephemeral=True)',
       ]);
+    }
+    if (bans) {
+      for (final (name, label, permission, action) in const [
+        ('ban', 'แบน', 'ban_members', 'member.ban(reason=reason)'),
+        ('kick', 'เตะ', 'kick_members', 'member.kick(reason=reason)'),
+        (
+          'mute',
+          'ปิดปาก 10 นาที',
+          'moderate_members',
+          'member.timeout(datetime.timedelta(minutes=10), reason=reason)',
+        ),
+      ]) {
+        lines.addAll([
+          '',
+          '',
+          '@tree.command(name="$name", description="$label")',
+          '@discord.app_commands.default_permissions($permission=True)',
+          '@discord.app_commands.guild_only()',
+          'async def ${name}_member(interaction: discord.Interaction, member: discord.Member, reason: str = "ไม่ได้ระบุ"):',
+          '    if not interaction.user.guild_permissions.$permission:',
+          '        await interaction.response.send_message("ไม่มีสิทธิ์", ephemeral=True)',
+          '        return',
+          '    if member.top_role >= interaction.user.top_role and interaction.user != interaction.guild.owner:',
+          '        await interaction.response.send_message("ยศของเขาไม่ต่ำกว่าคุณ", ephemeral=True)',
+          '        return',
+          '    await interaction.response.defer(ephemeral=True)',
+          '    try:',
+          '        await $action',
+          '        await interaction.followup.send(f"$label {member} แล้ว: {reason}", ephemeral=True)',
+          '    except discord.Forbidden:',
+          '        await interaction.followup.send("ยศบอทต้องอยู่สูงกว่าและมีสิทธิ์", ephemeral=True)',
+        ]);
+      }
     }
     if (moderates) {
       lines.addAll([

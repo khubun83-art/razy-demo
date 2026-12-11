@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../data/lang.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
@@ -135,15 +136,15 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  InputDecoration _decoration(String hint, IconData icon, {Widget? suffix}) =>
+  InputDecoration _decoration(String label, IconData icon, {Widget? suffix}) =>
       InputDecoration(
-        hintText: hint,
+        labelText: label,
         prefixIcon: Icon(icon, color: const Color(0xFF8A8A8A)),
         suffixIcon: suffix,
         filled: true,
         fillColor: Theme.of(context).inputDecorationTheme.fillColor,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide.none,
         ),
       );
@@ -153,130 +154,163 @@ class _LoginPageState extends State<LoginPage> {
       MonoTone(child: Builder(builder: _page));
 
   Widget _page(BuildContext context) => Scaffold(
-    extendBodyBehindAppBar: false,
     appBar: AppBar(leading: const BackButton()),
     body: SafeArea(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(28, 16, 28, 24),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Image.asset(
-                    'image/Friendly blue-purple robot on transparency.png',
-                    height: 96,
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'เรียนสร้าง Discord Bot',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'เริ่มเรียน Python และ discord.py ไปด้วยกัน',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF8A8A8A), fontSize: 13),
-                  ),
-                  const SizedBox(height: 28),
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: _decoration(
-                      'ชื่อผู้ใช้หรืออีเมล',
-                      Icons.person_outline,
+            child: AutofillGroup(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Image.asset(
+                        'image/Friendly blue-purple robot on transparency.png',
+                        height: 84,
+                      ),
                     ),
-                    validator: (value) =>
-                        value != null && value.trim().isNotEmpty
-                        ? null
-                        : 'กรุณากรอกชื่อผู้ใช้หรืออีเมล',
-                  ),
-                  const SizedBox(height: 14),
-                  TextFormField(
-                    controller: _password,
-                    obscureText: _obscure,
-                    decoration: _decoration(
-                      'รหัสผ่าน',
-                      Icons.key_outlined,
-                      suffix: IconButton(
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(
-                          _obscure
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                    const SizedBox(height: 12),
+                    Text(
+                      tr(
+                        context,
+                        'เรียนสร้าง Discord Bot',
+                        'Learn to build Discord bots',
+                      ),
+                      style: const TextStyle(
+                        fontFamily: 'Mitr',
+                        fontSize: 28,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    // The quickest way in comes first.
+                    SizedBox(
+                      height: 52,
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : _signInGoogle,
+                        icon: const Text(
+                          'G',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        label: Text(
+                          tr(
+                            context,
+                            'เข้าด้วย Google',
+                            'Continue with Google',
+                          ),
                         ),
                       ),
                     ),
-                    validator: (value) => value != null && value.isNotEmpty
-                        ? null
-                        : 'กรุณากรอกรหัสผ่าน',
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _busy ? null : _sendPasswordReset,
-                      child: const Text('ลืมรหัสผ่าน?'),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Expanded(child: Divider()),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(tr(context, 'หรือใช้อีเมล', 'or email')),
+                        ),
+                        const Expanded(child: Divider()),
+                      ],
                     ),
-                  ),
-                  if (Firebase.apps.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        'บัญชีทดสอบ: learner หรือ learner@example.com\nรหัสผ่าน: BotStudy1',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Color(0xFF8A8A8A),
-                          fontSize: 12,
-                          height: 1.5,
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
+                      decoration: _decoration(
+                        tr(context, 'อีเมล', 'Email'),
+                        Icons.mail_outline_rounded,
+                      ),
+                      validator: (value) =>
+                          value != null && value.trim().isNotEmpty
+                          ? null
+                          : tr(context, 'กรอกอีเมลก่อน', 'Enter your email'),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _password,
+                      obscureText: _obscure,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.password],
+                      onFieldSubmitted: (_) {
+                        if (!_busy) _signInEmail();
+                      },
+                      decoration: _decoration(
+                        tr(context, 'รหัสผ่าน', 'Password'),
+                        Icons.key_outlined,
+                        suffix: IconButton(
+                          tooltip: tr(context, 'แสดงรหัสผ่าน', 'Show password'),
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                          icon: Icon(
+                            _obscure
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                        ),
+                      ),
+                      validator: (value) => value != null && value.isNotEmpty
+                          ? null
+                          : tr(context, 'กรอกรหัสผ่านก่อน', 'Enter a password'),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _busy ? null : _sendPasswordReset,
+                        child: Text(
+                          tr(context, 'ลืมรหัสผ่าน?', 'Forgot password?'),
                         ),
                       ),
                     ),
-                  PrimaryButton(
-                    label: _busy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ',
-                    onPressed: _busy ? null : _signInEmail,
-                  ),
-                  const SizedBox(height: 18),
-                  const Row(
-                    children: [
-                      Expanded(child: Divider()),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('เข้าสู่ระบบด้วย'),
+                    if (Firebase.apps.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          'บัญชีทดสอบ: learner หรือ learner@example.com\nรหัสผ่าน: BotStudy1',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Color(0xFF8A8A8A),
+                            fontSize: 12,
+                            height: 1.5,
+                          ),
+                        ),
                       ),
-                      Expanded(child: Divider()),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _signInGoogle,
-                    icon: const Text('G', style: TextStyle(fontSize: 18)),
-                    label: const Text('Google'),
-                  ),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text('ยังไม่มีบัญชี? '),
-                      TextButton(
-                        onPressed: _busy
-                            ? null
-                            : () => Navigator.of(context).push(
-                                SmoothPageRoute(
-                                  RegisterPage(
-                                    firebaseReady: widget.firebaseReady,
-                                  ),
+                    PrimaryButton(
+                      label: _busy
+                          ? tr(context, 'กำลังเข้าสู่ระบบ...', 'Signing in...')
+                          : tr(context, 'เข้าสู่ระบบ', 'Sign in'),
+                      onPressed: _busy ? null : _signInEmail,
+                    ),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => Navigator.of(context).push(
+                              SmoothPageRoute(
+                                RegisterPage(
+                                  firebaseReady: widget.firebaseReady,
                                 ),
                               ),
-                        child: const Text('สมัครสมาชิก'),
+                            ),
+                      child: Text(
+                        tr(
+                          context,
+                          'ยังไม่มีบัญชี? สมัครสมาชิก',
+                          'New here? Create an account',
+                        ),
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

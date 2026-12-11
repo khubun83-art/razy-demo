@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../data/lang.dart';
 import '../state/app_config.dart';
+import '../state/bans.dart';
+import 'banned_page.dart';
 import '../state/progress.dart';
 import '../state/reminders.dart';
 import '../state/stats.dart';
@@ -85,6 +87,13 @@ class _AppShellState extends State<AppShell>
       );
     }
     await loadAppConfig();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null && await isBanned(user.uid)) {
+      if (!mounted) return;
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const BannedPage()));
+      return;
+    }
     if (mounted) progress.claimWelcome(appConfig.welcomeBonus);
   }
 

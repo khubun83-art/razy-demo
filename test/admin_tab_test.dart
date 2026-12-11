@@ -20,6 +20,8 @@ void main() {
       if (!admin) return;
       await tester.tap(find.text('แอดมิน'));
       await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('ดูแล Discord'));
+      await tester.pumpAndSettle();
       expect(find.text('สร้างเทมเพลตรวม'), findsOneWidget);
     });
   }

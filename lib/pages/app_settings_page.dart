@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../state/app_config.dart';
 import '../state/community.dart';
+import '../widgets/payment_section.dart';
 import '../state/raffle.dart';
 import '../widgets/primary_button.dart';
 
@@ -65,6 +68,20 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Saved at once, separately from the other settings.
+  Future<void> _attach(String method) async {
+    final messenger = ScaffoldMessenger.of(context);
+    var text = 'แนบ QR แล้ว';
+    try {
+      final image = await pickPicture(700);
+      if (image == null) return;
+      await FirestoreCommunity().setPayQr(method, base64Encode(image));
+    } catch (_) {
+      text = 'แนบไม่สำเร็จ ลองรูปที่เล็กลง และตรวจกฎ Firestore';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Widget _field(String label, String value, ValueChanged<String> onChanged) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -95,11 +112,22 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
                 ])
                   _field(label, _values[key]!, (v) => _values[key] = v),
                 _field(
-                  'ช่องทางรับเงิน (พร้อมเพย์/บัญชี)',
+                  'ชื่อผู้รับเงิน (ตามที่ขึ้นในสลิป)',
                   _payment,
                   (v) => _payment = v,
                 ),
                 PrimaryButton(label: 'บันทึก', onPressed: _busy ? null : _save),
+                const Divider(height: 32),
+                const Text('QR รับเงินค่า Dev'),
+                for (final m in payMethods.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.qr_code_2_rounded),
+                      label: Text('แนบ QR ${m.value}'),
+                      onPressed: () => _attach(m.key),
+                    ),
+                  ),
               ],
             ),
     ),

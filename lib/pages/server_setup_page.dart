@@ -67,6 +67,7 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
   late bool _words = widget.care;
   late bool _links = widget.care;
   bool _timeout = false;
+  late bool _bans = widget.care;
   bool _welcome = false;
   bool _quiet = true;
   String _welcomeRoom = 'welcome';
@@ -146,6 +147,7 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
             : const [],
         blockLinks: _links,
         timeout: _timeout,
+        bans: _bans,
         welcomeRoom: _welcome ? _welcomeRoom : '',
         quietGeneral: _welcome && _quiet,
       ).encode(),
@@ -419,6 +421,12 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
               _timeout,
               (v) => _timeout = v,
             ),
+            _switch(
+              '/ban /kick /mute',
+              'ใช้ได้เฉพาะคนที่มีสิทธิ์นั้นในเซิร์ฟเวอร์',
+              _bans,
+              (v) => _bans = v,
+            ),
             const SizedBox(height: 16),
             PrimaryButton(
               label: tr(context, 'สร้างและไปรันบอท', 'Create and run'),
@@ -427,7 +435,7 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
             const SizedBox(height: 8),
             Text(
               'บอทต้องมีสิทธิ์ Manage Channels, Manage Roles, Manage Messages, '
-              'Moderate Members, Add Reactions, Read Message History และ Send Messages '
+              'Moderate Members, Ban Members, Kick Members, Add Reactions, Read Message History และ Send Messages '
               'ถ้าเปิดการดูแลห้อง ต้องเปิด Message Content Intent ด้วย',
               style: muted,
             ),

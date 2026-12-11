@@ -52,6 +52,7 @@ service cloud.firestore {
       allow delete: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow create, update: if request.auth != null && request.auth.uid == userId
         && request.resource.data.keys().hasOnly(['round', 'name', 'xp', 'choice'])
+        && !exists(/databases/$(database)/documents/banned/$(request.auth.uid))
         && request.resource.data.round == get(/databases/$(database)/documents/raffle/current).data.round
         && get(/databases/$(database)/documents/raffle/current).data.drawn == false
         && request.resource.data.name is string
@@ -73,6 +74,7 @@ service cloud.firestore {
       // Claim once: money needs a phone number, a condition needs the form.
       allow update: if isAdmin() || (request.auth != null && resource.data.claimedBy == ''
         && request.resource.data.claimedBy == request.auth.uid
+        && !exists(/databases/$(database)/documents/banned/$(request.auth.uid))
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['claimedBy', 'phone', 'claimedAt'])
         && (resource.data.money != true
@@ -94,19 +96,39 @@ service cloud.firestore {
         && request.resource.data.scores.size() <= 10
         && request.resource.data.comment.size() <= 300;
     }
+    // Each slip counts once: creating it again is an update, and refused.
+    match /usedSlips/{ref} {
+      allow read, delete: if isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+    }
+    // Banned accounts, switched by admins.
+    match /banned/{userId} {
+      allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      allow write: if isAdmin();
+    }
     // Developer applications: sent by their owner, decided by admins only.
     match /devApplications/{userId} {
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow create, update: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['name', 'account', 'method', 'proof', 'contact', 'age', 'about', 'status', 'at'])
+        && request.resource.data.keys().hasOnly(['name', 'account', 'contact', 'age', 'about', 'status', 'at'])
         && request.resource.data.status == 'pending'
         && request.resource.data.name.size() <= 60
-        && request.resource.data.proof.size() <= 200
-        && request.resource.data.method in ['angpao', 'promptpay', 'bank']
         && request.resource.data.contact.size() <= 80
         && request.resource.data.about.size() <= 300
         && request.resource.data.age is int
-        && (resource == null || resource.data.status != 'approved');
+        && (resource == null || resource.data.status in ['pending', 'rejected']);
+      // Paying: only once accepted, and only with a slip nobody has used.
+      allow update: if request.auth != null && request.auth.uid == userId
+        && resource.data.status == 'accepted'
+        && request.resource.data.status == 'paid'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'method', 'slip', 'slipRef', 'slipQr', 'note', 'paidAt'])
+        && request.resource.data.method in ['promptpay', 'truemoney']
+        && request.resource.data.slip.size() <= 900000
+        && !exists(/databases/$(database)/documents/usedSlips/$(request.resource.data.slipRef))
+        && getAfter(/databases/$(database)/documents/usedSlips/$(request.resource.data.slipRef)).data.uid == request.auth.uid;
       allow update, delete: if isAdmin();
     }
     // Templates from approved developers, shown to all once an admin agrees.
@@ -117,6 +139,7 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.keys().hasOnly(['uid', 'author', 'title', 'blocks', 'code', 'status'])
+        && !exists(/databases/$(database)/documents/banned/$(request.auth.uid))
         && request.resource.data.get('code', '').size() <= 20000
         && request.resource.data.title.size() <= 30
         && request.resource.data.blocks.size() <= 60
