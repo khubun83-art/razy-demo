@@ -22,7 +22,6 @@ import 'combine_page.dart';
 import 'dev_portal_page.dart';
 import 'donations_page.dart';
 import 'raffle_page.dart';
-import 'run_page.dart';
 import 'server_setup_page.dart';
 import 'survey_results_page.dart';
 import 'token_page.dart';
@@ -71,11 +70,8 @@ class DiscordAdminPage extends StatelessWidget {
         (
           Icons.support_agent_rounded,
           'เซิร์ฟเวอร์ RazySupport',
-          'สมัคร /faq /ticket กันสแปม ห้องอ่านอย่างเดียว',
-          () {
-            progress.saveProject('RazySupport server', supportBlocks());
-            _open(context, RunPage(code: generatePython(supportBlocks())));
-          },
+          'ตั้งชื่อห้อง ยศ /faq กันสแปม แล้วรัน (แก้ได้ทุกช่อง)',
+          () => _open(context, const ServerSetupPage(preset: supportSetup)),
         ),
         (
           Icons.build_rounded,

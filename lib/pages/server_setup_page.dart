@@ -48,7 +48,10 @@ class _Role {
 
 /// Switch on what the bot should do, then run it.
 class ServerSetupPage extends StatefulWidget {
-  const ServerSetupPage({super.key, this.care = false});
+  const ServerSetupPage({super.key, this.care = false, this.preset});
+
+  /// Starts with this setup filled in, to change before running.
+  final ServerSetup? preset;
 
   /// Starts with the room care switches on.
   final bool care;
@@ -97,6 +100,55 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
   String _badWords = '';
 
   late final _roles = [if (!widget.care) _Role('สมาชิก')];
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.preset;
+    if (p == null) return;
+    _commandOn = p.commandRoom.isNotEmpty;
+    _commandRoom = p.commandRoom;
+    _commandOnly = p.commandOnly;
+    _roleOn = p.roleRoom.isNotEmpty;
+    _roleRoom = p.roleRoom;
+    _buttons = p.buttons;
+    _clear = p.clear;
+    _pinned = p.clearPinned;
+    _bots = p.clearBots;
+    _people = p.clearPeople;
+    _ticket = p.ticket;
+    _spam = p.spamLimit > 0;
+    if (_spam) _spamLimit = '${p.spamLimit}';
+    _words = p.badWords.isNotEmpty;
+    _badWords = p.badWords.join(', ');
+    _links = p.blockLinks;
+    _timeout = p.timeout;
+    _bans = p.bans;
+    _welcome = p.welcomeRoom.isNotEmpty;
+    if (_welcome) _welcomeRoom = p.welcomeRoom;
+    _quiet = p.quietGeneral;
+    _readOnly = p.readOnlyRooms.isNotEmpty;
+    if (_readOnly) _readOnlyRooms = p.readOnlyRooms.join(', ');
+    _faq = p.faq.isNotEmpty;
+    if (_faq) {
+      _faqText = [for (final e in p.faq.entries) '${e.key}=${e.value}']
+          .join('\n');
+    }
+    _roles.clear();
+    for (final r in p.roles) {
+      final role = _Role(r.name);
+      for (final q in r.questions) {
+        if (q == 'ชื่อ') {
+          role.askName = true;
+        } else if (q == 'อายุ') {
+          role.askAge = true;
+        } else {
+          role.own.add(TextEditingController(text: q));
+        }
+      }
+      _roles.add(role);
+    }
+  }
 
   @override
   void dispose() {
