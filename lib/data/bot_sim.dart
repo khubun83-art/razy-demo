@@ -25,6 +25,17 @@ class BotSim {
   final Set<String> roles = {};
   int members = 5;
 
+  static const lobby = 'ทั่วไป';
+
+  /// The room being typed in.
+  String room = lobby;
+
+  List<String> get rooms => {
+    lobby,
+    for (final b in blocks)
+      if (b.room.isNotEmpty) b.room,
+  }.toList();
+
   static const user = 'คุณ';
 
   /// Commands the blocks answer to, offered while typing.
@@ -40,6 +51,7 @@ class BotSim {
     for (final b in blocks) {
       final value = b.value.trim();
       if (!b.type.isMessage || value.isEmpty) continue;
+      if (b.room.isNotEmpty && b.room != room) continue;
       final hit = switch (b.type) {
         TriggerType.command => text == value,
         TriggerType.startsWith => text.startsWith(value),

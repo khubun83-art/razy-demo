@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../data/error_help.dart';
 import '../data/slash_snippets.dart';
+import '../state/bot_token.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 
@@ -90,9 +91,6 @@ class RunPage extends StatefulWidget {
 class _RunPageState extends State<RunPage> {
   static const _python = MethodChannel('razybot/python');
 
-  // Kept in memory only, while the app is open. Never saved.
-  static String _token = '';
-
   late final _code = TextEditingController(text: widget.code);
   final _line = TextEditingController();
   Timer? _poll;
@@ -151,12 +149,15 @@ class _RunPageState extends State<RunPage> {
 
   Future<void> _run() async {
     FocusScope.of(context).unfocus();
-    if (_token.trim().isEmpty && _code.text.contains('DISCORD_TOKEN')) {
+    if (botToken.trim().isEmpty && _code.text.contains('DISCORD_TOKEN')) {
       setState(() => _output = 'ใส่ Token ของบอทในช่องด้านบนก่อนรัน');
       return;
     }
     setState(() => _output = 'กำลังรัน...');
-    await _call('run', arguments: {'code': _code.text, 'token': _token.trim()});
+    await _call(
+      'run',
+      arguments: {'code': _code.text, 'token': botToken.trim()},
+    );
   }
 
   /// Swaps the typed `/word` for [snippet]. Code has to sit above `bot.run`
@@ -259,8 +260,8 @@ class _RunPageState extends State<RunPage> {
     children: [
       TextFormField(
         key: const ValueKey('bot-token'),
-        initialValue: _token,
-        onChanged: (value) => _token = value,
+        initialValue: botToken,
+        onChanged: (value) => botToken = value,
         obscureText: true,
         autocorrect: false,
         enableSuggestions: false,

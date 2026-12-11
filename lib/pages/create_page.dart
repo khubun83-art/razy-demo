@@ -8,6 +8,7 @@ import '../widgets/smooth_page_route.dart';
 import 'blocks_page.dart';
 import 'challenges_page.dart';
 import 'run_page.dart';
+import 'templates_page.dart';
 
 /// The "make a bot" tab: choose blocks or code, each on its own page.
 class CreatePage extends StatefulWidget {
@@ -31,6 +32,37 @@ class _CreatePageState extends State<CreatePage> {
 
   void _open(Widget page) => Navigator.of(context).push(SmoothPageRoute(page));
 
+  Future<void> _useTemplate() async {
+    final chosen = await Navigator.of(context).push<List<TriggerBlock>>(
+      MaterialPageRoute(builder: (_) => const TemplatesPage()),
+    );
+    if (chosen == null || !mounted) return;
+    if (_blocks.isNotEmpty) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('แทนบล็อกที่ต่อไว้?'),
+          content: const Text('ถ้าอยากเก็บของเดิม ให้บันทึกเป็นโปรเจกต์ก่อน'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('ยกเลิก'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('แทนที่'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true || !mounted) return;
+    }
+    _blocks
+      ..clear()
+      ..addAll(chosen);
+    _open(BlocksPage(blocks: _blocks));
+  }
+
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -43,6 +75,14 @@ class _CreatePageState extends State<CreatePage> {
         title: 'ต่อบล็อก',
         text: 'ลากบล็อกมาต่อกัน ไม่ต้องพิมพ์โค้ด',
         onTap: () => _open(BlocksPage(blocks: _blocks)),
+      ),
+      const SizedBox(height: 12),
+      _choice(
+        icon: Icons.dashboard_customize_rounded,
+        color: const Color(0xFFB45309),
+        title: 'เทมเพลตบอท',
+        text: 'ช่วยเหลือ เกม รับยศ ต้อนรับ แก้แค่ชื่อ ห้อง ยศ',
+        onTap: _useTemplate,
       ),
       const SizedBox(height: 12),
       _choice(

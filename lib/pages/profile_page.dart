@@ -15,6 +15,7 @@ import '../data/courses.dart';
 import '../main.dart';
 import '../state/leaderboard.dart';
 import '../state/progress.dart';
+import '../state/bot_token.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
 import '../state/stats.dart';
@@ -50,11 +51,44 @@ class _ProfilePageState extends State<ProfilePage> {
   User? get _user =>
       Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
 
+  Future<void> _editToken() async {
+    var text = botToken;
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Token ของบอท'),
+        content: TextFormField(
+          key: const ValueKey('settings-token'),
+          initialValue: botToken,
+          onChanged: (v) => text = v,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            helperText: 'ไม่ถูกบันทึก ห้ามส่งให้ใคร',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(''),
+            child: const Text('ลบ'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(text),
+            child: const Text('ใช้ Token นี้'),
+          ),
+        ],
+      ),
+    );
+    if (value != null && mounted) setState(() => botToken = value.trim());
+  }
+
   Future<void> _signOut() async {
     final progress = ProgressScope.read(context);
     final navigator = Navigator.of(context);
     if (Firebase.apps.isNotEmpty) await FirebaseAuth.instance.signOut();
     progress.signOut();
+    botToken = '';
     navigator.pushAndRemoveUntil(
       // Firebase start-up has long finished by the time anyone signs out.
       SmoothPageRoute(WelcomePage(firebaseReady: Future<void>.value())),
@@ -388,6 +422,15 @@ class _ProfilePageState extends State<ProfilePage> {
               'เวลา ${_clock(progress.reminderMinutes)}',
               () => _pickReminderTime(progress),
             ),
+          ListTile(
+            leading: const Icon(Icons.key_rounded),
+            title: const Text('Token ของบอท'),
+            subtitle: Text(
+              botToken.isEmpty ? 'ยังไม่ได้ใส่' : 'ใส่แล้ว (ปิดแอปแล้วหาย)',
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _editToken,
+          ),
           if (user != null)
             _setting(
               Icons.sentiment_satisfied_rounded,

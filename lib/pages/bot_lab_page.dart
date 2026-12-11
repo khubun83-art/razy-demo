@@ -61,7 +61,7 @@ class _BotLabPageState extends State<BotLabPage> {
     if (message.isEmpty) return;
     _input.clear();
     setState(() {
-      _lines.add(_Line(BotSim.user, message));
+      _lines.add(_Line('${BotSim.user} · #${_sim.room}', message));
       final events = _sim.message(message);
       _add(events);
       if (events.isEmpty) {
@@ -95,7 +95,7 @@ class _BotLabPageState extends State<BotLabPage> {
         ),
       );
     }
-    final mine = line.who == BotSim.user;
+    final mine = line.who.startsWith(BotSim.user);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -143,6 +143,13 @@ class _BotLabPageState extends State<BotLabPage> {
             child: Wrap(
               spacing: 8,
               children: [
+                if (_sim.rooms.length > 1)
+                  for (final room in _sim.rooms)
+                    ChoiceChip(
+                      label: Text('#$room'),
+                      selected: _sim.room == room,
+                      onSelected: (_) => setState(() => _sim.room = room),
+                    ),
                 FilterChip(
                   label: const Text('ฉันเป็นแอดมิน'),
                   selected: _sim.isAdmin,

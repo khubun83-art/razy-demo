@@ -233,6 +233,18 @@ class _BuilderPageState extends State<BuilderPage> {
                     label: const Text('ลองคุยกับบอท'),
                   ),
                   const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _blocks.isEmpty
+                        ? null
+                        : () => Navigator.of(context).push(
+                            SmoothPageRoute(
+                              RunPage(code: generatePython(_blocks)),
+                            ),
+                          ),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('รันบอทจริง'),
+                  ),
+                  const SizedBox(height: 8),
                   PrimaryButton(
                     label: 'ดูโค้ด',
                     onPressed: _blocks.isEmpty
@@ -356,6 +368,8 @@ class _BuilderPageState extends State<BuilderPage> {
       value: trigger.value,
       onChanged: (v) => trigger.value = v,
       onDelete: () => _remove(_blocks, trigger),
+      room: trigger.type == TriggerType.ready ? null : trigger.channel,
+      onRoom: (v) => trigger.channel = v,
     );
     head = LongPressDraggable<Object>(
       data: trigger,
@@ -607,7 +621,13 @@ class _Block extends StatelessWidget {
     required this.value,
     required this.onChanged,
     required this.onDelete,
+    this.room,
+    this.onRoom,
   });
+
+  /// Room name typed on an event block; null hides the field.
+  final String? room;
+  final ValueChanged<String>? onRoom;
 
   final Widget? extra;
   final Color color;
@@ -641,6 +661,18 @@ class _Block extends StatelessWidget {
                 ),
               ],
             ),
+            if (room != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 8, top: 8),
+                child: TextFormField(
+                  initialValue: room,
+                  onChanged: onRoom,
+                  decoration: const InputDecoration(
+                    labelText: 'ห้อง (เว้นว่าง = ไม่จำกัด)',
+                    isDense: true,
+                  ),
+                ),
+              ),
             if (extra != null)
               Padding(
                 padding: const EdgeInsets.only(right: 8, bottom: 8),

@@ -184,6 +184,7 @@ List<Map<String, dynamic>> blocksToJson(List<TriggerBlock> blocks) => [
     {
       'type': t.type.name,
       'value': t.value,
+      if (t.channel.isNotEmpty) 'channel': t.channel,
       'actions': [for (final a in t.actions) _actionToJson(a)],
     },
 ];
@@ -217,6 +218,7 @@ List<TriggerBlock> blocksFromJson(Object? json) => [
         TriggerBlock(
           TriggerType.values.asNameMap()[item['type']]!,
           value: item['value'] is String ? item['value'] as String : null,
+          channel: item['channel'] is String ? item['channel'] as String : '',
           actions: [
             if (item['actions'] is List)
               for (final a in item['actions'] as List) ?_actionFromJson(a),
@@ -232,13 +234,24 @@ Iterable<ActionBlock> _all(Iterable<ActionBlock> actions) =>
     actions.expand((a) => [a, ..._all(a.then), ..._all(a.otherwise)]);
 
 class TriggerBlock {
-  TriggerBlock(this.type, {String? value, List<ActionBlock>? actions})
-    : value = value ?? type.initial,
-      actions = actions ?? [];
+  TriggerBlock(
+    this.type, {
+    String? value,
+    this.channel = '',
+    List<ActionBlock>? actions,
+  }) : value = value ?? type.initial,
+       actions = actions ?? [];
 
   final TriggerType type;
   String value;
+
+  /// Room name the block is limited to, or empty for no limit. Join and
+  /// leave blocks post there instead of the system channel.
+  String channel;
   final List<ActionBlock> actions;
+
+  /// [channel] as typed, without a leading `#`.
+  String get room => channel.trim().replaceFirst(RegExp('^#'), '');
 }
 
 // A JSON string is also a valid Python and JavaScript string literal.
@@ -314,8 +327,7 @@ String generatePython(List<TriggerBlock> blocks) {
   );
 
   // A server may have no system channel, so sends there are guarded.
-  List<String> post(String channel, String what) =>
-      channel == 'member.guild.system_channel'
+  List<String> post(String channel, String what) => channel != 'message.channel'
       ? ['if $channel:', '    await $channel.send($what)']
       : ['await $channel.send($what)'];
 
@@ -439,6 +451,16 @@ String generatePython(List<TriggerBlock> blocks) {
       '${'    ' * level}$line',
   ];
 
+  List<String> memberBody(List<TriggerBlock> stacks) => [
+    for (final b in stacks)
+      if (b.room.isEmpty)
+        ...body(b.actions, 'member.guild.system_channel')
+      else ...[
+        'room = discord.utils.get(member.guild.text_channels, name=${_quote(b.room)})',
+        ...body(b.actions, 'room'),
+      ],
+  ];
+
   final randoms = used.any(
     (b) => _all(b.actions).any(
       (a) =>
@@ -481,13 +503,11 @@ String generatePython(List<TriggerBlock> blocks) {
       '    if message.author.bot:',
       '        return',
       for (final b in messages) ...[
-        switch (b.type) {
-          TriggerType.command =>
-            '    if message.content == ${_quote(b.value.trim())}:',
-          TriggerType.startsWith =>
-            '    if message.content.startswith(${_quote(b.value.trim())}):',
-          _ => '    if ${_quote(b.value.trim())} in message.content:',
-        },
+        '    if ${switch (b.type) {
+          TriggerType.command => 'message.content == ${_quote(b.value.trim())}',
+          TriggerType.startsWith => 'message.content.startswith(${_quote(b.value.trim())})',
+          _ => '${_quote(b.value.trim())} in message.content',
+        }}${b.room.isEmpty ? '' : ' and getattr(message.channel, "name", None) == ${_quote(b.room)}'}:',
         ...indent(body(b.actions, 'message.channel', b.value.trim()), 2),
       ],
     ]);
@@ -498,10 +518,7 @@ String generatePython(List<TriggerBlock> blocks) {
       '',
       '@client.event',
       'async def on_member_join(member):',
-      ...indent(
-        body(joins.expand((b) => b.actions), 'member.guild.system_channel'),
-        1,
-      ),
+      ...indent(memberBody(joins), 1),
     ]);
   }
   if (leaves.isNotEmpty) {
@@ -510,10 +527,7 @@ String generatePython(List<TriggerBlock> blocks) {
       '',
       '@client.event',
       'async def on_member_remove(member):',
-      ...indent(
-        body(leaves.expand((b) => b.actions), 'member.guild.system_channel'),
-        1,
-      ),
+      ...indent(memberBody(leaves), 1),
     ]);
   }
   out.addAll(['', '', 'client.run(os.environ["DISCORD_TOKEN"])', '']);
@@ -612,6 +626,18 @@ String generateJavaScript(List<TriggerBlock> blocks) {
       },
   ];
 
+  List<String> memberBody(List<TriggerBlock> stacks) => [
+    for (final b in stacks)
+      if (b.room.isEmpty)
+        ...body(b.actions, 'member.guild.systemChannel?')
+      else ...[
+        '{',
+        '  const room = member.guild.channels.cache.find((c) => c.name === ${_quote(b.room)});',
+        for (final line in body(b.actions, 'room?')) '  $line',
+        '}',
+      ],
+  ];
+
   final intents = [
     'Guilds',
     if (messages.isNotEmpty) ...['GuildMessages', 'MessageContent'],
@@ -643,13 +669,11 @@ String generateJavaScript(List<TriggerBlock> blocks) {
       'client.on(Events.MessageCreate, async (message) => {',
       '  if (message.author.bot) return;',
       for (final b in messages) ...[
-        switch (b.type) {
-          TriggerType.command =>
-            '  if (message.content === ${_quote(b.value.trim())}) {',
-          TriggerType.startsWith =>
-            '  if (message.content.startsWith(${_quote(b.value.trim())})) {',
-          _ => '  if (message.content.includes(${_quote(b.value.trim())})) {',
-        },
+        '  if (${switch (b.type) {
+          TriggerType.command => 'message.content === ${_quote(b.value.trim())}',
+          TriggerType.startsWith => 'message.content.startsWith(${_quote(b.value.trim())})',
+          _ => 'message.content.includes(${_quote(b.value.trim())})',
+        }}${b.room.isEmpty ? '' : ' && message.channel.name === ${_quote(b.room)}'}) {',
         for (final line in body(b.actions, 'message.channel', b.value.trim()))
           '    $line',
         '  }',
@@ -661,11 +685,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     out.addAll([
       '',
       'client.on(Events.GuildMemberAdd, async (member) => {',
-      for (final line in body(
-        joins.expand((b) => b.actions),
-        'member.guild.systemChannel?',
-      ))
-        '  $line',
+      for (final line in memberBody(joins)) '  $line',
       '});',
     ]);
   }
@@ -673,11 +693,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     out.addAll([
       '',
       'client.on(Events.GuildMemberRemove, async (member) => {',
-      for (final line in body(
-        leaves.expand((b) => b.actions),
-        'member.guild.systemChannel?',
-      ))
-        '  $line',
+      for (final line in memberBody(leaves)) '  $line',
       '});',
     ]);
   }
