@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -41,6 +43,15 @@ class _LessonPageState extends State<LessonPage> {
   /// Null until the answer is checked.
   bool? _correct;
   LessonResult? _result;
+
+  /// Keeps the countdown to the next heart moving.
+  Timer? _tick;
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -131,6 +142,14 @@ class _LessonPageState extends State<LessonPage> {
     if (result != null) return LessonSummary(result: result);
 
     final outOfHearts = progress.hearts == 0 && _correct == null;
+    if (outOfHearts) {
+      _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      _tick?.cancel();
+      _tick = null;
+    }
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -181,6 +200,11 @@ class _LessonPageState extends State<LessonPage> {
     );
   }
 
+  static String _left(Duration? time) {
+    final seconds = time?.inSeconds ?? 0;
+    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')} นาที';
+  }
+
   Widget _buildOutOfHearts(LearnerProgress progress) => Padding(
     padding: const EdgeInsets.all(24),
     child: Column(
@@ -194,9 +218,22 @@ class _LessonPageState extends State<LessonPage> {
         const SizedBox(height: 16),
         const Text('หัวใจหมดแล้ว', style: TextStyle(fontSize: 22)),
         const SizedBox(height: 8),
-        const Text('โหมดเดโม: เติมหัวใจได้ฟรี', textAlign: TextAlign.center),
+        Text(
+          'ดวงต่อไปในอีก ${_left(progress.nextHeartIn)}',
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 24),
-        PrimaryButton(label: 'เติมหัวใจ', onPressed: progress.refillHearts),
+        PrimaryButton(
+          label: 'ซื้อ 1 ดวง (${LearnerProgress.heartPrice} XP)',
+          onPressed: progress.spendableXp < LearnerProgress.heartPrice
+              ? null
+              : progress.buyHeart,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'XP ที่ใช้ได้ ${progress.spendableXp} (เลเวลไม่ลด)',
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 8),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),

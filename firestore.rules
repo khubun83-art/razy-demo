@@ -98,6 +98,18 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid;
     }
+    // Coffee money: one record per slip, read by admins.
+    match /donations/{ref} {
+      allow read, delete: if isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'method', 'slip', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.method in ['promptpay', 'truemoney']
+        && request.resource.data.slip.size() <= 900000
+        && !exists(/databases/$(database)/documents/usedSlips/$(ref))
+        && getAfter(/databases/$(database)/documents/usedSlips/$(ref)).data.uid == request.auth.uid;
+    }
     // Banned accounts, switched by admins.
     match /banned/{userId} {
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());

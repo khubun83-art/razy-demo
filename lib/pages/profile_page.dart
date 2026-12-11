@@ -26,6 +26,7 @@ import '../state/bot_token.dart';
 import '../state/fingerprint.dart';
 import '../state/token_vault.dart';
 import 'dev_portal_page.dart';
+import 'donate_page.dart';
 import 'token_page.dart';
 import '../theme.dart';
 import '../widgets/account_check.dart';
@@ -440,6 +441,13 @@ class _ProfilePageState extends State<ProfilePage> {
             _signOut,
           ),
         ]),
+        if (user != null)
+          _setting(
+            Icons.coffee_rounded,
+            tr(context, 'เลี้ยงกาแฟ 1 บาท', 'Buy me a coffee, 1 baht'),
+            () => Navigator.of(context)
+                .push(SmoothPageRoute(DonatePage(uid: user.uid, name: name))),
+          ),
         _title(tr(context, 'การตั้งค่า', 'Settings')),
         _group([
           SwitchListTile(

@@ -19,6 +19,7 @@ import 'blocks_page.dart';
 import 'claims_page.dart';
 import 'combine_page.dart';
 import 'dev_portal_page.dart';
+import 'donations_page.dart';
 import 'raffle_page.dart';
 import 'server_setup_page.dart';
 import 'survey_results_page.dart';
@@ -206,6 +207,12 @@ class DiscordAdminPage extends StatelessWidget {
                   name: name,
                 ),
               ],
+            ),
+            (
+              Icons.coffee_rounded,
+              tr(context, 'โดเนท', 'Donations'),
+              'ดูสลิปค่ากาแฟ',
+              () => _open(context, const DonationsPage()),
             ),
             (
               Icons.settings_rounded,

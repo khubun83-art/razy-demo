@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -164,6 +165,12 @@ class LearnerProgress extends ChangeNotifier {
       _clock = clock ?? DateTime.now;
 
   static const maxHearts = 5;
+
+  /// One heart comes back after this long.
+  static const heartEvery = Duration(minutes: 30);
+
+  /// XP that buys one heart. Level and ranking keep counting all XP earned.
+  static const heartPrice = 20;
   static const xpPerLevel = 100;
   static const xpPerLesson = 10;
   static const perfectBonus = 5;
@@ -178,6 +185,10 @@ class LearnerProgress extends ChangeNotifier {
 
   int _xp = 0;
   int _hearts = maxHearts;
+
+  /// When the heart now coming back started; null while full.
+  DateTime? _heartsAt;
+  int _spentXp = 0;
   int _streak = 0;
   int _perfectLessons = 0;
   DateTime? _lastStudyDay;
@@ -471,7 +482,41 @@ class LearnerProgress extends ChangeNotifier {
   int get xp => _xp;
   bool get placed => _startAt.isNotEmpty;
   int startAt(String courseId) => _startAt[courseId] ?? 0;
-  int get hearts => _hearts;
+  int get hearts => min(maxHearts, _hearts + _returned);
+
+  int get _returned {
+    final since = _heartsAt;
+    if (since == null) return 0;
+    final passed = _clock().difference(since);
+    return passed.isNegative ? 0 : passed.inSeconds ~/ heartEvery.inSeconds;
+  }
+
+  /// Time left until the next heart; null while full.
+  Duration? get nextHeartIn {
+    final since = _heartsAt;
+    if (since == null || hearts >= maxHearts) return null;
+    return since.add(heartEvery * (_returned + 1)).difference(_clock());
+  }
+
+  int get spendableXp => max(0, _xp - _spentXp);
+
+  /// Moves the hearts that have come back into the saved count.
+  void _settle() {
+    final back = _returned;
+    _hearts = min(maxHearts, _hearts + back);
+    _heartsAt = _hearts >= maxHearts ? null : _heartsAt?.add(heartEvery * back);
+  }
+
+  bool buyHeart() {
+    _settle();
+    if (_hearts >= maxHearts || spendableXp < heartPrice) return false;
+    _spentXp += heartPrice;
+    _hearts++;
+    if (_hearts >= maxHearts) _heartsAt = null;
+    _changed();
+    return true;
+  }
+
   int get perfectLessons => _perfectLessons;
   int get level => _xp ~/ xpPerLevel + 1;
   int get xpIntoLevel => _xp % xpPerLevel;
@@ -567,13 +612,10 @@ class LearnerProgress extends ChangeNotifier {
   }
 
   void loseHeart() {
+    _settle();
     if (_hearts == 0) return;
     _hearts--;
-    _changed();
-  }
-
-  void refillHearts() {
-    _hearts = maxHearts;
+    _heartsAt ??= _clock();
     _changed();
   }
 
@@ -636,6 +678,8 @@ class LearnerProgress extends ChangeNotifier {
     _night = false;
     _morning = false;
     _hearts = maxHearts;
+    _heartsAt = null;
+    _spentXp = 0;
     _streak = 0;
     _perfectLessons = 0;
     _lastStudyDay = null;
@@ -679,6 +723,8 @@ class LearnerProgress extends ChangeNotifier {
     'night': _night,
     'morning': _morning,
     'hearts': _hearts,
+    'heartsAt': _heartsAt?.toIso8601String(),
+    'spentXp': _spentXp,
     'streak': _streak,
     'perfectLessons': _perfectLessons,
     'lastStudyDay': _lastStudyDay?.toIso8601String(),
@@ -728,7 +774,14 @@ class LearnerProgress extends ChangeNotifier {
       });
     _night = data['night'] as bool? ?? false;
     _morning = data['morning'] as bool? ?? false;
-    _hearts = (data['hearts'] as num?)?.toInt() ?? maxHearts;
+    _hearts = ((data['hearts'] as num?)?.toInt() ?? maxHearts).clamp(
+      0,
+      maxHearts,
+    );
+    _heartsAt = DateTime.tryParse(data['heartsAt'] as String? ?? '');
+    // Saves from before hearts came back by time start counting now.
+    if (_hearts < maxHearts) _heartsAt ??= _clock();
+    _spentXp = (data['spentXp'] as num?)?.toInt() ?? 0;
     _streak = (data['streak'] as num?)?.toInt() ?? 0;
     _perfectLessons = (data['perfectLessons'] as num?)?.toInt() ?? 0;
     final day = data['lastStudyDay'] as String?;
