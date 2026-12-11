@@ -90,7 +90,7 @@ class BotSim {
   ) {
     void say(String s) => out.add(SimEvent(SimKind.message, s));
     void did(String s) => out.add(SimEvent(SimKind.action, s));
-    for (final a in actions) {
+    for (final a in eachRole(actions)) {
       final value = a.value;
       switch (a.type) {
         case ActionType.send:

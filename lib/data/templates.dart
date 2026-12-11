@@ -285,7 +285,7 @@ final botTemplates = [
     [TemplateField.room, TemplateField.role, TemplateField.devRole],
     (i) => [
       _on(TriggerType.command, i.room, [
-        _a(ActionType.rolePanel, '${i.role},${i.devRole}'),
+        _a(ActionType.rolePanel, '${i.role};${i.devRole}'),
       ], '/getrole'),
     ],
   ),

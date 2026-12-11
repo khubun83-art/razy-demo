@@ -35,7 +35,16 @@ class _AppShellState extends State<AppShell>
       admin = await check();
     } else if (Firebase.apps.isNotEmpty) {
       final user = FirebaseAuth.instance.currentUser;
-      if (user != null) admin = await isAdmin(user.uid);
+      if (user != null) {
+        try {
+          // A just-verified email only counts with a fresh token.
+          await user.reload();
+          await FirebaseAuth.instance.currentUser?.getIdToken(true);
+        } catch (_) {
+          // Offline: keep the token we have.
+        }
+        admin = await isAdmin(user.uid);
+      }
     }
     if (mounted && admin) setState(() => _admin = true);
   }

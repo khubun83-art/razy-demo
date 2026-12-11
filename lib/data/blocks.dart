@@ -90,7 +90,7 @@ enum ActionType {
   embed('ส่งการ์ด Embed', 'หัวข้อ', 'ประกาศ', Icons.dashboard_rounded),
   random('สุ่มคำตอบ', 'คั่นด้วย ,', 'หัว,ก้อย', Icons.casino_rounded),
   dm('ส่งข้อความส่วนตัว', 'ข้อความ', 'สวัสดี', Icons.mail_rounded),
-  role('ให้ยศ', 'ชื่อยศ', 'สมาชิก', Icons.shield_rounded),
+  role('ให้ยศ', 'ชื่อยศ (หลายยศคั่น ,)', 'สมาชิก', Icons.shield_rounded),
   delete('ลบข้อความนั้น', null, '', Icons.delete_rounded),
   echo('พูดตามที่พิมพ์', null, '', Icons.record_voice_over_rounded),
   mention('เมนชั่นคนพิมพ์', 'ข้อความ', 'สวัสดี', Icons.alternate_email_rounded),
@@ -261,6 +261,15 @@ List<TriggerBlock> blocksFromJson(Object? json) => [
         ),
 ];
 
+/// A role block naming several roles acts as one block for each.
+List<ActionBlock> eachRole(Iterable<ActionBlock> actions) => [
+  for (final a in actions)
+    if (a.type == ActionType.role || a.type == ActionType.unrole)
+      for (final name in _choices(a.value)) ActionBlock(a.type, name)
+    else
+      a,
+];
+
 /// Every block in a list, including those inside if/else branches.
 Iterable<ActionBlock> allActions(Iterable<ActionBlock> actions) =>
     _all(actions);
@@ -364,9 +373,13 @@ ActionBlock? _panel(List<TriggerBlock> stacks) {
   return null;
 }
 
-(String, String) _roleNames(ActionBlock a) {
+/// Person roles, then `;`, then developer roles. Without `;` the first two
+/// names are one of each.
+(List<String>, List<String>) _roleNames(ActionBlock a) {
+  final groups = a.value.split(';');
+  if (groups.length > 1) return (_choices(groups[0]), _choices(groups[1]));
   final parts = _choices(a.value);
-  return (parts.first, parts.length > 1 ? parts[1] : 'dev');
+  return ([parts.first], [parts.length > 1 ? parts[1] : 'dev']);
 }
 
 /// `/name type:person|dev`, a form, the role, and a private thread.
@@ -390,10 +403,11 @@ List<String> _pyPanel(String name, int n, ActionBlock a) {
     '        if self.kind == "dev" and hashlib.sha256(self.key.value.strip().encode()).hexdigest() not in ${jsonEncode(a.keys)}:',
     '            await interaction.followup.send("key ไม่ถูกต้อง", ephemeral=True)',
     '            return',
-    '        role = discord.utils.get(interaction.guild.roles, name=${_quote(dev)} if self.kind == "dev" else ${_quote(person)})',
     '        try:',
-    '            if role:',
-    '                await interaction.user.add_roles(role)',
+    '            for wanted in (${jsonEncode(dev)} if self.kind == "dev" else ${jsonEncode(person)}):',
+    '                role = discord.utils.get(interaction.guild.roles, name=wanted)',
+    '                if role:',
+    '                    await interaction.user.add_roles(role)',
     '            await interaction.user.edit(nick=self.shown.value)',
     '        except discord.Forbidden:',
     '            pass',
@@ -435,8 +449,10 @@ List<String> _jsPanel(String name, ActionBlock a) {
     '      await interaction.followUp("key ไม่ถูกต้อง");',
     '      return;',
     '    }',
-    '    const role = interaction.guild.roles.cache.find((r) => r.name === (kind === "dev" ? ${_quote(dev)} : ${_quote(person)}));',
-    '    if (role) await interaction.member.roles.add(role).catch(() => {});',
+    '    for (const wanted of (kind === "dev" ? ${jsonEncode(dev)} : ${jsonEncode(person)})) {',
+    '      const role = interaction.guild.roles.cache.find((r) => r.name === wanted);',
+    '      if (role) await interaction.member.roles.add(role).catch(() => {});',
+    '    }',
     '    await interaction.member.setNickname(shown).catch(() => {});',
     '    try {',
     '      const thread = await interaction.channel.threads.create({ name: kind + ": " + shown, type: 12 });',
@@ -711,7 +727,7 @@ String generatePython(List<TriggerBlock> blocks) {
     String channel, [
     String prefix = '',
   ]) => [
-    for (final a in actions)
+    for (final a in eachRole(actions))
       ...switch (a.type) {
         _ when channel == 'interaction' => _pySlash(a, body),
         ActionType.image => post(channel, _pyImage(a.value)),
@@ -1035,7 +1051,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     String channel, [
     String prefix = '',
   ]) => [
-    for (final a in actions)
+    for (final a in eachRole(actions))
       ...switch (a.type) {
         _ when channel == 'interaction' => _jsSlash(a, body),
         ActionType.image => ['await $channel.send(${_jsImage(a.value)});'],

@@ -25,6 +25,7 @@ import 'dev_apply_page.dart';
 import 'dev_portal_page.dart';
 import 'token_page.dart';
 import '../theme.dart';
+import '../widgets/account_check.dart';
 import '../widgets/smooth_page_route.dart';
 import '../state/stats.dart';
 import 'admin_hub_page.dart';
@@ -425,6 +426,12 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
               ),
+            ),
+          if (user != null)
+            _setting(
+              Icons.verified_user_rounded,
+              'ตรวจสิทธิ์บัญชี',
+              () => showAccountCheck(context, user),
             ),
           if (user != null)
             _setting(

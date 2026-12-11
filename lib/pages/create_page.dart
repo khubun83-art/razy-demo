@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
 import 'blocks_page.dart';
 import 'challenges_page.dart';
+import 'combine_page.dart';
 import 'run_page.dart';
 import 'templates_page.dart';
 
@@ -110,6 +111,21 @@ class _CreatePageState extends State<CreatePage> {
       ..._saved(),
       const SizedBox(height: 24),
       const Text('เทมเพลต', style: TextStyle(fontSize: 17)),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(
+          Icons.dashboard_customize_rounded,
+          color: AppColors.accent,
+        ),
+        title: const Text('รวมหลายเทมเพลต (Mix)'),
+        subtitle: const Text('เปิดสวิตช์หลายแบบ แล้วสร้างเป็นบอทเดียว'),
+        onTap: () async {
+          final chosen = await Navigator.of(context).push<List<TriggerBlock>>(
+            MaterialPageRoute(builder: (_) => const CombinePage()),
+          );
+          if (chosen != null) await _use(chosen);
+        },
+      ),
       for (final template in botTemplates.where((t) => !t.adminOnly))
         ListTile(
           contentPadding: EdgeInsets.zero,

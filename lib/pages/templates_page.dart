@@ -7,7 +7,9 @@ import '../data/templates.dart';
 import '../state/community.dart';
 import '../state/bot_picture.dart';
 import '../theme.dart';
+import 'combine_page.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/role_list_field.dart';
 import '../widgets/smooth_page_route.dart';
 import 'bot_lab_page.dart';
 
@@ -22,6 +24,20 @@ class TemplatesPage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.dashboard_customize_rounded),
+              label: const Text('รวมหลายเทมเพลต'),
+              onPressed: () async {
+                final navigator = Navigator.of(context);
+                final blocks = await navigator.push<List<TriggerBlock>>(
+                  MaterialPageRoute(builder: (_) => const CombinePage()),
+                );
+                if (blocks != null) navigator.pop(blocks);
+              },
+            ),
+          ),
           for (final template in botTemplates.where((t) => !t.adminOnly))
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -165,19 +181,29 @@ class _TemplateSheetState extends State<_TemplateSheet> {
         children: [
           Text(template.title, style: const TextStyle(fontSize: 18)),
           for (final field in template.fields)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: TextFormField(
-                key: ValueKey(
-                  field == TemplateField.image
-                      ? 'template-image-$_picked'
-                      : 'template-${field.name}',
+            if (field == TemplateField.role || field == TemplateField.devRole)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: RoleListField(
+                  label: field.label,
+                  initial: field.initial,
+                  onChanged: (v) => _values[field] = v,
                 ),
-                initialValue: _values[field] ?? field.initial,
-                onChanged: (v) => _values[field] = v,
-                decoration: InputDecoration(labelText: field.label),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: TextFormField(
+                  key: ValueKey(
+                    field == TemplateField.image
+                        ? 'template-image-$_picked'
+                        : 'template-${field.name}',
+                  ),
+                  initialValue: _values[field] ?? field.initial,
+                  onChanged: (v) => _values[field] = v,
+                  decoration: InputDecoration(labelText: field.label),
+                ),
               ),
-            ),
           if (template.fields.contains(TemplateField.image))
             OutlinedButton.icon(
               onPressed: _pickPicture,

@@ -21,7 +21,7 @@ class DiscordAdminPage extends StatelessWidget {
   Future<void> _combine(BuildContext context) async {
     final navigator = Navigator.of(context);
     final blocks = await navigator.push<List<TriggerBlock>>(
-      MaterialPageRoute(builder: (_) => const CombinePage()),
+      MaterialPageRoute(builder: (_) => const CombinePage(admin: true)),
     );
     if (blocks != null) {
       navigator.push(SmoothPageRoute(BlocksPage(blocks: blocks)));

@@ -5,12 +5,16 @@ import '../data/templates.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/role_list_field.dart';
 import '../widgets/smooth_page_route.dart';
 import 'bot_lab_page.dart';
 
 /// Switch templates on, name the bot and keep it. Pops with its blocks.
 class CombinePage extends StatefulWidget {
-  const CombinePage({super.key});
+  const CombinePage({super.key, this.admin = false});
+
+  /// Admins also get the server care templates.
+  final bool admin;
 
   @override
   State<CombinePage> createState() => _CombinePageState();
@@ -25,14 +29,20 @@ class _CombinePageState extends State<CombinePage> {
     'บอทต้อนรับ',
   ];
 
-  final _on = {..._support};
-  String _project = 'RazySupport';
-  final _values = <TemplateField, String>{TemplateField.name: 'RazySupport'};
+  late final _templates = [
+    for (final t in botTemplates)
+      if (widget.admin || !t.adminOnly) t,
+  ];
+  late final _on = {
+    if (widget.admin) ..._support else ...['บอทช่วยเหลือ', 'บอทรับยศ'],
+  };
+  late String _project = widget.admin ? 'RazySupport' : 'บอทรวมของฉัน';
+  late final _values = <TemplateField, String>{
+    if (widget.admin) TemplateField.name: 'RazySupport',
+  };
 
-  List<TriggerBlock> _build() => combineTemplates(
-    botTemplates.where((t) => _on.contains(t.title)),
-    _values,
-  );
+  List<TriggerBlock> _build() =>
+      combineTemplates(_templates.where((t) => _on.contains(t.title)), _values);
 
   void _say(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -84,15 +94,25 @@ class _CombinePageState extends State<CombinePage> {
               decoration: const InputDecoration(labelText: 'ชื่อที่บันทึก'),
             ),
             for (final field in TemplateField.values)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: TextFormField(
-                  initialValue: _values[field] ?? field.initial,
-                  onChanged: (v) => _values[field] = v,
-                  decoration: InputDecoration(labelText: field.label),
+              if (field == TemplateField.role || field == TemplateField.devRole)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: RoleListField(
+                    label: field.label,
+                    initial: field.initial,
+                    onChanged: (v) => _values[field] = v,
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TextFormField(
+                    initialValue: _values[field] ?? field.initial,
+                    onChanged: (v) => _values[field] = v,
+                    decoration: InputDecoration(labelText: field.label),
+                  ),
                 ),
-              ),
-            for (final template in botTemplates)
+            for (final template in _templates)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(template.title),
