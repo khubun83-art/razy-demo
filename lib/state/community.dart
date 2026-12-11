@@ -10,7 +10,6 @@ const payMethods = {
   'promptpay': 'พร้อมเพย์',
   'bank': 'โอนธนาคาร',
 };
-const devPrice = '49 บาท';
 
 class DevApplication {
   const DevApplication({

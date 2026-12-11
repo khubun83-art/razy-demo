@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
+import '../data/lang.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 
@@ -79,7 +80,11 @@ class _CourseChip extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '$done / ${course.lessons.length} บท',
+            tr(
+              context,
+              '$done / ${course.lessons.length} บท',
+              '$done / ${course.lessons.length} lessons',
+            ),
             style: TextStyle(color: context.colors.muted, fontSize: 11),
           ),
         ],

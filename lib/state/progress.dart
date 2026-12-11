@@ -192,11 +192,15 @@ class LearnerProgress extends ChangeNotifier {
 
   String _language = 'th';
 
+  /// Chosen on this device before the account loaded; it wins over the save.
+  String? _picked;
+
   /// `th` or `en`, for the app's own labels.
   String get language => _language;
 
   void setLanguage(String code) {
     final next = code == 'en' ? 'en' : 'th';
+    _picked = next;
     if (_language == next) return;
     _language = next;
     _changed();
@@ -309,17 +313,16 @@ class LearnerProgress extends ChangeNotifier {
     _changed();
   }
 
-  static const welcomeBonus = 30;
   bool _welcomed = false;
   bool _acceptedTerms = false;
   bool get acceptedTerms => _acceptedTerms;
 
-  /// Once per account: enough for one ticket.
-  void claimWelcome() {
+  /// Once per account: by default enough for one ticket.
+  void claimWelcome([int bonus = 30]) {
     if (_welcomed) return;
     _welcomed = true;
-    _xp += welcomeBonus;
-    _coins += welcomeBonus;
+    _xp += bonus;
+    _coins += bonus;
     _changed();
   }
 
@@ -543,10 +546,15 @@ class LearnerProgress extends ChangeNotifier {
     _clearMemory();
     if (data != null) _applyJson(data);
     notifyListeners();
+    // Keep the pick in the account for next time.
+    if (_picked != null && data != null && data['language'] != _picked) {
+      _store.save(toJson());
+    }
   }
 
   /// Forgets the learner on this device. Their saved progress is kept.
   void signOut() {
+    _picked = null;
     _store = MemoryProgressStore();
     _clearMemory();
     notifyListeners();
@@ -764,7 +772,10 @@ class LearnerProgress extends ChangeNotifier {
         ThemeMode.values.asNameMap()[data['theme']] ?? ThemeMode.system;
     _font = appFontById(data['font'] as String?).id;
     // A save without it keeps what was picked on the first screen.
-    if (data['language'] != null) {
+    final picked = _picked;
+    if (picked != null) {
+      _language = picked;
+    } else if (data['language'] != null) {
       _language = data['language'] == 'en' ? 'en' : 'th';
     }
     _welcomed = data['welcomed'] == true;

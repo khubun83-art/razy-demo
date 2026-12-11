@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/en_titles.dart';
+import '../data/lang.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/course_picker.dart';
@@ -39,7 +41,7 @@ class HomePage extends StatelessWidget {
             _Stat(
               Icons.local_fire_department_rounded,
               AppColors.orange,
-              '${progress.streak} วัน',
+              tr(context, '${progress.streak} วัน', '${progress.streak}d'),
             ),
             const SizedBox(width: 14),
             _Stat(
@@ -53,31 +55,25 @@ class HomePage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         const EventBanner(),
+        const SizedBox(height: 16),
+        _Next(progress: progress),
         const SizedBox(height: 8),
-        _Hero(progress: progress),
-        const SizedBox(height: 12),
-        _GoalCard(progress: progress),
-        const SizedBox(height: 12),
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () =>
-                    Navigator.of(context)
-                        .push(SmoothPageRoute(const DevPortalPage())),
-                icon: const Icon(Icons.smart_toy_rounded),
-                label: const Text('วิธีสร้างบอท'),
-              ),
+            TextButton.icon(
+              onPressed: () =>
+                  Navigator.of(context)
+                      .push(SmoothPageRoute(const DevPortalPage())),
+              icon: const Icon(Icons.smart_toy_rounded, size: 18),
+              label: Text(tr(context, 'วิธีสร้างบอท', 'Make a bot')),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () =>
-                    Navigator.of(context)
-                        .push(SmoothPageRoute(const TokenPage())),
-                icon: const Icon(Icons.key_rounded),
-                label: const Text('ใส่ Token'),
-              ),
+            TextButton.icon(
+              onPressed: () =>
+                  Navigator.of(context)
+                      .push(SmoothPageRoute(const TokenPage())),
+              icon: const Icon(Icons.key_rounded, size: 18),
+              label: Text(tr(context, 'ใส่ Token', 'Add token')),
             ),
           ],
         ),
@@ -112,59 +108,88 @@ class _Stat extends StatelessWidget {
   );
 }
 
-Widget _bar(BuildContext context, double value, Color color) => ClipRRect(
-  borderRadius: BorderRadius.circular(4),
-  child: LinearProgressIndicator(
-    value: value,
-    minHeight: 6,
-    color: color,
-    backgroundColor: context.colors.surfaceHigh,
-  ),
-);
-
-/// Today's XP against the daily goal.
-class _GoalCard extends StatelessWidget {
-  const _GoalCard({required this.progress});
+/// Today's goal as bricks that fill up, five XP each.
+class _GoalBricks extends StatelessWidget {
+  const _GoalBricks({required this.progress});
 
   final LearnerProgress progress;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: cardDecoration(context),
-    child: Column(
+  Widget build(BuildContext context) {
+    final count = (progress.dailyGoal / 5).ceil().clamp(1, 10);
+    final filled = progress.xpToday / progress.dailyGoal * count;
+    final done = progress.goalReachedToday;
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text(
-                'เป้าหมาย ${math.min(progress.xpToday, progress.dailyGoal)}/${progress.dailyGoal} XP',
-                style: const TextStyle(fontSize: 13),
+            for (var i = 0; i < count; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(
+                child: _Brick(
+                  fill: (filled - i).clamp(0.0, 1.0),
+                  color: done ? AppColors.green : AppColors.accent,
+                ),
               ),
-            ),
-            if (progress.goalReachedToday)
-              const Icon(
-                Icons.check_circle_rounded,
-                color: AppColors.green,
-                size: 18,
+            ],
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${tr(context, 'เป้าหมาย', 'Goal')} '
+          '${math.min(progress.xpToday, progress.dailyGoal)}/${progress.dailyGoal} XP'
+          '   ${tr(context, 'เลเวล', 'Level')} ${progress.level}',
+          style: TextStyle(color: context.colors.muted, fontSize: 12),
+        ),
+      ],
+    );
+  }
+}
+
+/// One block with studs on top, like the ones bots are built from.
+class _Brick extends StatelessWidget {
+  const _Brick({required this.fill, required this.color});
+
+  final double fill;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final face = Color.lerp(context.colors.surfaceHigh, color, fill)!;
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            for (var i = 0; i < 2; i++)
+              Container(
+                width: 8,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: face,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(2),
+                  ),
+                ),
               ),
           ],
         ),
-        const SizedBox(height: 10),
-        _bar(
-          context,
-          (progress.xpToday / progress.dailyGoal).clamp(0.0, 1.0),
-          progress.goalReachedToday ? AppColors.green : AppColors.accent,
+        Container(
+          height: 14,
+          decoration: BoxDecoration(
+            color: face,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 /// What to do next, with razybot beside it.
-class _Hero extends StatelessWidget {
-  const _Hero({required this.progress});
+class _Next extends StatelessWidget {
+  const _Next({required this.progress});
 
   final LearnerProgress progress;
 
@@ -172,74 +197,64 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final course = progress.course;
     final next = progress.nextLessonIndex(course);
-    final muted = TextStyle(color: context.colors.muted, fontSize: 13);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: cardDecoration(context),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      progress.studiedToday
-                          ? 'วันนี้เรียนแล้ว เก่งมาก!'
-                          : 'มาสร้างบอทกันต่อ!',
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w600,
-                      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    progress.studiedToday
+                        ? tr(
+                            context,
+                            'วันนี้เรียนแล้ว เก่งมาก!',
+                            'Done for today. Nice!',
+                          )
+                        : tr(
+                            context,
+                            'มาสร้างบอทกันต่อ!',
+                            "Let's keep building!",
+                          ),
+                    style: TextStyle(color: context.colors.muted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    next < 0
+                        ? tr(context, 'เรียนครบคอร์สแล้ว', 'Course finished')
+                        : trTitle(context, course.lessons[next].title),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: 'Mitr',
+                      fontSize: 26,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      next < 0
-                          ? 'เรียนครบคอร์สแล้ว'
-                          : 'บทต่อไป: ${course.lessons[next].title}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: muted,
-                    ),
-                  ],
-                ),
-              ),
-              Image.asset(AppColors.logo, width: 76, height: 76),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Text('เลเวล ${progress.level}', style: muted),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _bar(
-                  context,
-                  progress.xpIntoLevel / LearnerProgress.xpPerLevel,
-                  context.colors.text,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '${progress.xpIntoLevel}/${LearnerProgress.xpPerLevel}',
-                style: muted,
-              ),
-            ],
-          ),
-          if (next >= 0) ...[
-            const SizedBox(height: 16),
-            PrimaryButton(
-              label: 'เรียนต่อ',
-              onPressed: () => Navigator.of(context).push(
-                SmoothPageRoute(
-                  GuidePage(course: course, lesson: course.lessons[next]),
-                ),
+                  ),
+                ],
               ),
             ),
+            Image.asset(AppColors.logo, width: 96, height: 96),
           ],
+        ),
+        const SizedBox(height: 14),
+        _GoalBricks(progress: progress),
+        if (next >= 0) ...[
+          const SizedBox(height: 14),
+          PrimaryButton(
+            label: tr(context, 'เรียนต่อ', 'Continue'),
+            onPressed: () => Navigator.of(context).push(
+              SmoothPageRoute(
+                GuidePage(course: course, lesson: course.lessons[next]),
+              ),
+            ),
+          ),
         ],
-      ),
+      ],
     );
   }
 }

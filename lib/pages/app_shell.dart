@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../data/lang.dart';
+import '../state/app_config.dart';
 import '../state/progress.dart';
 import '../state/reminders.dart';
 import '../state/stats.dart';
@@ -83,7 +84,8 @@ class _AppShellState extends State<AppShell>
         ),
       );
     }
-    if (mounted) progress.claimWelcome();
+    await loadAppConfig();
+    if (mounted) progress.claimWelcome(appConfig.welcomeBonus);
   }
 
   @override

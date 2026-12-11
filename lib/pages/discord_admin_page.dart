@@ -7,6 +7,9 @@ import '../data/lang.dart';
 import '../data/templates.dart';
 import '../state/community.dart';
 import '../state/progress.dart';
+import '../state/raffle.dart';
+import 'app_settings_page.dart';
+import 'raffle_page.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
 import 'admin_hub_page.dart';
@@ -127,6 +130,29 @@ class DiscordAdminPage extends StatelessWidget {
           () => _open(context, const DevPortalPage()),
         ),
         if (user != null) ...[
+          _group(tr(context, 'ตั้งค่าแอป', 'App settings')),
+          _item(
+            context,
+            Icons.settings_rounded,
+            'ตั้งค่าแอพ',
+            'ประกาศ ลิงก์ อีเมล ค่า Dev เหรียญต้อนรับ',
+            () => _open(context, const AppSettingsPage()),
+          ),
+          _item(
+            context,
+            Icons.casino_rounded,
+            'กิจกรรมวงล้อ',
+            'เปิดรอบ หมุน และสร้างโค้ดรางวัล',
+            () => _open(
+              context,
+              RafflePage(
+                store: FirestoreRaffle(),
+                uid: user.uid,
+                name: user.displayName ?? 'ผู้ดูแล',
+                admin: true,
+              ),
+            ),
+          ),
           _group(tr(context, 'ผู้ใช้และแอป', 'Users and app')),
           AdminReviews(
             store: FirestoreCommunity(),

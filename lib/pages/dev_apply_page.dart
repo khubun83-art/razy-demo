@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../state/app_config.dart';
 import '../state/community.dart';
 import '../state/progress.dart';
 import '../state/raffle.dart' show validGiftLink;
@@ -218,8 +219,8 @@ class _DevApplyPageState extends State<DevApplyPage> {
     return [
       if (status == 'rejected')
         const Text('ใบสมัครก่อนหน้าไม่ผ่าน สมัครใหม่ได้'),
-      const Text(
-        'ค่าสมัคร $devPrice ครั้งเดียว ใช้ได้ตลอด อนุมัติภายใน 3 วันทำการ',
+      Text(
+        'ค่าสมัคร ${appConfig.devPrice} ครั้งเดียว ใช้ได้ตลอด อนุมัติภายใน 3 วันทำการ',
       ),
       const SizedBox(height: 12),
       _field('dev-name', 'ชื่อ', (v) => _name = v, 60),
@@ -253,7 +254,7 @@ class _DevApplyPageState extends State<DevApplyPage> {
       _field(
         'dev-proof-$_method',
         _method == 'angpao'
-            ? 'ลิงก์อั่งเปา $devPrice'
+            ? 'ลิงก์อั่งเปา ${appConfig.devPrice}'
             : 'โอนเมื่อไร จากชื่อบัญชีอะไร',
         (v) => _proof = v,
         200,

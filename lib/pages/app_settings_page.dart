@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+
+import '../state/app_config.dart';
+import '../state/community.dart';
+import '../state/raffle.dart';
+import '../widgets/primary_button.dart';
+
+/// The admin's settings for the whole app, saved in the database.
+class AppSettingsPage extends StatefulWidget {
+  const AppSettingsPage({super.key});
+
+  @override
+  State<AppSettingsPage> createState() => _AppSettingsPageState();
+}
+
+class _AppSettingsPageState extends State<AppSettingsPage> {
+  late final _values = <String, String>{
+    for (final e in appConfig.toMap().entries) e.key: '${e.value}',
+  };
+  String _news = '';
+  String _payment = '';
+  bool _loading = true;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await loadAppConfig();
+    try {
+      _news = await FirestoreRaffle().news();
+      _payment = await FirestoreCommunity().payment();
+    } catch (_) {
+      // Saving will report the problem.
+    }
+    if (!mounted) return;
+    setState(() {
+      for (final e in appConfig.toMap().entries) {
+        _values[e.key] = '${e.value}';
+      }
+      _loading = false;
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    var text = 'บันทึกแล้ว';
+    try {
+      await saveAppConfig(
+        AppConfig.fromMap({
+          ..._values,
+          'welcomeBonus': int.tryParse(_values['welcomeBonus']!.trim()),
+        }),
+      );
+      await FirestoreRaffle().setNews(_news.trim());
+      await FirestoreCommunity().setPayment(_payment.trim());
+    } catch (_) {
+      text = 'บันทึกไม่สำเร็จ ตรวจว่ากด Publish กฎ Firestore แล้ว';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(text)));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Widget _field(String label, String value, ValueChanged<String> onChanged) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: TextFormField(
+          initialValue: value,
+          onChanged: onChanged,
+          decoration: InputDecoration(labelText: label),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('ตั้งค่าแอพ')),
+    body: SafeArea(
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _field('ประกาศบนหน้าแรก', _news, (v) => _news = v),
+                for (final (key, label) in const [
+                  ('email', 'อีเมลติดต่อ'),
+                  ('communityTh', 'ลิงก์ Discord ไทย'),
+                  ('communityEn', 'ลิงก์ Discord อังกฤษ'),
+                  ('download', 'ลิงก์โหลดแอพ (QR)'),
+                  ('devPrice', 'ค่าสมัคร Dev'),
+                  ('welcomeBonus', 'เหรียญต้อนรับบัญชีใหม่'),
+                ])
+                  _field(label, _values[key]!, (v) => _values[key] = v),
+                _field(
+                  'ช่องทางรับเงิน (พร้อมเพย์/บัญชี)',
+                  _payment,
+                  (v) => _payment = v,
+                ),
+                PrimaryButton(label: 'บันทึก', onPressed: _busy ? null : _save),
+              ],
+            ),
+    ),
+  );
+}

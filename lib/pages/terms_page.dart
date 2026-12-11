@@ -38,13 +38,19 @@ class _TermsPageState extends State<TermsPage> {
     'ผู้ดูแลแก้หรือเอาเทมเพลตออกได้',
   ];
 
+  static const _developerEn = [
+    'The fee is paid once and refunded if the application is rejected.',
+    'Code and templates must be yours, or you must have the right to use them.',
+    'Code that collects or sends tokens or user data ends your access.',
+    'The admin may edit or remove templates.',
+  ];
+
   @override
   Widget build(BuildContext context) {
+    final english = tr(context, 'th', 'en') == 'en';
     final points = widget.developer
-        ? _developer
-        : tr(context, 'th', 'en') == 'th'
-        ? _th
-        : _en;
+        ? (english ? _developerEn : _developer)
+        : (english ? _en : _th);
     final accept = widget.onAccept;
     return PopScope(
       canPop: accept == null,

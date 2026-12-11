@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
 import '../data/discord_docs.dart';
+import '../data/en_titles.dart';
+import '../data/lang.dart';
 import '../pages/docs_page.dart';
 import '../pages/guide_page.dart';
 import '../pages/lesson_page.dart';
@@ -55,8 +57,12 @@ class _LessonPathState extends State<LessonPath> {
         _Stop(
           key: const ValueKey('chapter-0'),
           icon: Icons.auto_stories_rounded,
-          title: 'บท 0: รู้จัก discord.py',
-          subtitle: 'อ่านทีละขั้น',
+          title: tr(
+            context,
+            'บท 0: รู้จัก discord.py',
+            'Chapter 0: meet discord.py',
+          ),
+          subtitle: tr(context, 'อ่านทีละขั้น', 'Read step by step'),
           done: readAll,
           unlocked: true,
           current: false,
@@ -77,12 +83,16 @@ class _LessonPathState extends State<LessonPath> {
         _Stop(
           key: ValueKey('lesson-${lesson.id}'),
           icon: Icons.menu_book_rounded,
-          title: lesson.title,
-          subtitle: 'อ่านก่อน',
+          title: trTitle(context, lesson.title),
+          subtitle: tr(context, 'อ่านก่อน', 'Read first'),
           done: done || progress.hasRead(lesson.id),
           unlocked: unlocked,
           current: i == next && !read,
-          locked: 'เรียนบทก่อนหน้าให้จบเพื่อปลดล็อก',
+          locked: tr(
+            context,
+            'เรียนบทก่อนหน้าให้จบเพื่อปลดล็อก',
+            'Finish the lesson before to unlock',
+          ),
           page: () => GuidePage(course: course, lesson: lesson),
         ),
       );
@@ -90,12 +100,17 @@ class _LessonPathState extends State<LessonPath> {
         _Stop(
           key: ValueKey('practice-${lesson.id}'),
           icon: lesson.icon,
-          title: 'ฝึก: ${lesson.subtitle}',
-          subtitle: 'ทำแบบฝึก',
+          title:
+              '${tr(context, 'ฝึก', 'Practise')}: ${trTitle(context, lesson.subtitle)}',
+          subtitle: tr(context, 'ทำแบบฝึก', 'Practise'),
           done: done,
           unlocked: unlocked && read,
           current: i == next && read,
-          locked: 'อ่านเอกสารของบทนี้ก่อน',
+          locked: tr(
+            context,
+            'อ่านเอกสารของบทนี้ก่อน',
+            'Read this lesson first',
+          ),
           page: () => LessonPage(course: course, lesson: lesson),
         ),
       );
@@ -122,7 +137,7 @@ class _LessonPathState extends State<LessonPath> {
                   backgroundColor: context.colors.surface,
                 ),
                 icon: const Icon(Icons.my_location_rounded, size: 18),
-                label: const Text('ไปที่บทของฉัน'),
+                label: Text(tr(context, 'ไปที่บทของฉัน', 'Go to my lesson')),
               ),
             for (var i = 0; i < stops.length; i++) ...[
               if (i >= intro && (i - intro) % _perUnit == 0)
@@ -152,7 +167,7 @@ class _LessonPathState extends State<LessonPath> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: cardDecoration(context),
               child: Text(
-                'ยอดเขา ${course.name}',
+                tr(context, 'ยอดเขา ${course.name}', '${course.name} summit'),
                 style: TextStyle(color: context.colors.muted),
               ),
             ),
@@ -197,7 +212,7 @@ class _UnitSign extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'หน่วยที่ $number',
+                  tr(context, 'หน่วยที่ $number', 'Unit $number'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),

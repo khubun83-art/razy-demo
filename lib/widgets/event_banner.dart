@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../data/lang.dart';
 import '../pages/raffle_page.dart';
 import '../state/progress.dart';
 import '../state/raffle.dart';
@@ -27,6 +28,9 @@ class _EventBannerState extends State<EventBanner>
     duration: const Duration(seconds: 12),
   );
   String _text = '';
+
+  /// The open event's name, when there is no written announcement.
+  String _event = '';
   RaffleStore? _store;
 
   @override
@@ -50,12 +54,12 @@ class _EventBannerState extends State<EventBanner>
     try {
       final raffle = await store.current();
       if (text.isEmpty && raffle != null && !raffle.drawn) {
-        text = 'มีกิจกรรม: ${raffle.title} — กดเพื่อเล่น';
+        _event = raffle.title;
       }
     } catch (_) {
       // Offline.
     }
-    if (!mounted || text.isEmpty) return;
+    if (!mounted || (text.isEmpty && _event.isEmpty)) return;
     setState(() => _text = text);
     if (!MediaQuery.disableAnimationsOf(context)) _move.repeat();
   }
@@ -87,7 +91,14 @@ class _EventBannerState extends State<EventBanner>
   Widget build(BuildContext context) {
     // Rebuilds when the learner's account changes.
     ProgressScope.of(context);
-    if (_text.isEmpty) return const SizedBox.shrink();
+    if (_text.isEmpty && _event.isEmpty) return const SizedBox.shrink();
+    final shown = _text.isNotEmpty
+        ? _text
+        : tr(
+            context,
+            'มีกิจกรรม: $_event — กดเพื่อเล่น',
+            'Event: $_event. Tap to play',
+          );
     return GestureDetector(
       onTap: _openEvent,
       child: Container(
@@ -107,7 +118,7 @@ class _EventBannerState extends State<EventBanner>
               child: SizedBox(
                 width: box.maxWidth,
                 child: Text(
-                  _text,
+                  shown,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,

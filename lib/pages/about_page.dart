@@ -4,11 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/lang.dart';
-
-const downloadUrl = 'https://github.com/khubun83-art/razy-demo/releases/latest';
-const contactEmail = 'aichao.cn.co@gmail.com';
-const communityTh = 'https://discord.gg/aBrfF5Grt';
-const communityEn = 'https://discord.gg/YUJ2YAFE4';
+import '../state/app_config.dart';
 
 /// A QR code to get the app, and how to reach us.
 class AboutPage extends StatelessWidget {
@@ -49,7 +45,7 @@ class AboutPage extends StatelessWidget {
           Center(
             // White behind it, so it scans in the dark theme too.
             child: QrImageView(
-              data: downloadUrl,
+              data: appConfig.download,
               size: 220,
               backgroundColor: Colors.white,
             ),
@@ -57,18 +53,19 @@ class AboutPage extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.download_rounded),
             title: Text(tr(context, 'ลิงก์ดาวน์โหลด', 'Download link')),
-            subtitle: const Text(downloadUrl),
-            onTap: () => _open(context, downloadUrl, downloadUrl),
+            subtitle: Text(appConfig.download),
+            onTap: () => _open(context, appConfig.download, appConfig.download),
           ),
           ListTile(
             leading: const Icon(Icons.mail_rounded),
             title: const Text('Email'),
-            subtitle: const Text(contactEmail),
-            onTap: () => _open(context, 'mailto:$contactEmail', contactEmail),
+            subtitle: Text(appConfig.email),
+            onTap: () =>
+                _open(context, 'mailto:${appConfig.email}', appConfig.email),
           ),
-          for (final (label, url) in const [
-            ('RazySupport (ไทย)', communityTh),
-            ('RazySupport (English)', communityEn),
+          for (final (label, url) in [
+            ('RazySupport (ไทย)', appConfig.communityTh),
+            ('RazySupport (English)', appConfig.communityEn),
           ])
             ListTile(
               leading: const Icon(Icons.forum_rounded),
