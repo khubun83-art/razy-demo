@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +18,9 @@ import '../main.dart';
 import '../state/leaderboard.dart';
 import '../state/progress.dart';
 import '../state/bot_token.dart';
+import '../state/token_vault.dart';
+import '../widgets/token_dialogs.dart';
+import 'dev_portal_page.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
 import '../state/stats.dart';
@@ -51,36 +56,23 @@ class _ProfilePageState extends State<ProfilePage> {
   User? get _user =>
       Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
 
+  @override
+  void initState() {
+    super.initState();
+    _checkVault();
+  }
+
+  bool _remembered = false;
+
+  Future<void> _checkVault() async {
+    final saved = await tokenVault.exists();
+    if (mounted && saved != _remembered) setState(() => _remembered = saved);
+  }
+
   Future<void> _editToken() async {
-    var text = botToken;
-    final value = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Token ของบอท'),
-        content: TextFormField(
-          key: const ValueKey('settings-token'),
-          initialValue: botToken,
-          onChanged: (v) => text = v,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(
-            helperText: 'ไม่ถูกบันทึก ห้ามส่งให้ใคร',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(''),
-            child: const Text('ลบ'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(text),
-            child: const Text('ใช้ Token นี้'),
-          ),
-        ],
-      ),
-    );
-    if (value != null && mounted) setState(() => botToken = value.trim());
+    await editToken(context);
+    await _checkVault();
+    if (mounted) setState(() {});
   }
 
   Future<void> _signOut() async {
@@ -89,6 +81,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (Firebase.apps.isNotEmpty) await FirebaseAuth.instance.signOut();
     progress.signOut();
     botToken = '';
+    unawaited(tokenVault.delete());
     navigator.pushAndRemoveUntil(
       // Firebase start-up has long finished by the time anyone signs out.
       SmoothPageRoute(WelcomePage(firebaseReady: Future<void>.value())),
@@ -426,10 +419,21 @@ class _ProfilePageState extends State<ProfilePage> {
             leading: const Icon(Icons.key_rounded),
             title: const Text('Token ของบอท'),
             subtitle: Text(
-              botToken.isEmpty ? 'ยังไม่ได้ใส่' : 'ใส่แล้ว (ปิดแอปแล้วหาย)',
+              botToken.isNotEmpty
+                  ? 'ใส่แล้ว (ปิดแอปแล้วหาย)'
+                  : _remembered
+                  ? 'จำไว้แล้ว ต้องใช้รหัสผ่าน'
+                  : 'ยังไม่ได้ใส่',
             ),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _editToken,
+          ),
+          _setting(
+            Icons.smart_toy_rounded,
+            'วิธีสร้างบอทและเอา Token',
+            () =>
+                Navigator.of(context)
+                    .push(SmoothPageRoute(const DevPortalPage())),
           ),
           if (user != null)
             _setting(

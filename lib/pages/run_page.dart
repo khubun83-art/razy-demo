@@ -6,6 +6,10 @@ import 'package:flutter/services.dart';
 import '../data/error_help.dart';
 import '../data/slash_snippets.dart';
 import '../state/bot_token.dart';
+import '../state/token_vault.dart';
+import '../widgets/smooth_page_route.dart';
+import '../widgets/token_dialogs.dart';
+import 'dev_portal_page.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 
@@ -149,15 +153,29 @@ class _RunPageState extends State<RunPage> {
 
   Future<void> _run() async {
     FocusScope.of(context).unfocus();
-    if (botToken.trim().isEmpty && _code.text.contains('DISCORD_TOKEN')) {
-      setState(() => _output = 'ใส่ Token ของบอทในช่องด้านบนก่อนรัน');
-      return;
+    var token = botToken.trim();
+    if (token.isEmpty && _code.text.contains('DISCORD_TOKEN')) {
+      if (!await tokenVault.exists()) {
+        if (mounted) {
+          setState(() => _output = 'ใส่ Token ของบอทในช่องด้านบนก่อนรัน');
+        }
+        return;
+      }
+      if (!mounted) return;
+      // Asked every time: the token is never kept unlocked.
+      final password = await askTokenPassword(context);
+      if (password == null || !mounted) return;
+      setState(() => _output = 'กำลังปลดล็อก...');
+      final saved = await tokenVault.read(password);
+      if (!mounted) return;
+      if (saved == null) {
+        setState(() => _output = 'รหัสผ่านไม่ถูกต้อง');
+        return;
+      }
+      token = saved;
     }
     setState(() => _output = 'กำลังรัน...');
-    await _call(
-      'run',
-      arguments: {'code': _code.text, 'token': botToken.trim()},
-    );
+    await _call('run', arguments: {'code': _code.text, 'token': token});
   }
 
   /// Swaps the typed `/word` for [snippet]. Code has to sit above `bot.run`
@@ -267,9 +285,26 @@ class _RunPageState extends State<RunPage> {
         enableSuggestions: false,
         decoration: const InputDecoration(
           labelText: 'Token ของบอท',
-          helperText: 'ไม่ถูกบันทึก ปิดแอปแล้วหาย',
+          helperText: 'เว้นว่างไว้ถ้าให้แอปจำแล้ว (จะถามรหัสผ่าน)',
           prefixIcon: Icon(Icons.key_rounded),
         ),
+      ),
+      Wrap(
+        spacing: 8,
+        children: [
+          TextButton.icon(
+            onPressed: () => editToken(context),
+            icon: const Icon(Icons.lock_rounded),
+            label: const Text('ให้จำ Token'),
+          ),
+          TextButton.icon(
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(SmoothPageRoute(const DevPortalPage())),
+            icon: const Icon(Icons.help_rounded),
+            label: const Text('หา Token ยังไง'),
+          ),
+        ],
       ),
       const SizedBox(height: 10),
       const Text('แทรกโค้ด (หรือพิมพ์ / ที่ต้นบรรทัด)'),
