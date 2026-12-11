@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
 import '../data/challenges.dart';
+import '../data/templates.dart';
 import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
@@ -36,7 +37,12 @@ class _CreatePageState extends State<CreatePage> {
     final chosen = await Navigator.of(context).push<List<TriggerBlock>>(
       MaterialPageRoute(builder: (_) => const TemplatesPage()),
     );
-    if (chosen == null || !mounted) return;
+    if (chosen != null) await _use(chosen);
+  }
+
+  /// Puts [chosen] in the builder, asking before dropping what is there.
+  Future<void> _use(List<TriggerBlock> chosen) async {
+    if (!mounted) return;
     if (_blocks.isNotEmpty) {
       final replace = await showDialog<bool>(
         context: context,
@@ -101,6 +107,20 @@ class _CreatePageState extends State<CreatePage> {
         text: 'เขียน discord.py แล้วรันบอทในมือถือ',
         onTap: () => _open(const RunPage()),
       ),
+      ..._saved(),
+      const SizedBox(height: 24),
+      const Text('เทมเพลต', style: TextStyle(fontSize: 17)),
+      for (final template in botTemplates.where((t) => !t.adminOnly))
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(template.icon, color: AppColors.accent),
+          title: Text(template.title),
+          subtitle: Text(template.text),
+          onTap: () async {
+            final chosen = await fillTemplate(context, template);
+            if (chosen != null) await _use(chosen);
+          },
+        ),
       const SizedBox(height: 28),
       // A friendly note under the choices instead of an empty screen.
       Row(
@@ -122,6 +142,27 @@ class _CreatePageState extends State<CreatePage> {
       ),
     ],
   );
+
+  /// The learner's saved bots, newest last.
+  List<Widget> _saved() {
+    final progress = ProgressScope.of(context);
+    return [
+      const SizedBox(height: 24),
+      const Text('สิ่งที่สร้างไว้', style: TextStyle(fontSize: 17)),
+      if (progress.projectNames.isEmpty)
+        Text(
+          'ยังไม่มี กดรูปแผ่นดิสก์ในหน้าต่อบล็อกเพื่อบันทึก',
+          style: TextStyle(color: context.colors.muted, fontSize: 13),
+        ),
+      for (final name in progress.projectNames)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.folder_rounded),
+          title: Text(name),
+          onTap: () => _use(progress.loadProject(name) ?? []),
+        ),
+    ];
+  }
 
   Widget _choice({
     required IconData icon,

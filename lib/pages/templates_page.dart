@@ -64,16 +64,22 @@ class TemplatesPage extends StatelessWidget {
 
   Future<void> _fill(BuildContext context, BotTemplate template) async {
     final navigator = Navigator.of(context);
-    final blocks = await showModalBottomSheet<List<TriggerBlock>>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => _TemplateSheet(template: template),
-    );
+    final blocks = await fillTemplate(context, template);
     if (blocks != null) navigator.pop(blocks);
   }
 }
+
+/// The sheet where a template is filled in. Null when closed.
+Future<List<TriggerBlock>?> fillTemplate(
+  BuildContext context,
+  BotTemplate template,
+) => showModalBottomSheet<List<TriggerBlock>>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (_) => _TemplateSheet(template: template),
+);
 
 class _TemplateSheet extends StatefulWidget {
   const _TemplateSheet({required this.template});
