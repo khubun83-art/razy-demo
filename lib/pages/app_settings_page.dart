@@ -52,6 +52,17 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     var text = 'บันทึกแล้ว';
+    final bad = [
+      for (final k in const ['communityTh', 'communityEn', 'download'])
+        if (!_values[k]!.trim().startsWith('https://')) k,
+    ];
+    if (bad.isNotEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('ลิงก์ต้องขึ้นต้นด้วย https://')),
+      );
+      setState(() => _busy = false);
+      return;
+    }
     try {
       await saveAppConfig(
         AppConfig.fromMap({
@@ -61,8 +72,9 @@ class _AppSettingsPageState extends State<AppSettingsPage> {
       );
       await FirestoreRaffle().setNews(_news.trim());
       await FirestoreCommunity().setPayment(_payment.trim());
-    } catch (_) {
-      text = 'บันทึกไม่สำเร็จ ตรวจว่ากด Publish กฎ Firestore แล้ว';
+    } catch (e) {
+      text = 'บันทึกไม่สำเร็จ: ${e.toString().split('\n').first} '
+          '(ตรวจว่า Publish กฎ Firestore ล่าสุดแล้ว และบัญชีเป็นแอดมิน)';
     }
     messenger.showSnackBar(SnackBar(content: Text(text)));
     if (mounted) setState(() => _busy = false);
