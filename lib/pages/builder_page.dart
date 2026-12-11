@@ -37,6 +37,7 @@ const _actionColors = {
   ActionType.thread: Color(0xFF57534E),
   ActionType.timeout: Color(0xFF7F1D1D),
   ActionType.image: Color(0xFF7F1D1D),
+  ActionType.serverSetup: Color(0xFF7F1D1D),
   ActionType.rolePanel: Color(0xFF7F1D1D),
   ActionType.forward: Color(0xFF7F1D1D),
   ActionType.ask: Color(0xFF7F1D1D),

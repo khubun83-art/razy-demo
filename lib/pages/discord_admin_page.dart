@@ -8,6 +8,7 @@ import '../widgets/smooth_page_route.dart';
 import 'blocks_page.dart';
 import 'combine_page.dart';
 import 'dev_portal_page.dart';
+import 'server_setup_page.dart';
 import 'token_page.dart';
 
 /// The admin's tab: looking after a Discord server, and nothing else.
@@ -58,6 +59,13 @@ class DiscordAdminPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        _item(
+          context,
+          Icons.build_rounded,
+          'ตั้งเซิร์ฟเวอร์ (/setup)',
+          'ห้องคำสั่ง ห้องรับยศ /clear /ticket',
+          () => _open(context, const ServerSetupPage()),
+        ),
         _item(
           context,
           Icons.dashboard_customize_rounded,

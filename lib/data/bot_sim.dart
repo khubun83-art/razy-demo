@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'blocks.dart';
+import 'server_setup.dart';
 
 /// What the pretend bot did, in order.
 enum SimKind { message, direct, action, image }
@@ -104,6 +105,10 @@ class BotSim {
         case ActionType.rolePanel:
           did('📝 เลือก person/dev แล้วกรอกชื่อ (dev ต้องมี key)');
           did('สร้างเธรดส่วนตัวและให้ยศ');
+        case ActionType.serverSetup:
+          for (final line in ServerSetup.decode(value).help) {
+            did(line);
+          }
         case ActionType.image:
           out.add(SimEvent(SimKind.image, value.trim()));
         case ActionType.reply:

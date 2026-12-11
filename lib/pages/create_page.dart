@@ -10,6 +10,7 @@ import 'blocks_page.dart';
 import 'challenges_page.dart';
 import 'combine_page.dart';
 import 'run_page.dart';
+import 'server_setup_page.dart';
 import 'templates_page.dart';
 
 /// The "make a bot" tab: choose blocks or code, each on its own page.
@@ -82,6 +83,14 @@ class _CreatePageState extends State<CreatePage> {
         title: 'ต่อบล็อก',
         text: 'ลากบล็อกมาต่อกัน ไม่ต้องพิมพ์โค้ด',
         onTap: () => _open(BlocksPage(blocks: _blocks)),
+      ),
+      const SizedBox(height: 12),
+      _choice(
+        icon: Icons.build_rounded,
+        color: const Color(0xFF7C2D12),
+        title: 'ตั้งเซิร์ฟเวอร์ (/setup)',
+        text: 'เปิดสวิตช์ รันบอท แล้วให้บอทสร้างห้องและยศ',
+        onTap: () => _open(const ServerSetupPage()),
       ),
       const SizedBox(height: 12),
       _choice(

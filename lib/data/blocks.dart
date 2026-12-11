@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import 'server_setup.dart';
+
 /// The app's mascot, as a link a bot anywhere can send.
 const mascotUrl =
     'https://raw.githubusercontent.com/khubun83-art/razy-demo/main/image/Friendly%20blue-purple%20robot%20on%20transparency.png';
@@ -122,7 +124,8 @@ enum ActionType {
     'ยศทั่วไป,ยศ dev',
     'สมาชิก,dev',
     Icons.how_to_reg_rounded,
-  );
+  ),
+  serverSetup('ตั้งเซิร์ฟเวอร์ /setup', null, '', Icons.build_rounded);
 
   const ActionType(this.label, this.field, this.initial, this.icon);
 
@@ -320,8 +323,11 @@ class TriggerBlock {
       // Only a slash command can open a form.
       if (isSlash
           ? !_needsMessage.contains(a) &&
-                (a != ActionType.rolePanel || type == TriggerType.command)
-          : a != ActionType.ask && a != ActionType.rolePanel)
+                ((a != ActionType.rolePanel && a != ActionType.serverSetup) ||
+                    type == TriggerType.command)
+          : a != ActionType.ask &&
+                a != ActionType.rolePanel &&
+                a != ActionType.serverSetup)
         a,
   ];
 
@@ -465,6 +471,16 @@ List<String> _jsPanel(String name, ActionBlock a) {
     '    return;',
     '  }',
   ];
+}
+
+/// The `/setup` options, when some block asks for it.
+ServerSetup? setupOf(Iterable<TriggerBlock> blocks) {
+  for (final b in blocks) {
+    for (final a in b.actions) {
+      if (a.type == ActionType.serverSetup) return ServerSetup.decode(a.value);
+    }
+  }
+  return null;
 }
 
 String _roomName(String text) => text.trim().replaceFirst(RegExp('^#'), '');
@@ -629,6 +645,7 @@ List<String> _pySlash(
     ActionType.thread ||
     ActionType.ask ||
     ActionType.rolePanel ||
+    ActionType.serverSetup ||
     ActionType.status => const [],
   };
 }
@@ -701,6 +718,7 @@ List<String> _jsSlash(
     ActionType.thread ||
     ActionType.ask ||
     ActionType.rolePanel ||
+    ActionType.serverSetup ||
     ActionType.status => const [],
   };
 }
@@ -708,7 +726,13 @@ List<String> _jsSlash(
 String generatePython(List<TriggerBlock> blocks) {
   final used = _usable(blocks).toList();
   final messages = used.where((b) => b.type.isMessage && !b.isSlash).toList();
+  final setup = setupOf(used);
   final slashes = _slashGroups(used);
+  // /setup brings its own versions of these commands.
+  if (setup != null) {
+    slashes.removeWhere((name, _) => ServerSetup.commands.contains(name));
+  }
+  final hasTree = slashes.isNotEmpty || setup != null;
   final joins = used.where((b) => b.type == TriggerType.join).toList();
   final readies = used.where((b) => b.type == TriggerType.ready).toList();
   final leaves = used.where((b) => b.type == TriggerType.leave).toList();
@@ -731,7 +755,9 @@ String generatePython(List<TriggerBlock> blocks) {
       ...switch (a.type) {
         _ when channel == 'interaction' => _pySlash(a, body),
         ActionType.image => post(channel, _pyImage(a.value)),
-        ActionType.ask || ActionType.rolePanel => const [],
+        ActionType.ask ||
+        ActionType.rolePanel ||
+        ActionType.serverSetup => const [],
         ActionType.forward => [
           'if message.guild:',
           '    target = discord.utils.get(message.guild.text_channels, name=${_quote(_roomName(a.value))})',
@@ -886,7 +912,7 @@ String generatePython(List<TriggerBlock> blocks) {
     if (messages.isNotEmpty) 'intents.message_content = True',
     if (joins.isNotEmpty || leaves.isNotEmpty) 'intents.members = True',
     'client = discord.Client(intents=intents)',
-    if (slashes.isNotEmpty) ...[
+    if (hasTree) ...[
       'tree = discord.app_commands.CommandTree(client)',
       '',
       '',
@@ -898,14 +924,16 @@ String generatePython(List<TriggerBlock> blocks) {
       '        await interaction.response.send_message(content, **kwargs)',
     ],
   ];
-  if (readies.isNotEmpty || slashes.isNotEmpty) {
+  if (setup != null) out.addAll(setup.python());
+  if (readies.isNotEmpty || hasTree) {
     out.addAll([
       '',
       '',
       '@client.event',
       'async def on_ready():',
       ...indent([
-        if (slashes.isNotEmpty) ...[
+        ...?setup?.onReady,
+        if (hasTree) ...[
           'for guild in client.guilds:',
           '    tree.copy_global_to(guild=guild)',
           '    await tree.sync(guild=guild)',
@@ -1055,7 +1083,9 @@ String generateJavaScript(List<TriggerBlock> blocks) {
       ...switch (a.type) {
         _ when channel == 'interaction' => _jsSlash(a, body),
         ActionType.image => ['await $channel.send(${_jsImage(a.value)});'],
-        ActionType.ask || ActionType.rolePanel => const [],
+        ActionType.ask ||
+        ActionType.rolePanel ||
+        ActionType.serverSetup => const [],
         ActionType.forward => [
           '{ const target = message.guild?.channels.cache.find((c) => c.name === ${_quote(_roomName(a.value))}); '
               'if (target) await target.send({ content: message.author.toString() + ": " + message.content, allowedMentions: { parse: [] } }); }',
@@ -1154,6 +1184,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
   ].map((name) => 'GatewayIntentBits.$name').join(', ');
 
   final out = <String>[
+    if (setupOf(used) != null) '// /setup มีเฉพาะโค้ด Python',
     if (slashes.values.any((s) => _panel(s) != null))
       'const { createHash } = require("node:crypto");',
     'const { Client, Events, GatewayIntentBits${used.any((b) => _all(b.actions).any((a) => a.type == ActionType.embed || a.type == ActionType.image)) ? ', EmbedBuilder' : ''} } = require("discord.js");',

@@ -107,6 +107,34 @@ class _RunPageState extends State<RunPage> {
     super.initState();
     // A bot started earlier keeps running while other pages are open.
     _call('state', quiet: true);
+    _loadSaved();
+  }
+
+  List<String> _saved = const [];
+
+  /// Counts up so the token box shows a newly unlocked token.
+  int _filled = 0;
+
+  Future<void> _loadSaved() async {
+    final names = await tokenVault.names();
+    if (mounted) setState(() => _saved = names);
+  }
+
+  /// Unlocks a saved token into the box, until the app closes.
+  Future<void> _fill(String name) async {
+    final password = await unlockTokens(context);
+    if (password == null || !mounted) return;
+    final token = await tokenVault.read(name, password);
+    if (!mounted) return;
+    setState(() {
+      if (token == null) {
+        _output = 'รหัสผ่านไม่ถูกต้อง';
+      } else {
+        botToken = token;
+        _filled++;
+        _output = 'ใส่ Token "$name" แล้ว กดรันบอทได้';
+      }
+    });
   }
 
   @override
@@ -280,8 +308,23 @@ class _RunPageState extends State<RunPage> {
   Widget _page() => ListView(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
     children: [
+      if (_saved.isNotEmpty) ...[
+        const Text('Token ที่บันทึกไว้ (แตะเพื่อใส่)'),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final name in _saved)
+              ActionChip(
+                avatar: const Icon(Icons.key_rounded, size: 18),
+                label: Text(name),
+                onPressed: () => _fill(name),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+      ],
       TextFormField(
-        key: const ValueKey('bot-token'),
+        key: ValueKey(_filled == 0 ? 'bot-token' : 'bot-token-$_filled'),
         initialValue: botToken,
         onChanged: (value) => botToken = value,
         obscureText: true,
@@ -297,8 +340,12 @@ class _RunPageState extends State<RunPage> {
         spacing: 8,
         children: [
           TextButton.icon(
-            onPressed: () =>
-                Navigator.of(context).push(SmoothPageRoute(const TokenPage())),
+            onPressed: () async {
+              await Navigator.of(context)
+                  .push(SmoothPageRoute(const TokenPage()));
+              await _loadSaved();
+              if (mounted) setState(() => _filled++);
+            },
             icon: const Icon(Icons.lock_rounded),
             label: const Text('Token ที่บันทึกไว้'),
           ),
