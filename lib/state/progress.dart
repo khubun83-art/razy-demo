@@ -774,78 +774,93 @@ class LearnerProgress extends ChangeNotifier {
     },
   };
 
+  /// A saved value of the wrong type counts as missing, so one damaged field
+  /// never stops the whole account from loading.
+  static T? _as<T>(Object? value) => value is T ? value : null;
+
   void _applyJson(Map<String, dynamic> data) {
     _spinRounds
       ..clear()
       ..addAll(
-        (data['spinRounds'] as List?)?.whereType<num>().map((n) => n.toInt()) ??
+        _as<List>(data['spinRounds'])?.whereType<num>().map((n) => n.toInt()) ??
             const [],
       );
-    _xp = (data['xp'] as num?)?.toInt() ?? 0;
+    _xp = _as<num>(data['xp'])?.toInt() ?? 0;
     // Older saves had no coins: start them with as many as their XP.
-    _coins = (data['coins'] as num?)?.toInt() ?? _xp;
+    _coins = _as<num>(data['coins'])?.toInt() ?? _xp;
     _owned
       ..clear()
-      ..addAll((data['owned'] as List?)?.whereType<String>() ?? const []);
+      ..addAll(_as<List>(data['owned'])?.whereType<String>() ?? const []);
     _equipped
       ..clear()
       ..addAll({
-        for (final e in ((data['equipped'] as Map?) ?? const {}).entries)
+        for (final e in (_as<Map>(data['equipped']) ?? const {}).entries)
           if (e.key is String && e.value is String)
             e.key as String: e.value as String,
       });
-    _night = data['night'] as bool? ?? false;
-    _morning = data['morning'] as bool? ?? false;
-    _hearts = ((data['hearts'] as num?)?.toInt() ?? maxHearts).clamp(
+    _night = _as<bool>(data['night']) ?? false;
+    _morning = _as<bool>(data['morning']) ?? false;
+    _hearts = (_as<num>(data['hearts'])?.toInt() ?? maxHearts).clamp(
       0,
       maxHearts,
     );
-    _heartsAt = DateTime.tryParse(data['heartsAt'] as String? ?? '');
+    _heartsAt = DateTime.tryParse(_as<String>(data['heartsAt']) ?? '');
     // Saves from before hearts came back by time start counting now.
     if (_hearts < maxHearts) _heartsAt ??= _clock();
-    _spentXp = (data['spentXp'] as num?)?.toInt() ?? 0;
-    _streak = (data['streak'] as num?)?.toInt() ?? 0;
-    _perfectLessons = (data['perfectLessons'] as num?)?.toInt() ?? 0;
-    final day = data['lastStudyDay'] as String?;
+    _spentXp = _as<num>(data['spentXp'])?.toInt() ?? 0;
+    _streak = _as<num>(data['streak'])?.toInt() ?? 0;
+    _perfectLessons = _as<num>(data['perfectLessons'])?.toInt() ?? 0;
+    final day = _as<String>(data['lastStudyDay']);
     _lastStudyDay = day == null ? null : DateTime.tryParse(day);
-    _courseId = data['courseId'] as String? ?? courses.first.id;
-    _avatar = data['avatar'] as String?;
-    _soundOn = data['soundOn'] as bool? ?? true;
-    _vibrationOn = data['vibrationOn'] as bool? ?? true;
-    _reminderOn = data['reminderOn'] as bool? ?? false;
-    _reminderMinutes = ((data['reminderMinutes'] as num?)?.toInt() ?? 19 * 60)
+    _courseId = _as<String>(data['courseId']) ?? courses.first.id;
+    _avatar = _as<String>(data['avatar']);
+    _soundOn = _as<bool>(data['soundOn']) ?? true;
+    _vibrationOn = _as<bool>(data['vibrationOn']) ?? true;
+    _reminderOn = _as<bool>(data['reminderOn']) ?? false;
+    _reminderMinutes = (_as<num>(data['reminderMinutes'])?.toInt() ?? 19 * 60)
         .clamp(0, 1439);
     _dailyGoal = goalChoices.contains(data['dailyGoal'])
         ? data['dailyGoal'] as int
         : 20;
-    _xpTodayRaw = (data['xpToday'] as num?)?.toInt() ?? 0;
-    _xpDay = data['xpDay'] as String? ?? '';
-    _goalPaidDay = data['goalPaidDay'] as String? ?? '';
+    _xpTodayRaw = _as<num>(data['xpToday'])?.toInt() ?? 0;
+    _xpDay = _as<String>(data['xpDay']) ?? '';
+    _goalPaidDay = _as<String>(data['goalPaidDay']) ?? '';
     _paidStreaks
       ..clear()
       ..addAll([
-        for (final d in data['paidStreaks'] as List? ?? []) (d as num).toInt(),
+        for (final d in _as<List>(data['paidStreaks']) ?? [])
+          if (d is num) d.toInt(),
       ]);
-    _onboarded = data['onboarded'] as bool? ?? false;
+    _onboarded = _as<bool>(data['onboarded']) ?? false;
     _projects.clear();
     final projects = data['projects'];
     if (projects is Map) {
       for (final e in projects.entries) {
-        if (e.value is List) _projects[e.key as String] = e.value as List;
+        if (e.key is String && e.value is List) {
+          _projects[e.key as String] = e.value as List;
+        }
       }
     }
     _draft = data['draft'] is List ? data['draft'] as List : null;
     _challenges
       ..clear()
       ..addAll([
-        for (final id in data['challenges'] as List? ?? []) id as String,
+        for (final id in _as<List>(data['challenges']) ?? [])
+          if (id is String) id,
       ]);
-    _showInRanking = data['showInRanking'] as bool? ?? true;
+    _showInRanking = _as<bool>(data['showInRanking']) ?? true;
     final photo = data['photo'];
-    _photo = photo is String ? base64Decode(photo) : null;
+    _photo = null;
+    if (photo is String) {
+      try {
+        _photo = base64Decode(photo);
+      } on FormatException {
+        // A damaged picture is dropped.
+      }
+    }
     _themeMode =
         ThemeMode.values.asNameMap()[data['theme']] ?? ThemeMode.system;
-    _font = appFontById(data['font'] as String?).id;
+    _font = appFontById(_as<String>(data['font'])).id;
     // A save without it keeps what was picked on the first screen.
     final picked = _picked;
     if (picked != null) {
@@ -858,19 +873,26 @@ class LearnerProgress extends ChangeNotifier {
     _startAt.clear();
     _read
       ..clear()
-      ..addAll([for (final id in data['read'] as List? ?? []) id as String]);
+      ..addAll([
+        for (final id in _as<List>(data['read']) ?? [])
+          if (id is String) id,
+      ]);
     final startAt = data['startAt'];
     if (startAt is Map) {
       for (final entry in startAt.entries) {
-        _startAt[entry.key as String] = (entry.value as num).toInt();
+        final key = entry.key, value = entry.value;
+        if (key is String && value is num) _startAt[key] = value.toInt();
       }
     }
     _completed.clear();
     final completed = data['completed'];
     if (completed is Map) {
       for (final entry in completed.entries) {
-        _completed[entry.key as String] = {
-          for (final id in entry.value as List) id as String,
+        final key = entry.key, ids = entry.value;
+        if (key is! String || ids is! List) continue;
+        _completed[key] = {
+          for (final id in ids)
+            if (id is String) id,
         };
       }
     }

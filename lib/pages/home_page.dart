@@ -38,19 +38,39 @@ class HomePage extends StatelessWidget {
                 ),
               ),
             ),
-            _Stat(
-              Icons.local_fire_department_rounded,
-              AppColors.orange,
-              tr(context, '${progress.streak} วัน', '${progress.streak}d'),
+            // Shrinks rather than overflows on narrow screens or big text.
+            Flexible(
+              flex: 3,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  children: [
+                    _Stat(
+                      Icons.local_fire_department_rounded,
+                      AppColors.orange,
+                      tr(
+                        context,
+                        '${progress.streak} วัน',
+                        '${progress.streak}d',
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    _Stat(
+                      Icons.favorite_rounded,
+                      AppColors.pink,
+                      '${progress.hearts}/${LearnerProgress.maxHearts}',
+                    ),
+                    const SizedBox(width: 14),
+                    _Stat(
+                      Icons.bolt_rounded,
+                      AppColors.accent,
+                      '${progress.xp} XP',
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(width: 14),
-            _Stat(
-              Icons.favorite_rounded,
-              AppColors.pink,
-              '${progress.hearts}/${LearnerProgress.maxHearts}',
-            ),
-            const SizedBox(width: 14),
-            _Stat(Icons.bolt_rounded, AppColors.accent, '${progress.xp} XP'),
           ],
         ),
         const SizedBox(height: 12),
