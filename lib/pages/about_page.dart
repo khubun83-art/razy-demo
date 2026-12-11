@@ -7,7 +7,8 @@ import '../data/lang.dart';
 
 const downloadUrl = 'https://github.com/khubun83-art/razy-demo/releases/latest';
 const contactEmail = 'aichao.cn.co@gmail.com';
-const communityUrl = 'https://discord.gg/YUJ2YAFE4';
+const communityTh = 'https://discord.gg/aBrfF5Grt';
+const communityEn = 'https://discord.gg/YUJ2YAFE4';
 
 /// A QR code to get the app, and how to reach us.
 class AboutPage extends StatelessWidget {
@@ -65,12 +66,16 @@ class AboutPage extends StatelessWidget {
             subtitle: const Text(contactEmail),
             onTap: () => _open(context, 'mailto:$contactEmail', contactEmail),
           ),
-          ListTile(
-            leading: const Icon(Icons.forum_rounded),
-            title: const Text('Community (RazySupport)'),
-            subtitle: const Text(communityUrl),
-            onTap: () => _open(context, communityUrl, communityUrl),
-          ),
+          for (final (label, url) in const [
+            ('RazySupport (ไทย)', communityTh),
+            ('RazySupport (English)', communityEn),
+          ])
+            ListTile(
+              leading: const Icon(Icons.forum_rounded),
+              title: Text(label),
+              subtitle: Text(url),
+              onTap: () => _open(context, url, url),
+            ),
         ],
       ),
     ),
