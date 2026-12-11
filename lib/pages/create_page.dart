@@ -40,6 +40,44 @@ class _CreatePageState extends State<CreatePage> {
 
   void _open(Widget page) => Navigator.of(context).push(SmoothPageRoute(page));
 
+  /// The developer application's status; null before applying.
+  String? _rank;
+
+  bool get _signedIn =>
+      Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRank();
+  }
+
+  Future<void> _loadRank() async {
+    if (!_signedIn) return;
+    try {
+      final found = await FirestoreCommunity().application(
+        FirebaseAuth.instance.currentUser!.uid,
+      );
+      if (mounted) setState(() => _rank = found?.status);
+    } catch (_) {
+      // Offline: shown as not applied.
+    }
+  }
+
+  Future<void> _developer() async {
+    final user = FirebaseAuth.instance.currentUser!;
+    await Navigator.of(context).push(
+      SmoothPageRoute(
+        DevApplyPage(
+          store: FirestoreCommunity(),
+          uid: user.uid,
+          account: user.email ?? user.uid,
+        ),
+      ),
+    );
+    await _loadRank();
+  }
+
   Future<void> _useTemplate() async {
     final chosen = await Navigator.of(context).push<List<TriggerBlock>>(
       MaterialPageRoute(builder: (_) => const TemplatesPage()),
@@ -104,30 +142,6 @@ class _CreatePageState extends State<CreatePage> {
         ),
         onTap: () => _open(BlocksPage(blocks: _blocks)),
       ),
-      if (Firebase.apps.isNotEmpty &&
-          FirebaseAuth.instance.currentUser != null) ...[
-        const SizedBox(height: 12),
-        _choice(
-          icon: Icons.workspace_premium_rounded,
-          color: const Color(0xFF854D0E),
-          title: tr(context, 'นักพัฒนา (Dev)', 'Developer'),
-          text: tr(
-            context,
-            'สมัคร แล้วทำเทมเพลตให้คนอื่นใช้',
-            'Apply, then publish your own templates',
-          ),
-          onTap: () {
-            final user = FirebaseAuth.instance.currentUser!;
-            _open(
-              DevApplyPage(
-                store: FirestoreCommunity(),
-                uid: user.uid,
-                account: user.email ?? user.uid,
-              ),
-            );
-          },
-        ),
-      ],
       const SizedBox(height: 12),
       _choice(
         icon: Icons.build_rounded,
@@ -152,6 +166,20 @@ class _CreatePageState extends State<CreatePage> {
         ),
         onTap: _useTemplate,
       ),
+      if (_rank == 'approved') ...[
+        const SizedBox(height: 12),
+        _choice(
+          icon: Icons.workspace_premium_rounded,
+          color: const Color(0xFF854D0E),
+          title: tr(context, 'ส่งเทมเพลตของฉัน', 'Publish my template'),
+          text: tr(
+            context,
+            'ยศนักพัฒนา: ส่งบล็อกหรือโค้ดให้คนอื่นใช้',
+            'Developer: share your blocks or code',
+          ),
+          onTap: _developer,
+        ),
+      ],
       const SizedBox(height: 12),
       _choice(
         icon: Icons.emoji_events_rounded,
@@ -207,6 +235,26 @@ class _CreatePageState extends State<CreatePage> {
             final chosen = await fillTemplate(context, template);
             if (chosen != null) await _use(chosen);
           },
+        ),
+      if (_signedIn && _rank != 'approved')
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.workspace_premium_rounded),
+          title: Text(
+            tr(context, 'อยากแชร์เทมเพลตของคุณ?', 'Want to share templates?'),
+          ),
+          subtitle: Text(switch (_rank) {
+            'pending' => tr(context, 'ใบสมัครรออนุมัติ', 'Waiting for review'),
+            'accepted' => tr(
+              context,
+              'ผ่านแล้ว รอจ่ายเงิน',
+              'Accepted, pay now',
+            ),
+            'paid' => tr(context, 'รอตรวจสลิป', 'Checking your slip'),
+            _ => tr(context, 'สมัครเป็นนักพัฒนา', 'Apply as a developer'),
+          }),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: _developer,
         ),
       const SizedBox(height: 28),
       // A friendly note under the choices instead of an empty screen.

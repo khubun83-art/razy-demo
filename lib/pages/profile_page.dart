@@ -23,10 +23,8 @@ import 'redeem_page.dart';
 import 'satisfaction_page.dart';
 import '../state/progress.dart';
 import '../state/bot_token.dart';
-import '../state/community.dart';
 import '../state/fingerprint.dart';
 import '../state/token_vault.dart';
-import 'dev_apply_page.dart';
 import 'dev_portal_page.dart';
 import 'token_page.dart';
 import '../theme.dart';
@@ -545,24 +543,6 @@ class _ProfilePageState extends State<ProfilePage> {
               Icons.verified_user_rounded,
               tr(context, 'ตรวจสิทธิ์บัญชี', 'Check account rights'),
               () => showAccountCheck(context, user),
-            ),
-          if (user != null)
-            _setting(
-              Icons.code_rounded,
-              tr(
-                context,
-                'สมัครเป็นนักพัฒนาเทมเพลต',
-                'Apply as template developer',
-              ),
-              () => Navigator.of(context).push(
-                SmoothPageRoute(
-                  DevApplyPage(
-                    store: FirestoreCommunity(),
-                    uid: user.uid,
-                    account: user.email ?? user.uid,
-                  ),
-                ),
-              ),
             ),
           Padding(
             padding: const EdgeInsets.all(12),

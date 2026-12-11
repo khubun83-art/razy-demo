@@ -7,7 +7,6 @@ import '../state/progress.dart';
 import '../theme.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
-import 'blocks_page.dart';
 import 'dev_code_page.dart';
 import '../widgets/payment_section.dart';
 import 'terms_page.dart';
@@ -187,14 +186,6 @@ class _DevApplyPageState extends State<DevApplyPage> {
             children: [Text(text)],
           ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.extension_rounded),
-          label: const Text('ต่อบล็อก'),
-          onPressed: () =>
-              Navigator.of(context)
-                  .push(SmoothPageRoute(const BlocksPage(blocks: []))),
-        ),
-        const SizedBox(height: 8),
         OutlinedButton.icon(
           icon: const Icon(Icons.code_rounded),
           label: const Text('เขียนโค้ด'),
