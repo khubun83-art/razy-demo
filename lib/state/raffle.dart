@@ -323,7 +323,7 @@ class FirestoreRaffle implements RaffleStore {
 
   @override
   Future<bool> surveyed(String uid) async =>
-      (await _db.collection('surveys').doc(uid).get()).exists;
+      (await _db.collection('satisfaction').doc(uid).get()).exists;
 
   /// Every code given out, claimed or not.
   @override

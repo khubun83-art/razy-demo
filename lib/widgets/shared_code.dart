@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/lang.dart';
+
 /// Shows a developer's code before it is trusted. True to go on.
 Future<bool> reviewCode(
   BuildContext context,
@@ -15,8 +17,12 @@ Future<bool> reviewCode(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'โค้ดนี้เขียนโดยคนอื่น และจะใช้ Token บอทของคุณ อ่านก่อนรัน',
+              Text(
+                tr(
+                  context,
+                  'โค้ดนี้เขียนโดยคนอื่น และจะใช้ Token บอทของคุณ อ่านก่อนรัน',
+                  'This code was written by someone else and will use your bot token. Read it before running.',
+                ),
               ),
               const SizedBox(height: 12),
               SelectableText(
@@ -29,7 +35,7 @@ Future<bool> reviewCode(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('ปิด'),
+            child: Text(tr(context, 'ปิด', 'Close')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),

@@ -66,6 +66,7 @@ void main() {
     'run': () => const RunPage(),
     'setup': () => const ServerSetupPage(),
     'care': () => const ServerSetupPage(care: true),
+    'supportPreset': () => const ServerSetupPage(preset: supportSetup),
     'shop': () => const ShopPage(),
     'templates': () => const TemplatesPage(),
     'terms': () => const TermsPage(developer: true),
