@@ -17,8 +17,9 @@ class _Fake implements CommunityStore {
     String uid,
     String author,
     String title,
-    List<TriggerBlock> blocks,
-  ) async {}
+    List<TriggerBlock> blocks, {
+    String code = '',
+  }) async {}
   @override
   Future<List<SharedTemplate>> approvedTemplates() async => [];
   @override

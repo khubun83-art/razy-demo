@@ -83,7 +83,8 @@ service cloud.firestore {
       allow create: if request.auth != null
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasOnly(['uid', 'author', 'title', 'blocks', 'status'])
+        && request.resource.data.keys().hasOnly(['uid', 'author', 'title', 'blocks', 'code', 'status'])
+        && request.resource.data.get('code', '').size() <= 20000
         && request.resource.data.title.size() <= 30
         && request.resource.data.blocks.size() <= 60
         && get(/databases/$(database)/documents/devApplications/$(request.auth.uid)).data.status == 'approved';

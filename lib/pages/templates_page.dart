@@ -12,6 +12,8 @@ import '../widgets/primary_button.dart';
 import '../widgets/role_list_field.dart';
 import '../widgets/smooth_page_route.dart';
 import 'bot_lab_page.dart';
+import 'run_page.dart';
+import '../widgets/shared_code.dart';
 
 /// Ready-made bots. Pops with the chosen blocks.
 class TemplatesPage extends StatelessWidget {
@@ -68,7 +70,21 @@ class TemplatesPage extends StatelessWidget {
                       leading: const Icon(Icons.people_rounded),
                       title: Text(t.title),
                       subtitle: Text('โดย ${t.author}'),
-                      onTap: () => Navigator.of(context).pop(t.blocks),
+                      onTap: () async {
+                        if (t.code.isEmpty) {
+                          return Navigator.of(context).pop(t.blocks);
+                        }
+                        final run = await reviewCode(
+                          context,
+                          t.title,
+                          t.code,
+                          action: 'ไปหน้ารัน',
+                        );
+                        if (run && context.mounted) {
+                          Navigator.of(context)
+                              .push(SmoothPageRoute(RunPage(code: t.code)));
+                        }
+                      },
                     ),
                 ],
               ),

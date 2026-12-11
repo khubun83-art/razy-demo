@@ -1,3 +1,5 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../data/blocks.dart';
@@ -11,6 +13,8 @@ import 'blocks_page.dart';
 import 'challenges_page.dart';
 import 'combine_page.dart';
 import 'run_page.dart';
+import 'dev_apply_page.dart';
+import '../state/community.dart';
 import 'server_setup_page.dart';
 import 'templates_page.dart';
 
@@ -92,6 +96,30 @@ class _CreatePageState extends State<CreatePage> {
         ),
         onTap: () => _open(BlocksPage(blocks: _blocks)),
       ),
+      if (Firebase.apps.isNotEmpty &&
+          FirebaseAuth.instance.currentUser != null) ...[
+        const SizedBox(height: 12),
+        _choice(
+          icon: Icons.workspace_premium_rounded,
+          color: const Color(0xFF854D0E),
+          title: tr(context, 'นักพัฒนา (Dev)', 'Developer'),
+          text: tr(
+            context,
+            'สมัคร แล้วทำเทมเพลตให้คนอื่นใช้',
+            'Apply, then publish your own templates',
+          ),
+          onTap: () {
+            final user = FirebaseAuth.instance.currentUser!;
+            _open(
+              DevApplyPage(
+                store: FirestoreCommunity(),
+                uid: user.uid,
+                account: user.email ?? user.uid,
+              ),
+            );
+          },
+        ),
+      ],
       const SizedBox(height: 12),
       _choice(
         icon: Icons.build_rounded,

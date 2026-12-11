@@ -6,6 +6,7 @@ import '../state/stats.dart';
 import '../widgets/smooth_page_route.dart';
 import 'admin_page.dart';
 import 'bot_lab_page.dart';
+import '../widgets/shared_code.dart';
 import 'raffle_page.dart';
 
 /// Statistics, the draw, applications and templates, inside the admin tab.
@@ -127,10 +128,28 @@ class _AdminReviewsState extends State<AdminReviews> {
             contentPadding: EdgeInsets.zero,
             title: Text(t.title),
             subtitle: Text('โดย ${t.author} • แตะเพื่อลอง'),
-            onTap: () => _open(BotLabPage(blocks: t.blocks)),
-            trailing: _decide(
-              (ok) => _do(() => widget.store.decideTemplate(t.id, ok)),
-            ),
+            onTap: () async {
+              if (t.code.isEmpty) return _open(BotLabPage(blocks: t.blocks));
+              // Code must be read before it can be approved.
+              if (await reviewCode(
+                context,
+                t.title,
+                t.code,
+                action: 'อนุมัติ',
+              )) {
+                await _do(() => widget.store.decideTemplate(t.id, true));
+              }
+            },
+            trailing: t.code.isEmpty
+                ? _decide(
+                    (ok) => _do(() => widget.store.decideTemplate(t.id, ok)),
+                  )
+                : IconButton(
+                    tooltip: 'ไม่ผ่าน ${t.title}',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () =>
+                        _do(() => widget.store.decideTemplate(t.id, false)),
+                  ),
           ),
         if (_published.isNotEmpty) ...[
           const Divider(height: 32),

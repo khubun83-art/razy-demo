@@ -5,6 +5,29 @@ import '../state/progress.dart';
 import '../state/raffle.dart' show validGiftLink;
 import '../theme.dart';
 import '../widgets/primary_button.dart';
+import '../widgets/smooth_page_route.dart';
+import 'blocks_page.dart';
+import 'dev_code_page.dart';
+
+/// Shown to approved developers: how each part works.
+const devGuide = [
+  (
+    'แบบต่อบล็อก',
+    '1. กด "ต่อบล็อก"\n2. เพิ่มตัวเริ่ม เช่นคำสั่ง /hello แล้วใส่การทำงาน\n'
+        '3. กด "ลองคุยกับบอท" จนทำงานถูก\n4. บันทึกเป็นโปรเจกต์\n'
+        '5. กลับมาหน้านี้ แตะชื่อโปรเจกต์เพื่อส่ง',
+  ),
+  (
+    'แบบเขียนโค้ด',
+    '1. กด "เขียนโค้ด"\n2. เขียน discord.py อ่าน Token จาก os.environ["DISCORD_TOKEN"]\n'
+        '3. กด "ทดลองรัน" ให้บอทออนไลน์และคำสั่งใช้ได้\n4. ตั้งชื่อ แล้วกด "ส่งตรวจ"',
+  ),
+  (
+    'หลังส่ง',
+    'ผู้ดูแลอ่านและตรวจก่อน เมื่ออนุมัติจะขึ้นในหน้าเทมเพลตพร้อมชื่อคุณ '
+        'โค้ดที่เก็บหรือส่ง Token ของผู้ใช้ จะถูกปฏิเสธ',
+  ),
+];
 
 /// Apply to build templates with us; approved developers send them from here.
 class DevApplyPage extends StatefulWidget {
@@ -124,6 +147,42 @@ class _DevApplyPageState extends State<DevApplyPage> {
         const Text('คุณเป็นนักพัฒนาแล้ว', style: TextStyle(fontSize: 18)),
         Text('Dev key ใช้กับ /getrole ห้ามให้คนอื่น', style: muted),
         SelectableText(_application?.key ?? ''),
+        const SizedBox(height: 12),
+        const Text('ทำเทมเพลตยังไง', style: TextStyle(fontSize: 17)),
+        for (final (title, text) in devGuide)
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(title),
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            children: [Text(text)],
+          ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.extension_rounded),
+          label: const Text('ต่อบล็อก'),
+          onPressed: () =>
+              Navigator.of(context)
+                  .push(SmoothPageRoute(const BlocksPage(blocks: []))),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.code_rounded),
+          label: const Text('เขียนโค้ด'),
+          onPressed: () => Navigator.of(context).push(
+            SmoothPageRoute(
+              DevCodePage(
+                onSend: (title, code) => widget.store.submit(
+                  widget.uid,
+                  _application?.name ?? '',
+                  title,
+                  const [],
+                  code: code,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         Text('เลือกโปรเจกต์ที่บันทึกไว้ เพื่อส่งเป็นเทมเพลต', style: muted),
         if (names.isEmpty) const Text('ยังไม่มีโปรเจกต์ที่บันทึกไว้'),
         for (final name in names)

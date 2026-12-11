@@ -42,6 +42,7 @@ class SharedTemplate {
     required this.author,
     required this.blocks,
     required this.approved,
+    this.code = '',
   });
 
   final String id;
@@ -49,6 +50,9 @@ class SharedTemplate {
   final String author;
   final List<TriggerBlock> blocks;
   final bool approved;
+
+  /// Set when the developer wrote Python instead of blocks.
+  final String code;
 }
 
 String newDevKey() {
@@ -64,8 +68,9 @@ abstract class CommunityStore {
     String uid,
     String author,
     String title,
-    List<TriggerBlock> blocks,
-  );
+    List<TriggerBlock> blocks, {
+    String code = '',
+  });
   Future<List<SharedTemplate>> approvedTemplates();
 
   // Admins only; the database rules enforce it.
@@ -116,12 +121,14 @@ class FirestoreCommunity implements CommunityStore {
     String uid,
     String author,
     String title,
-    List<TriggerBlock> blocks,
-  ) => _shared.add({
+    List<TriggerBlock> blocks, {
+    String code = '',
+  }) => _shared.add({
     'uid': uid,
     'author': author,
     'title': title,
     'blocks': blocksToJson(blocks),
+    if (code.isNotEmpty) 'code': code,
     'status': 'pending',
   });
 
@@ -138,6 +145,7 @@ class FirestoreCommunity implements CommunityStore {
           author: d.data()['author'] as String? ?? '',
           blocks: blocksFromJson(d.data()['blocks']),
           approved: status == 'approved',
+          code: d.data()['code'] as String? ?? '',
         ),
     ];
   }
