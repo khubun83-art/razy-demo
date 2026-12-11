@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
 import '../state/progress.dart';
+import '../data/lang.dart';
 import '../theme.dart';
 import '../widgets/course_picker.dart';
 import '../widgets/lesson_path.dart';
@@ -58,7 +59,7 @@ class _LessonsPageState extends State<LessonsPage> {
           controller: _search,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            hintText: 'ค้นหาบทเรียน',
+            hintText: tr(context, 'ค้นหาบทเรียน', 'Search lessons'),
             prefixIcon: const Icon(Icons.search_rounded),
             filled: true,
             fillColor: context.colors.surface,
@@ -73,7 +74,7 @@ class _LessonsPageState extends State<LessonsPage> {
             suffixIcon: query.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'ล้าง',
+                    tooltip: tr(context, 'ล้าง', 'Clear'),
                     onPressed: () => setState(_search.clear),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -82,7 +83,10 @@ class _LessonsPageState extends State<LessonsPage> {
         if (query.isNotEmpty) ...[
           const SizedBox(height: 10),
           if (found.isEmpty)
-            const Text('ไม่พบบทเรียน', textAlign: TextAlign.center),
+            Text(
+              tr(context, 'ไม่พบบทเรียน', 'No lessons found'),
+              textAlign: TextAlign.center,
+            ),
           for (final lesson in found) _document(course, lesson),
         ] else ...[
           const SizedBox(height: 14),
@@ -96,8 +100,16 @@ class _LessonsPageState extends State<LessonsPage> {
             Card(
               child: ListTile(
                 leading: const Icon(Icons.library_books_rounded),
-                title: const Text('บท 0: รู้จัก discord.py'),
-                subtitle: const Text('คลังความรู้แยกตามหมวด'),
+                title: Text(
+                  tr(
+                    context,
+                    'บท 0: รู้จัก discord.py',
+                    'Chapter 0: meet discord.py',
+                  ),
+                ),
+                subtitle: Text(
+                  tr(context, 'คลังความรู้แยกตามหมวด', 'Reference by topic'),
+                ),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () =>
                     Navigator.of(context)
@@ -105,7 +117,10 @@ class _LessonsPageState extends State<LessonsPage> {
               ),
             ),
           LessonPath(course: course),
-          const Text('เอกสารให้อ่าน', style: TextStyle(fontSize: 18)),
+          Text(
+            tr(context, 'เอกสารให้อ่าน', 'Reading'),
+            style: TextStyle(fontSize: 18),
+          ),
           const SizedBox(height: 8),
           for (final lesson in course.lessons) _document(course, lesson),
         ],

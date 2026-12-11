@@ -7,6 +7,7 @@ import '../data/shop.dart';
 import '../state/progress.dart';
 import '../state/raffle.dart';
 import '../state/stats.dart';
+import '../data/lang.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
 import '../widgets/smooth_page_route.dart';
@@ -29,7 +30,7 @@ class _ShopPageState extends State<ShopPage> {
     final progress = ProgressScope.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ร้านค้า'),
+        title: Text(tr(context, 'ร้านค้า', 'Shop')),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 16),
@@ -41,7 +42,11 @@ class _ShopPageState extends State<ShopPage> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'เหรียญ ${progress.coins}',
+                  tr(
+                    context,
+                    'เหรียญ ${progress.coins}',
+                    'Coins ${progress.coins}',
+                  ),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
@@ -65,14 +70,24 @@ class _ShopPageState extends State<ShopPage> {
                       Icons.redeem_rounded,
                       color: AppColors.accent,
                     ),
-                    title: const Text('วงล้อชิงรางวัล'),
-                    subtitle: const Text('ใช้เหรียญซื้อสิทธิ์ แล้วลุ้นรางวัล'),
+                    title: Text(tr(context, 'วงล้อชิงรางวัล', 'Prize wheel')),
+                    subtitle: Text(
+                      tr(
+                        context,
+                        'ใช้เหรียญซื้อสิทธิ์ แล้วลุ้นรางวัล',
+                        'Buy a ticket with coins',
+                      ),
+                    ),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: _openRaffle,
                   ),
                 ),
                 Text(
-                  'แตะของเพื่อลองใส่ ได้ 1 เหรียญทุกครั้งที่ได้ XP การซื้อไม่ทำให้อันดับลดลง',
+                  tr(
+                    context,
+                    'แตะของเพื่อลองใส่ ได้ 1 เหรียญทุกครั้งที่ได้ XP การซื้อไม่ทำให้อันดับลดลง',
+                    'Tap an item to try it. You earn a coin per XP; buying never lowers your rank',
+                  ),
                   style: TextStyle(color: context.colors.muted, fontSize: 12),
                 ),
                 for (final kind in ShopKind.values) ...[
@@ -116,7 +131,15 @@ class _ShopPageState extends State<ShopPage> {
         : FirebaseAuth.instance.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('เข้าสู่ระบบก่อนจึงร่วมชิงโชคได้')),
+        SnackBar(
+          content: Text(
+            tr(
+              context,
+              'เข้าสู่ระบบก่อนจึงร่วมชิงโชคได้',
+              'Sign in to join the draw',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -214,8 +237,10 @@ class _ShopPageState extends State<ShopPage> {
             Text(rarity(item), style: muted),
             Text(
               owned
-                  ? (on ? 'กำลังใช้' : 'เป็นของคุณแล้ว')
-                  : '${item.price} เหรียญ',
+                  ? (on
+                        ? tr(context, 'กำลังใช้', 'In use')
+                        : tr(context, 'เป็นของคุณแล้ว', 'Owned'))
+                  : tr(context, '${item.price} เหรียญ', '${item.price} coins'),
               style: muted,
             ),
             const SizedBox(height: 6),
@@ -224,7 +249,11 @@ class _ShopPageState extends State<ShopPage> {
               child: !owned
                   ? FilledButton(
                       onPressed: canBuy ? () => _buy(progress, item) : null,
-                      child: Text(canBuy ? 'ซื้อ' : 'ไม่พอ'),
+                      child: Text(
+                        canBuy
+                            ? tr(context, 'ซื้อ', 'Buy')
+                            : tr(context, 'ไม่พอ', 'Too few'),
+                      ),
                     )
                   : on
                   ? OutlinedButton(
@@ -232,14 +261,14 @@ class _ShopPageState extends State<ShopPage> {
                         _trying.remove(item.kind);
                         progress.unequip(item.kind);
                       },
-                      child: const Text('ถอด'),
+                      child: Text(tr(context, 'ถอด', 'Remove')),
                     )
                   : FilledButton.tonal(
                       onPressed: () {
                         _trying.remove(item.kind);
                         progress.equip(item);
                       },
-                      child: const Text('ใช้'),
+                      child: Text(tr(context, 'ใช้', 'Use')),
                     ),
             ),
           ],

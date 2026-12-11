@@ -86,7 +86,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('ชื่อที่แสดง'),
+        title: Text(tr(context, 'ชื่อที่แสดง', 'Display name')),
         content: TextFormField(
           initialValue: name,
           autofocus: true,
@@ -96,11 +96,11 @@ class _ProfilePageState extends State<ProfilePage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('ยกเลิก'),
+            child: Text(tr(context, 'ยกเลิก', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(name.trim()),
-            child: const Text('บันทึก'),
+            child: Text(tr(context, 'บันทึก', 'Save')),
           ),
         ],
       ),
@@ -217,11 +217,22 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('เลือกรูปโปรไฟล์', style: TextStyle(fontSize: 17)),
+              Text(
+                tr(context, 'เลือกรูปโปรไฟล์', 'Choose a picture'),
+                style: TextStyle(fontSize: 17),
+              ),
               ListTile(
                 leading: const Icon(Icons.photo_library_rounded),
-                title: const Text('เลือกรูปจากเครื่อง'),
-                subtitle: const Text('เห็นเฉพาะคุณ ไม่แสดงในอันดับ'),
+                title: Text(
+                  tr(context, 'เลือกรูปจากเครื่อง', 'Pick from this phone'),
+                ),
+                subtitle: Text(
+                  tr(
+                    context,
+                    'เห็นเฉพาะคุณ ไม่แสดงในอันดับ',
+                    'Only you see it, not the ranking',
+                  ),
+                ),
                 onTap: () => Navigator.of(context).pop('_gallery'),
               ),
               if (googlePhoto != null)
@@ -230,12 +241,24 @@ class _ProfilePageState extends State<ProfilePage> {
                     radius: 14,
                     backgroundImage: NetworkImage(googlePhoto),
                   ),
-                  title: const Text('ใช้รูปจากบัญชี Google'),
-                  subtitle: const Text('เห็นเฉพาะคุณ ไม่แสดงในอันดับ'),
+                  title: Text(
+                    tr(
+                      context,
+                      'ใช้รูปจากบัญชี Google',
+                      'Use your Google picture',
+                    ),
+                  ),
+                  subtitle: Text(
+                    tr(
+                      context,
+                      'เห็นเฉพาะคุณ ไม่แสดงในอันดับ',
+                      'Only you see it, not the ranking',
+                    ),
+                  ),
                   onTap: () => Navigator.of(context).pop('google'),
                 ),
               const Divider(),
-              const Text('หรือเลือกรูปสัตว์'),
+              Text(tr(context, 'หรือเลือกรูปสัตว์', 'Or pick an animal')),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 10,
@@ -293,13 +316,13 @@ class _ProfilePageState extends State<ProfilePage> {
               Icons.local_fire_department_rounded,
               AppColors.orange,
               '${progress.streak}',
-              'วันติด',
+              tr(context, 'วันติด', 'Day streak'),
             ),
             _stat(
               Icons.check_circle_rounded,
               AppColors.green,
               '${progress.totalCompleted}',
-              'บทที่จบ',
+              tr(context, 'บทที่จบ', 'Lessons done'),
             ),
           ],
         ),
@@ -308,7 +331,7 @@ class _ProfilePageState extends State<ProfilePage> {
           _group([
             _setting(
               Icons.leaderboard_rounded,
-              'อันดับผู้เรียน',
+              tr(context, 'อันดับผู้เรียน', 'Ranking'),
               () => Navigator.of(context).push(
                 SmoothPageRoute(
                   LeaderboardPage(
@@ -431,9 +454,15 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           SwitchListTile(
             secondary: const Icon(Icons.vibration_rounded),
-            title: const Text('สั่นเมื่อตอบผิด'),
-            subtitle: const Text(
-              'จอสั่นและเครื่องสั่น (บางเครื่องปิดการสั่นไว้ในตั้งค่าระบบ)',
+            title: Text(
+              tr(context, 'สั่นเมื่อตอบผิด', 'Vibrate on wrong answers'),
+            ),
+            subtitle: Text(
+              tr(
+                context,
+                'จอสั่นและเครื่องสั่น (บางเครื่องปิดการสั่นไว้ในตั้งค่าระบบ)',
+                'Screen and phone shake (some phones turn this off)',
+              ),
             ),
             value: progress.vibrationOn,
             onChanged: progress.setVibration,
@@ -454,7 +483,11 @@ class _ProfilePageState extends State<ProfilePage> {
           if (progress.reminderOn)
             _setting(
               Icons.schedule_rounded,
-              'เวลา ${_clock(progress.reminderMinutes)}',
+              tr(
+                context,
+                'เวลา ${_clock(progress.reminderMinutes)}',
+                'At ${_clock(progress.reminderMinutes)}',
+              ),
               () => _pickReminderTime(progress),
             ),
           _setting(
@@ -547,7 +580,11 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           _setting(
             Icons.text_fields_rounded,
-            'รูปแบบตัวอักษร: ${appFontById(progress.font).name}',
+            tr(
+              context,
+              'รูปแบบตัวอักษร: ${appFontById(progress.font).name}',
+              'Font: ${appFontById(progress.font).name}',
+            ),
             () => _pickFont(progress),
           ),
           _setting(
@@ -560,17 +597,25 @@ class _ProfilePageState extends State<ProfilePage> {
               );
             },
           ),
-          _setting(Icons.straighten_rounded, 'วัดระดับใหม่', () {
-            final navigator = Navigator.of(context);
-            navigator.push(
-              SmoothPageRoute(PlacementPage(onDone: navigator.pop)),
-            );
-          }),
+          _setting(
+            Icons.straighten_rounded,
+            tr(context, 'วัดระดับใหม่', 'Retake placement test'),
+            () {
+              final navigator = Navigator.of(context);
+              navigator.push(
+                SmoothPageRoute(PlacementPage(onDone: navigator.pop)),
+              );
+            },
+          ),
         ]),
         const SizedBox(height: 12),
         Text(
           user != null
-              ? 'บันทึกความคืบหน้าไว้กับบัญชีของคุณ'
+              ? tr(
+                  context,
+                  'บันทึกความคืบหน้าไว้กับบัญชีของคุณ',
+                  'Progress is saved to your account',
+                )
               : 'โหมดเดโม: ความคืบหน้าจะหายเมื่อปิดแอปหรือออกจากระบบ',
           textAlign: TextAlign.center,
           style: TextStyle(color: context.colors.muted, fontSize: 12),
@@ -590,86 +635,93 @@ class _ProfilePageState extends State<ProfilePage> {
     return null;
   }
 
-  Widget _header(String name, String email, LearnerProgress progress) =>
-      Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          gradient: progress.equipped(ShopKind.card) == null
-              ? AppColors.brand
-              : LinearGradient(
-                  colors: progress.equipped(ShopKind.card)!.colors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: DefaultTextStyle.merge(
-          style: const TextStyle(color: Colors.white),
-          child: Row(
-            children: [
-              Tooltip(
-                message: 'เปลี่ยนรูปโปรไฟล์',
-                child: GestureDetector(
-                  onTap: () => _pickAvatar(progress),
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      AvatarFrame(
-                        frame: progress.equipped(ShopKind.frame),
-                        child: CircleAvatar(
-                          radius: 32,
-                          backgroundColor: Colors.white,
-                          foregroundImage: _avatarImage(progress),
-                          child: Text(
-                            avatarEmoji(progress.avatar) ??
-                                name.characters.first.toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 30,
-                              color: AppColors.accentDark,
-                            ),
-                          ),
+  Widget _header(
+    String name,
+    String email,
+    LearnerProgress progress,
+  ) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      gradient: progress.equipped(ShopKind.card) == null
+          ? AppColors.brand
+          : LinearGradient(
+              colors: progress.equipped(ShopKind.card)!.colors,
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: DefaultTextStyle.merge(
+      style: const TextStyle(color: Colors.white),
+      child: Row(
+        children: [
+          Tooltip(
+            message: tr(context, 'เปลี่ยนรูปโปรไฟล์', 'Change picture'),
+            child: GestureDetector(
+              onTap: () => _pickAvatar(progress),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AvatarFrame(
+                    frame: progress.equipped(ShopKind.frame),
+                    child: CircleAvatar(
+                      radius: 32,
+                      backgroundColor: Colors.white,
+                      foregroundImage: _avatarImage(progress),
+                      child: Text(
+                        avatarEmoji(progress.avatar) ??
+                            name.characters.first.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 30,
+                          color: AppColors.accentDark,
                         ),
                       ),
-                      const Positioned(
-                        right: -2,
-                        bottom: -2,
-                        child: CircleAvatar(
-                          radius: 11,
-                          backgroundColor: AppColors.yellow,
-                          child: Icon(
-                            Icons.edit_rounded,
-                            size: 13,
-                            color: Colors.black87,
-                          ),
-                        ),
+                    ),
+                  ),
+                  const Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: CircleAvatar(
+                      radius: 11,
+                      backgroundColor: AppColors.yellow,
+                      child: Icon(
+                        Icons.edit_rounded,
+                        size: 13,
+                        color: Colors.black87,
                       ),
-                    ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(fontSize: 20)),
+                Text(email, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 8),
+                Text(
+                  tr(
+                    context,
+                    'เลเวล ${progress.level} · ${levelTitle(progress.level)}',
+                    'Level ${progress.level}, ${levelTitle(progress.level)}',
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: const TextStyle(fontSize: 20)),
-                    Text(email, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 8),
-                    Text(
-                      'เลเวล ${progress.level} · ${levelTitle(progress.level)}',
-                    ),
-                    LinearProgressIndicator(
-                      value: progress.xpIntoLevel / LearnerProgress.xpPerLevel,
-                      color: AppColors.yellow,
-                      backgroundColor: Colors.black26,
-                    ),
-                  ],
+                LinearProgressIndicator(
+                  value: progress.xpIntoLevel / LearnerProgress.xpPerLevel,
+                  color: AppColors.yellow,
+                  backgroundColor: Colors.black26,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 
   Widget _stat(IconData icon, Color color, String value, String label) =>
       Expanded(

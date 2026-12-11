@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../data/courses.dart';
 import '../state/progress.dart';
+import '../data/lang.dart';
 import '../theme.dart';
 import '../widgets/smooth_page_route.dart';
 import 'certificate_page.dart';
@@ -24,9 +25,9 @@ class RewardsPage extends StatelessWidget {
         _shopCard(context, progress),
         const SizedBox(height: 12),
         _goalCard(context, progress),
-        _title('ใบประกาศนียบัตร'),
+        _title(tr(context, 'ใบประกาศนียบัตร', 'Certificates')),
         for (final c in courses) _certificateRow(context, progress, c),
-        _title('รางวัลเรียนต่อเนื่อง'),
+        _title(tr(context, 'รางวัลเรียนต่อเนื่อง', 'Streak rewards')),
         for (final m in LearnerProgress.streakMilestones.entries)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -43,14 +44,24 @@ class RewardsPage extends StatelessWidget {
                       ? AppColors.green
                       : AppColors.orange,
                 ),
-                title: Text('เรียนต่อเนื่อง ${m.key} วัน'),
+                title: Text(
+                  tr(
+                    context,
+                    'เรียนต่อเนื่อง ${m.key} วัน',
+                    '${m.key}-day streak',
+                  ),
+                ),
                 trailing: Text('+${m.value} XP'),
               ),
             ),
           ),
-        _title('ความสำเร็จ'),
+        _title(tr(context, 'ความสำเร็จ', 'Achievements')),
         Text(
-          'ปลดล็อกแล้ว ${unlocked.length} / ${achievements.length}',
+          tr(
+            context,
+            'ปลดล็อกแล้ว ${unlocked.length} / ${achievements.length}',
+            '${unlocked.length} of ${achievements.length} unlocked',
+          ),
           style: const TextStyle(fontSize: 16),
         ),
         const SizedBox(height: 12),
@@ -96,7 +107,11 @@ class RewardsPage extends StatelessWidget {
                     ),
                     Text(
                       a.hidden && !unlocked.contains(a.id)
-                          ? 'เหรียญตราลับ ลองค้นหาดู'
+                          ? tr(
+                              context,
+                              'เหรียญตราลับ ลองค้นหาดู',
+                              'Secret badge. Go find it',
+                            )
                           : a.description,
                       textAlign: TextAlign.center,
                       maxLines: 2,
@@ -143,9 +158,16 @@ class RewardsPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('ร้านค้า', style: TextStyle(fontSize: 17)),
                   Text(
-                    'ใช้เหรียญแลกกรอบรูปและสีการ์ดโปรไฟล์',
+                    tr(context, 'ร้านค้า', 'Shop'),
+                    style: TextStyle(fontSize: 17),
+                  ),
+                  Text(
+                    tr(
+                      context,
+                      'ใช้เหรียญแลกกรอบรูปและสีการ์ดโปรไฟล์',
+                      'Spend coins on frames and card colours',
+                    ),
                     style: TextStyle(color: context.colors.muted, fontSize: 12),
                   ),
                 ],
@@ -176,11 +198,25 @@ class RewardsPage extends StatelessWidget {
             done ? Icons.workspace_premium_rounded : Icons.lock_rounded,
             color: done ? c.color : null,
           ),
-          title: Text('${c.name} · ${c.lessons.length} บท'),
+          title: Text(
+            tr(
+              context,
+              '${c.name} · ${c.lessons.length} บท',
+              '${c.name}, ${c.lessons.length} lessons',
+            ),
+          ),
           subtitle: Text(
             done
-                ? 'จบคอร์สแล้ว ดูและแชร์ใบประกาศ'
-                : 'เรียนให้ครบ ${progress.completedCount(c.id)}/${c.lessons.length} บท',
+                ? tr(
+                    context,
+                    'จบคอร์สแล้ว ดูและแชร์ใบประกาศ',
+                    'Finished. View and share the certificate',
+                  )
+                : tr(
+                    context,
+                    'เรียนให้ครบ ${progress.completedCount(c.id)}/${c.lessons.length} บท',
+                    'Finish all lessons: ${progress.completedCount(c.id)}/${c.lessons.length}',
+                  ),
           ),
           trailing: done ? const Icon(Icons.chevron_right_rounded) : null,
           onTap: done
@@ -249,8 +285,8 @@ class RewardsPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'เป้าหมายวันนี้',
+                    Text(
+                      tr(context, 'เป้าหมายวันนี้', "Today's goal"),
                       style: TextStyle(fontSize: 17),
                     ),
                     Text(
@@ -259,8 +295,16 @@ class RewardsPage extends StatelessWidget {
                     ),
                     Text(
                       progress.goalReachedToday
-                          ? 'ครบแล้ว! ได้โบนัส ${LearnerProgress.dailyBonus} XP'
-                          : 'ครบเป้าวันนี้ได้โบนัส ${LearnerProgress.dailyBonus} XP',
+                          ? tr(
+                              context,
+                              'ครบแล้ว! ได้โบนัส ${LearnerProgress.dailyBonus} XP',
+                              'Done! ${LearnerProgress.dailyBonus} XP bonus',
+                            )
+                          : tr(
+                              context,
+                              'ครบเป้าวันนี้ได้โบนัส ${LearnerProgress.dailyBonus} XP',
+                              'Reach it for ${LearnerProgress.dailyBonus} bonus XP',
+                            ),
                       style: TextStyle(
                         color: context.colors.muted,
                         fontSize: 12,

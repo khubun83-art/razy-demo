@@ -54,16 +54,24 @@ class _CreatePageState extends State<CreatePage> {
       final replace = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('แทนบล็อกที่ต่อไว้?'),
-          content: const Text('ถ้าอยากเก็บของเดิม ให้บันทึกเป็นโปรเจกต์ก่อน'),
+          title: Text(
+            tr(context, 'แทนบล็อกที่ต่อไว้?', 'Replace your blocks?'),
+          ),
+          content: Text(
+            tr(
+              context,
+              'ถ้าอยากเก็บของเดิม ให้บันทึกเป็นโปรเจกต์ก่อน',
+              'Save them as a project first to keep them',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('ยกเลิก'),
+              child: Text(tr(context, 'ยกเลิก', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('แทนที่'),
+              child: Text(tr(context, 'แทนที่', 'Replace')),
             ),
           ],
         ),
@@ -213,7 +221,11 @@ class _CreatePageState extends State<CreatePage> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'เริ่มจาก "ต่อบล็อก" ถ้ายังไม่เคยเขียนโค้ด แล้วค่อยลองเขียนเองทีหลัง',
+              tr(
+                context,
+                'เริ่มจาก "ต่อบล็อก" ถ้ายังไม่เคยเขียนโค้ด แล้วค่อยลองเขียนเองทีหลัง',
+                'New to code? Start with the block builder',
+              ),
               style: TextStyle(color: context.colors.muted, height: 1.5),
             ),
           ),
@@ -233,7 +245,11 @@ class _CreatePageState extends State<CreatePage> {
       ),
       if (progress.projectNames.isEmpty)
         Text(
-          'ยังไม่มี กดรูปแผ่นดิสก์ในหน้าต่อบล็อกเพื่อบันทึก',
+          tr(
+            context,
+            'ยังไม่มี กดรูปแผ่นดิสก์ในหน้าต่อบล็อกเพื่อบันทึก',
+            'None yet. Tap the disk icon in the builder to save',
+          ),
           style: TextStyle(color: context.colors.muted, fontSize: 13),
         ),
       for (final name in progress.projectNames)
