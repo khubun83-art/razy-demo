@@ -1,10 +1,16 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import '../data/avatars.dart';
 import '../data/shop.dart';
 import '../state/progress.dart';
+import '../state/raffle.dart';
+import '../state/stats.dart';
 import '../theme.dart';
 import '../widgets/avatar_frame.dart';
+import '../widgets/smooth_page_route.dart';
+import 'raffle_page.dart';
 
 /// Spend coins (one per XP earned) on profile decorations. Tapping an item
 /// tries it on before buying.
@@ -53,6 +59,18 @@ class _ShopPageState extends State<ShopPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
               children: [
+                Card(
+                  child: ListTile(
+                    leading: const Icon(
+                      Icons.redeem_rounded,
+                      color: AppColors.accent,
+                    ),
+                    title: const Text('ชิงโชค'),
+                    subtitle: const Text('สะสม XP แล้วลุ้นรางวัล 1 รางวัล'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: _openRaffle,
+                  ),
+                ),
                 Text(
                   'แตะของเพื่อลองใส่ ได้ 1 เหรียญทุกครั้งที่ได้ XP การซื้อไม่ทำให้อันดับลดลง',
                   style: TextStyle(color: context.colors.muted, fontSize: 12),
@@ -88,6 +106,30 @@ class _ShopPageState extends State<ShopPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openRaffle() async {
+    final user = Firebase.apps.isEmpty
+        ? null
+        : FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('เข้าสู่ระบบก่อนจึงร่วมชิงโชคได้')),
+      );
+      return;
+    }
+    final navigator = Navigator.of(context);
+    final admin = await isAdmin(user.uid);
+    navigator.push(
+      SmoothPageRoute(
+        RafflePage(
+          store: FirestoreRaffle(),
+          uid: user.uid,
+          name: user.displayName ?? user.email?.split('@').first ?? 'ผู้เรียน',
+          admin: admin,
+        ),
       ),
     );
   }

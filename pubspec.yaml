@@ -2,7 +2,7 @@ name: razybot
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 0.46.0+52
+version: 0.47.0+53
 
 environment:
   sdk: ^3.13.7
