@@ -3,7 +3,7 @@ import 'dart:math';
 import 'blocks.dart';
 
 /// What the pretend bot did, in order.
-enum SimKind { message, direct, action }
+enum SimKind { message, direct, action, image }
 
 class SimEvent {
   const SimEvent(this.kind, this.text);
@@ -98,6 +98,8 @@ class BotSim {
       switch (a.type) {
         case ActionType.send:
           say(value);
+        case ActionType.image:
+          out.add(SimEvent(SimKind.image, value.trim()));
         case ActionType.reply:
           say('↪ ตอบ $user: $value');
         case ActionType.embed:

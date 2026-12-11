@@ -75,12 +75,12 @@ final challenges = <Challenge>[
   Challenge(
     id: 'ping',
     title: 'ด่าน 1: ตอบ pong',
-    goal: 'ให้บอทตอบว่า pong เมื่อมีคนพิมพ์ !ping',
+    goal: 'ให้บอทตอบว่า pong เมื่อมีคนพิมพ์ /ping',
     tip: 'เหตุการณ์ใส่คำสั่งไว้แล้ว ต่อบล็อก "ส่งข้อความ" แล้วแก้ข้อความเป็น pong',
     start: () => [TriggerBlock(TriggerType.command)],
     check: (blocks) => _command(
       blocks,
-      '!ping',
+      '/ping',
       'ต่อบล็อกส่งข้อความหรือตอบกลับที่มีคำว่า pong ไว้ใต้เหตุการณ์',
       (b) => b.actions.any((a) => _speaks(a) && _says(a, 'pong')),
     ),
@@ -113,12 +113,12 @@ final challenges = <Challenge>[
     id: 'two-steps',
     title: 'ด่าน 3: ทำสองอย่างต่อกัน',
     goal:
-        'เมื่อพิมพ์ !hello ให้บอทกดอีโมจิที่ข้อความนั้นก่อน แล้วค่อยส่งข้อความ',
+        'เมื่อพิมพ์ /hello ให้บอทกดอีโมจิที่ข้อความนั้นก่อน แล้วค่อยส่งข้อความ',
     tip: 'บล็อกทำงานจากบนลงล่าง ลำดับสำคัญ ลองลากสลับได้',
     start: () => [],
     check: (blocks) => _command(
       blocks,
-      '!hello',
+      '/hello',
       'ต่อ "กดอีโมจิ" แล้วต่อด้วย "ส่งข้อความ" หรือ "ตอบกลับคนส่ง" ตามลำดับนี้',
       (b) {
         final react = b.actions.indexWhere((a) => a.type == ActionType.react);
@@ -130,12 +130,12 @@ final challenges = <Challenge>[
   Challenge(
     id: 'coin',
     title: 'ด่าน 4: โยนเหรียญ',
-    goal: 'เมื่อพิมพ์ !coin ให้บอทสุ่มตอบคำใดคำหนึ่งจากอย่างน้อย 2 คำ',
+    goal: 'เมื่อพิมพ์ /coin ให้บอทสุ่มตอบคำใดคำหนึ่งจากอย่างน้อย 2 คำ',
     tip: 'บล็อก "สุ่มคำตอบ" ใส่คำคั่นด้วยเครื่องหมายจุลภาค เช่น หัว,ก้อย',
     start: () => [],
     check: (blocks) => _command(
       blocks,
-      '!coin',
+      '/coin',
       'ต่อบล็อก "สุ่มคำตอบ" ที่มีอย่างน้อย 2 คำคั่นด้วย ,',
       (b) => b.actions.any(
         (a) =>
@@ -185,7 +185,7 @@ final challenges = <Challenge>[
   Challenge(
     id: 'if-else',
     title: 'ด่าน 7: ถ้า…ไม่งั้น',
-    goal: 'เมื่อพิมพ์ !vip ถ้าคนพิมพ์มียศ VIP ให้ตอบต้อนรับ ไม่งั้นให้ตอบว่าขอเฉพาะ VIP',
+    goal: 'เมื่อพิมพ์ /vip ถ้าคนพิมพ์มียศ VIP ให้ตอบต้อนรับ ไม่งั้นให้ตอบว่าขอเฉพาะ VIP',
     tip: 'ใช้บล็อก "ถ้า…ไม่งั้น" เลือกเงื่อนไข "คนพิมพ์มียศ" ใส่ชื่อยศ แล้วใส่บล็อกในช่องทั้งสอง',
     start: () => [],
     check: (blocks) {
@@ -193,8 +193,8 @@ final challenges = <Challenge>[
       if (problem != null) return problem;
       return _command(
         blocks,
-        '!vip',
-        'ใส่บล็อก ถ้า…ไม่งั้น ไว้ใต้เหตุการณ์ !vip',
+        '/vip',
+        'ใส่บล็อก ถ้า…ไม่งั้น ไว้ใต้เหตุการณ์ /vip',
         (b) => allActions(b.actions).any(
           (a) =>
               a.type == ActionType.when &&
@@ -209,7 +209,7 @@ final challenges = <Challenge>[
   Challenge(
     id: 'admin-only',
     title: 'ด่าน 8: คำสั่งเฉพาะแอดมิน',
-    goal: 'เมื่อพิมพ์ !admin ถ้าเป็นแอดมินให้ส่งข้อความทักทาย ไม่งั้นให้ตอบกลับว่าไม่มีสิทธิ์',
+    goal: 'เมื่อพิมพ์ /admin ถ้าเป็นแอดมินให้ส่งข้อความทักทาย ไม่งั้นให้ตอบกลับว่าไม่มีสิทธิ์',
     tip: 'ใช้เงื่อนไข "คนพิมพ์เป็นแอดมิน" แล้วใส่บล็อกทั้งช่อง "ให้ทำ" และ "ไม่งั้นให้ทำ"',
     start: () => [],
     check: (blocks) {
@@ -217,8 +217,8 @@ final challenges = <Challenge>[
       if (problem != null) return problem;
       return _command(
         blocks,
-        '!admin',
-        'ใส่บล็อก ถ้า…ไม่งั้น ไว้ใต้เหตุการณ์ !admin',
+        '/admin',
+        'ใส่บล็อก ถ้า…ไม่งั้น ไว้ใต้เหตุการณ์ /admin',
         (b) => allActions(b.actions).any(
           (a) =>
               a.type == ActionType.when &&
@@ -232,39 +232,39 @@ final challenges = <Challenge>[
   Challenge(
     id: 'dice',
     title: 'ด่าน 9: ลูกเต๋า',
-    goal: 'เมื่อพิมพ์ !roll ให้บอททอยลูกเต๋า',
-    tip: 'สร้างเหตุการณ์คำสั่ง !roll แล้วต่อบล็อก "ทอยลูกเต๋า"',
+    goal: 'เมื่อพิมพ์ /roll ให้บอททอยลูกเต๋า',
+    tip: 'สร้างเหตุการณ์คำสั่ง /roll แล้วต่อบล็อก "ทอยลูกเต๋า"',
     start: () => [],
     check: (blocks) => _command(
       blocks,
-      '!roll',
-      'ต่อบล็อก "ทอยลูกเต๋า" ใต้เหตุการณ์ !roll',
+      '/roll',
+      'ต่อบล็อก "ทอยลูกเต๋า" ใต้เหตุการณ์ /roll',
       (b) => allActions(b.actions).any((a) => a.type == ActionType.dice),
     ),
   ),
   Challenge(
     id: 'members',
     title: 'ด่าน 10: นับสมาชิก',
-    goal: 'เมื่อพิมพ์ !members ให้บอทบอกจำนวนสมาชิก',
+    goal: 'เมื่อพิมพ์ /members ให้บอทบอกจำนวนสมาชิก',
     tip: 'ใช้บล็อก "บอกจำนวนสมาชิก"',
     start: () => [],
     check: (blocks) => _command(
       blocks,
-      '!members',
-      'ต่อบล็อก "บอกจำนวนสมาชิก" ใต้เหตุการณ์ !members',
+      '/members',
+      'ต่อบล็อก "บอกจำนวนสมาชิก" ใต้เหตุการณ์ /members',
       (b) => allActions(b.actions).any((a) => a.type == ActionType.count),
     ),
   ),
   Challenge(
     id: 'thread',
     title: 'ด่าน 11: เปิดเธรด',
-    goal: 'เมื่อพิมพ์ !talk ให้บอทสร้างเธรดไว้คุยต่อ',
+    goal: 'เมื่อพิมพ์ /talk ให้บอทสร้างเธรดไว้คุยต่อ',
     tip: 'ใช้บล็อก "สร้างเธรด" และตั้งชื่อเธรด',
     start: () => [],
     check: (blocks) => _command(
       blocks,
-      '!talk',
-      'ต่อบล็อก "สร้างเธรด" ใต้เหตุการณ์ !talk',
+      '/talk',
+      'ต่อบล็อก "สร้างเธรด" ใต้เหตุการณ์ /talk',
       (b) => allActions(b.actions).any((a) => a.type == ActionType.thread),
     ),
   ),

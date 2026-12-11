@@ -8,6 +8,7 @@ void main() {
   final blocks = [
     TriggerBlock(
       TriggerType.command,
+      value: '!x',
       actions: [
         ActionBlock(ActionType.mention, 'hi'),
         ActionBlock(ActionType.pin),

@@ -2,13 +2,17 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+/// The app's mascot, as a link a bot anywhere can send.
+const mascotUrl =
+    'https://raw.githubusercontent.com/khubun83-art/razy-demo/main/image/Friendly%20blue-purple%20robot%20on%20transparency.png';
+
 /// Blocks that start a stack: when something happens.
 enum TriggerType {
-  command('เมื่อมีคนพิมพ์คำสั่ง', 'คำสั่ง', '!ping', Icons.terminal_rounded),
+  command('เมื่อมีคนพิมพ์คำสั่ง', 'คำสั่ง', '/ping', Icons.terminal_rounded),
   startsWith(
     'เมื่อข้อความขึ้นต้นด้วย',
     'คำนำหน้า',
-    '!say',
+    '/say',
     Icons.keyboard_rounded,
   ),
   contains('เมื่อข้อความมีคำว่า', 'คำ', 'สวัสดี', Icons.search_rounded),
@@ -41,6 +45,7 @@ enum TriggerType {
     ],
     join => const [
       ActionType.send,
+      ActionType.image,
       ActionType.mention,
       ActionType.embed,
       ActionType.random,
@@ -56,6 +61,7 @@ enum TriggerType {
     // A member who left cannot be messaged or given anything.
     leave => const [
       ActionType.send,
+      ActionType.image,
       ActionType.mention,
       ActionType.embed,
       ActionType.random,
@@ -97,7 +103,8 @@ enum ActionType {
   count('บอกจำนวนสมาชิก', 'ข้อความนำ', 'สมาชิกตอนนี้', Icons.groups_rounded),
   unrole('ถอดยศ', 'ชื่อยศ', 'สมาชิก', Icons.remove_moderator_rounded),
   thread('สร้างเธรด', 'ชื่อเธรด', 'คุยกันต่อ', Icons.forum_rounded),
-  timeout('ปิดปากชั่วคราว', 'นาที', '5', Icons.volume_off_rounded);
+  timeout('ปิดปากชั่วคราว', 'นาที', '5', Icons.volume_off_rounded),
+  image('ส่งรูปภาพ', 'ลิงก์รูป', mascotUrl, Icons.image_rounded);
 
   const ActionType(this.label, this.field, this.initial, this.icon);
 
@@ -250,8 +257,57 @@ class TriggerBlock {
   String channel;
   final List<ActionBlock> actions;
 
+  /// A command written with `/` becomes a real Discord slash command.
+  /// "Starts with" ones take the rest of the line as a `text` option.
+  bool get isSlash =>
+      (type == TriggerType.command || type == TriggerType.startsWith) &&
+      value.trim().startsWith('/');
+
+  /// The name Discord accepts: lower case, no spaces or symbols.
+  String get slashName {
+    final name = value
+        .trim()
+        .substring(1)
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'\s+'), '-')
+        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}_-]', unicode: true), '');
+    if (name.isEmpty) return 'cmd';
+    return name.length > 32 ? name.substring(0, 32) : name;
+  }
+
+  /// Blocks that can go under this one. A slash command has no message to
+  /// delete, pin, react to or start a thread from.
+  List<ActionType> get allowed => [
+    for (final a in type.actions)
+      if (!isSlash || !_needsMessage.contains(a)) a,
+  ];
+
   /// [channel] as typed, without a leading `#`.
   String get room => channel.trim().replaceFirst(RegExp('^#'), '');
+}
+
+const _needsMessage = {
+  ActionType.delete,
+  ActionType.react,
+  ActionType.pin,
+  ActionType.thread,
+};
+
+String _imageUrl(String text) {
+  final url = Uri.tryParse(text.trim());
+  return url != null && url.isScheme('https') && url.host.isNotEmpty
+      ? text.trim()
+      : mascotUrl;
+}
+
+/// Slash blocks grouped by command name: Discord allows each name once.
+Map<String, List<TriggerBlock>> _slashGroups(Iterable<TriggerBlock> blocks) {
+  final groups = <String, List<TriggerBlock>>{};
+  for (final b in blocks) {
+    if (b.isSlash) groups.putIfAbsent(b.slashName, () => []).add(b);
+  }
+  return groups;
 }
 
 // A JSON string is also a valid Python and JavaScript string literal.
@@ -315,9 +371,153 @@ String _jsTest(ActionBlock a) => switch (a.condition) {
   Condition.longerThan => 'message.content.length > ${_length(a.value)}',
 };
 
+/// One block inside a slash command, where there is no message to answer.
+List<String> _pySlash(
+  ActionBlock a,
+  List<String> Function(Iterable<ActionBlock>, String) body,
+) {
+  List<String> guild(List<String> lines) => [
+    'if interaction.guild:',
+    for (final line in lines) '    $line',
+  ];
+  List<String> allowed(String call) => guild([
+    'try:',
+    '    await $call',
+    'except discord.Forbidden:',
+    '    pass',
+  ]);
+  List<String> nested(List<ActionBlock> list) => [
+    for (final line in body(list, 'interaction')) '    $line',
+    if (list.isEmpty) '    pass',
+  ];
+  List<String> say(String what) => ['await say(interaction, $what)'];
+  return switch (a.type) {
+    ActionType.send || ActionType.reply => say(_quote(a.value)),
+    ActionType.image => say(
+      'embed=discord.Embed().set_image(url=${_quote(_imageUrl(a.value))})',
+    ),
+    ActionType.embed => say(
+      'embed=discord.Embed(title=${_quote(_title(a.value))})',
+    ),
+    ActionType.random => say('random.choice(${jsonEncode(_choices(a.value))})'),
+    ActionType.dice => say('f"🎲 {random.randint(1, ${_sides(a.value)})}"'),
+    ActionType.echo => say('text or "..."'),
+    ActionType.mention => say(
+      'interaction.user.mention + ${_quote(' ${a.value}')}',
+    ),
+    ActionType.count => guild(
+      say('${_quote('${a.value} ')} + str(interaction.guild.member_count)'),
+    ),
+    ActionType.dm => ['await interaction.user.send(${_quote(a.value)})'],
+    ActionType.role || ActionType.unrole => guild([
+      'role = discord.utils.get(interaction.guild.roles, name=${_quote(a.value.trim())})',
+      'if role:',
+      '    await interaction.user.${a.type == ActionType.role ? 'add' : 'remove'}_roles(role)',
+    ]),
+    ActionType.nick => allowed(
+      'interaction.user.edit(nick=${_quote(a.value)})',
+    ),
+    ActionType.timeout => allowed(
+      'interaction.user.timeout(datetime.timedelta(minutes=${_seconds(a.value)}))',
+    ),
+    ActionType.wait ||
+    ActionType.typing => ['await asyncio.sleep(${_seconds(a.value)})'],
+    ActionType.log => ['print(${_quote(a.value)})'],
+    ActionType.repeat => [
+      'for _ in range(${_times(a.value)}):',
+      ...nested(a.then),
+    ],
+    ActionType.when => [
+      'if ${switch (a.condition) {
+        Condition.contains => '${_quote(a.value.trim())} in text',
+        Condition.hasRole => 'interaction.guild and discord.utils.get(interaction.user.roles, name=${_quote(a.value.trim())})',
+        Condition.isAdmin => 'interaction.guild and interaction.user.guild_permissions.administrator',
+        Condition.chance => 'random.random() * 100 < ${_percent(a.value)}',
+        Condition.longerThan => 'len(text) > ${_length(a.value)}',
+      }}:',
+      ...nested(a.then),
+      if (a.otherwise.isNotEmpty) ...['else:', ...nested(a.otherwise)],
+    ],
+    ActionType.delete ||
+    ActionType.react ||
+    ActionType.pin ||
+    ActionType.thread ||
+    ActionType.status => const [],
+  };
+}
+
+List<String> _jsSlash(
+  ActionBlock a,
+  List<String> Function(Iterable<ActionBlock>, String) body,
+) {
+  List<String> say(String what) => ['await say(interaction, $what);'];
+  List<String> nested(List<ActionBlock> list) => [
+    for (final line in body(list, 'interaction')) '  $line',
+  ];
+  String role(String verb) =>
+      '{ const role = interaction.guild?.roles.cache.find((r) => r.name === ${_quote(a.value.trim())}); '
+      'if (role) await interaction.member.roles.$verb(role); }';
+  return switch (a.type) {
+    ActionType.send || ActionType.reply => say(_quote(a.value)),
+    ActionType.image => say(
+      '{ embeds: [new EmbedBuilder().setImage(${_quote(_imageUrl(a.value))})] }',
+    ),
+    ActionType.embed => say(
+      '{ embeds: [new EmbedBuilder().setTitle(${_quote(_title(a.value))})] }',
+    ),
+    ActionType.random => say('pick(${jsonEncode(_choices(a.value))})'),
+    ActionType.dice => say(
+      '"🎲 " + (Math.floor(Math.random() * ${_sides(a.value)}) + 1)',
+    ),
+    ActionType.echo => say('text || "..."'),
+    ActionType.mention => say(
+      'interaction.user.toString() + ${_quote(' ${a.value}')}',
+    ),
+    ActionType.count => [
+      'if (interaction.guild) await say(interaction, ${_quote('${a.value} ')} + interaction.guild.memberCount);',
+    ],
+    ActionType.dm => ['await interaction.user.send(${_quote(a.value)});'],
+    ActionType.role => [role('add')],
+    ActionType.unrole => [role('remove')],
+    ActionType.nick => [
+      'await interaction.member?.setNickname(${_quote(a.value)}).catch(() => {});',
+    ],
+    ActionType.timeout => [
+      'await interaction.member?.timeout(${(_seconds(a.value) * 60000).round()}).catch(() => {});',
+    ],
+    ActionType.wait || ActionType.typing => [
+      'await sleep(${(_seconds(a.value) * 1000).round()});',
+    ],
+    ActionType.log => ['console.log(${_quote(a.value)});'],
+    ActionType.repeat => [
+      'for (let i = 0; i < ${_times(a.value)}; i++) {',
+      ...nested(a.then),
+      '}',
+    ],
+    ActionType.when => [
+      'if (${switch (a.condition) {
+        Condition.contains => 'text.includes(${_quote(a.value.trim())})',
+        Condition.hasRole => 'interaction.member?.roles.cache.some((r) => r.name === ${_quote(a.value.trim())})',
+        Condition.isAdmin => 'interaction.member?.permissions.has("Administrator")',
+        Condition.chance => 'Math.random() * 100 < ${_percent(a.value)}',
+        Condition.longerThan => 'text.length > ${_length(a.value)}',
+      }}) {',
+      ...nested(a.then),
+      if (a.otherwise.isNotEmpty) ...['} else {', ...nested(a.otherwise)],
+      '}',
+    ],
+    ActionType.delete ||
+    ActionType.react ||
+    ActionType.pin ||
+    ActionType.thread ||
+    ActionType.status => const [],
+  };
+}
+
 String generatePython(List<TriggerBlock> blocks) {
   final used = _usable(blocks).toList();
-  final messages = used.where((b) => b.type.isMessage).toList();
+  final messages = used.where((b) => b.type.isMessage && !b.isSlash).toList();
+  final slashes = _slashGroups(used);
   final joins = used.where((b) => b.type == TriggerType.join).toList();
   final readies = used.where((b) => b.type == TriggerType.ready).toList();
   final leaves = used.where((b) => b.type == TriggerType.leave).toList();
@@ -338,6 +538,11 @@ String generatePython(List<TriggerBlock> blocks) {
   ]) => [
     for (final a in actions)
       ...switch (a.type) {
+        _ when channel == 'interaction' => _pySlash(a, body),
+        ActionType.image => post(
+          channel,
+          'embed=discord.Embed().set_image(url=${_quote(_imageUrl(a.value))})',
+        ),
         ActionType.send => post(channel, _quote(a.value)),
         ActionType.embed => post(
           channel,
@@ -484,14 +689,68 @@ String generatePython(List<TriggerBlock> blocks) {
     if (messages.isNotEmpty) 'intents.message_content = True',
     if (joins.isNotEmpty || leaves.isNotEmpty) 'intents.members = True',
     'client = discord.Client(intents=intents)',
+    if (slashes.isNotEmpty) ...[
+      'tree = discord.app_commands.CommandTree(client)',
+      '',
+      '',
+      'async def say(interaction, content=None, **kwargs):',
+      '    interaction.extras["said"] = True',
+      '    if interaction.response.is_done():',
+      '        await interaction.followup.send(content, **kwargs)',
+      '    else:',
+      '        await interaction.response.send_message(content, **kwargs)',
+    ],
   ];
-  if (readies.isNotEmpty) {
+  if (readies.isNotEmpty || slashes.isNotEmpty) {
     out.addAll([
       '',
       '',
       '@client.event',
       'async def on_ready():',
-      ...indent(body(readies.expand((b) => b.actions), ''), 1),
+      ...indent([
+        if (slashes.isNotEmpty) ...[
+          'for guild in client.guilds:',
+          '    tree.copy_global_to(guild=guild)',
+          '    await tree.sync(guild=guild)',
+        ],
+        ...body(readies.expand((b) => b.actions), ''),
+      ], 1),
+    ]);
+  }
+  var number = 0;
+  for (final MapEntry(key: name, value: stacks) in slashes.entries) {
+    final option = stacks.any((b) => b.type == TriggerType.startsWith);
+    final rooms = {for (final b in stacks) b.room};
+    final limited = !rooms.contains('');
+    out.addAll([
+      '',
+      '',
+      '@tree.command(name=${_quote(name)}, description=${_quote('คำสั่ง $name')})',
+      'async def slash_${number++}(interaction: discord.Interaction${option ? ', text: str = ""' : ''}):',
+      ...indent([
+        if (!option) 'text = ""',
+        if (limited) ...[
+          'if getattr(interaction.channel, "name", None) not in ${jsonEncode(rooms.toList())}:',
+          '    await say(interaction, ${_quote('ใช้คำสั่งนี้ในห้อง ${rooms.map((r) => '#$r').join(' ')}')}, ephemeral=True)',
+          '    return',
+        ],
+        // Discord gives up after three seconds without an answer.
+        if (stacks.any(
+          (b) => _all(b.actions).any(
+            (a) => a.type == ActionType.wait || a.type == ActionType.typing,
+          ),
+        ))
+          'await interaction.response.defer()',
+        for (final b in stacks)
+          if (b.room.isEmpty || rooms.length == 1)
+            ...body(b.actions, 'interaction')
+          else ...[
+            'if getattr(interaction.channel, "name", None) == ${_quote(b.room)}:',
+            ...indent(body(b.actions, 'interaction'), 1),
+          ],
+        'if not interaction.extras.get("said"):',
+        '    await say(interaction, "เรียบร้อย", ephemeral=True)',
+      ], 1),
     ]);
   }
   if (messages.isNotEmpty) {
@@ -536,7 +795,8 @@ String generatePython(List<TriggerBlock> blocks) {
 
 String generateJavaScript(List<TriggerBlock> blocks) {
   final used = _usable(blocks).toList();
-  final messages = used.where((b) => b.type.isMessage).toList();
+  final messages = used.where((b) => b.type.isMessage && !b.isSlash).toList();
+  final slashes = _slashGroups(used);
   final joins = used.where((b) => b.type == TriggerType.join).toList();
   final readies = used.where((b) => b.type == TriggerType.ready).toList();
   final leaves = used.where((b) => b.type == TriggerType.leave).toList();
@@ -552,6 +812,10 @@ String generateJavaScript(List<TriggerBlock> blocks) {
   ]) => [
     for (final a in actions)
       ...switch (a.type) {
+        _ when channel == 'interaction' => _jsSlash(a, body),
+        ActionType.image => [
+          'await $channel.send({ embeds: [new EmbedBuilder().setImage(${_quote(_imageUrl(a.value))})] });',
+        ],
         ActionType.send => ['await $channel.send(${_quote(a.value)});'],
         ActionType.embed => [
           'await $channel.send({ embeds: [new EmbedBuilder().setTitle(${_quote(_title(a.value))})] });',
@@ -645,7 +909,7 @@ String generateJavaScript(List<TriggerBlock> blocks) {
   ].map((name) => 'GatewayIntentBits.$name').join(', ');
 
   final out = <String>[
-    'const { Client, Events, GatewayIntentBits${used.any((b) => _all(b.actions).any((a) => a.type == ActionType.embed)) ? ', EmbedBuilder' : ''} } = require("discord.js");',
+    'const { Client, Events, GatewayIntentBits${used.any((b) => _all(b.actions).any((a) => a.type == ActionType.embed || a.type == ActionType.image)) ? ', EmbedBuilder' : ''} } = require("discord.js");',
     if (waits) 'const { setTimeout: sleep } = require("node:timers/promises");',
     '',
     if (used.any(
@@ -655,13 +919,73 @@ String generateJavaScript(List<TriggerBlock> blocks) {
     '',
     'const client = new Client({ intents: [$intents] });',
   ];
-  if (readies.isNotEmpty) {
+  if (slashes.isNotEmpty) {
+    out.addAll([
+      '',
+      'const commands = [',
+      for (final MapEntry(key: name, value: stacks) in slashes.entries)
+        '  ${jsonEncode({
+          'name': name,
+          'description': 'คำสั่ง $name',
+          if (stacks.any((b) => b.type == TriggerType.startsWith)) 'options': [
+              {'type': 3, 'name': 'text', 'description': 'ข้อความ'},
+            ],
+        })},',
+      '];',
+      '',
+      'const say = (interaction, data) => {',
+      '  interaction.said = true;',
+      '  return interaction.replied || interaction.deferred',
+      '    ? interaction.followUp(data)',
+      '    : interaction.reply(data);',
+      '};',
+    ]);
+  }
+  if (readies.isNotEmpty || slashes.isNotEmpty) {
     out.addAll([
       '',
       'client.once(Events.ClientReady, async () => {',
+      if (slashes.isNotEmpty) '  for (const guild of client.guilds.cache.values()) await guild.commands.set(commands);',
       for (final line in body(readies.expand((b) => b.actions), '')) '  $line',
       '});',
     ]);
+  }
+  if (slashes.isNotEmpty) {
+    out.addAll([
+      '',
+      'client.on(Events.InteractionCreate, async (interaction) => {',
+      '  if (!interaction.isChatInputCommand()) return;',
+    ]);
+    for (final MapEntry(key: name, value: stacks) in slashes.entries) {
+      final rooms = {for (final b in stacks) b.room};
+      out.addAll([
+        '  if (interaction.commandName === ${_quote(name)}) {',
+        '    const text = interaction.options.getString("text") ?? "";',
+        if (!rooms.contains('')) ...[
+          '    if (!${jsonEncode(rooms.toList())}.includes(interaction.channel.name)) {',
+          '      await say(interaction, { content: ${_quote('ใช้คำสั่งนี้ในห้อง ${rooms.map((r) => '#$r').join(' ')}')}, flags: 64 });',
+          '      return;',
+          '    }',
+        ],
+        if (stacks.any(
+          (b) => _all(b.actions).any(
+            (a) => a.type == ActionType.wait || a.type == ActionType.typing,
+          ),
+        ))
+          '    await interaction.deferReply();',
+        for (final b in stacks)
+          if (b.room.isEmpty || rooms.length == 1) ...[
+            for (final line in body(b.actions, 'interaction')) '    $line',
+          ] else ...[
+            '    if (interaction.channel.name === ${_quote(b.room)}) {',
+            for (final line in body(b.actions, 'interaction')) '      $line',
+            '    }',
+          ],
+        '    if (!interaction.said) await say(interaction, { content: "เรียบร้อย", flags: 64 });',
+        '  }',
+      ]);
+    }
+    out.add('});');
   }
   if (messages.isNotEmpty) {
     out.addAll([

@@ -4,7 +4,7 @@ import 'package:razybot/pages/builder_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 List<TriggerBlock> _stack(ActionBlock block) => [
-  TriggerBlock(TriggerType.command, actions: [block]),
+  TriggerBlock(TriggerType.command, value: '!ping', actions: [block]),
 ];
 
 void main() {

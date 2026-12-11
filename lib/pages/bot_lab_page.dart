@@ -123,7 +123,10 @@ class _BotLabPageState extends State<BotLabPage> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Text(line.text),
+                if (line.kind == SimKind.image)
+                  _picture(line.text)
+                else
+                  Text(line.text),
               ],
             ),
           ),
@@ -131,6 +134,15 @@ class _BotLabPageState extends State<BotLabPage> {
       ),
     );
   }
+
+  /// The mascot comes from the app; other links are fetched.
+  Widget _picture(String url) => url == mascotUrl
+      ? Image.asset(AppColors.logo, height: 140)
+      : Image.network(
+          url,
+          height: 140,
+          errorBuilder: (_, _, _) => const Text('🖼️ โหลดรูปไม่ได้'),
+        );
 
   @override
   Widget build(BuildContext context) => Scaffold(

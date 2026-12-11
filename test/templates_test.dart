@@ -25,8 +25,8 @@ void main() {
   test('a room limits where the pretend bot answers', () {
     final sim = BotSim(botTemplates[1].build({TemplateField.room: 'games'}));
     expect(sim.rooms, [BotSim.lobby, 'games']);
-    expect(sim.message('!dice'), isEmpty);
+    expect(sim.message('/dice'), isEmpty);
     sim.room = 'games';
-    expect(sim.message('!dice'), hasLength(1));
+    expect(sim.message('/dice'), hasLength(1));
   });
 }

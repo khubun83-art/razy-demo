@@ -8,6 +8,7 @@ void main() {
     final blocks = [
       TriggerBlock(
         TriggerType.command,
+        value: '!ping',
         actions: [ActionBlock(ActionType.send, 'say "hi"')],
       ),
     ];
@@ -32,7 +33,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: BuilderPage())),
+      MaterialApp(
+        home: Scaffold(
+          body: BuilderPage(
+            // A text command: slash commands have no message to react to.
+            blocks: [TriggerBlock(TriggerType.command, value: '!ping')],
+          ),
+        ),
+      ),
     );
 
     Future<void> tap(Finder finder) async {

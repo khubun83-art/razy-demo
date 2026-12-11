@@ -35,6 +35,7 @@ const _actionColors = {
   ActionType.unrole: Color(0xFF9F1239),
   ActionType.thread: Color(0xFF57534E),
   ActionType.timeout: Color(0xFF7F1D1D),
+  ActionType.image: Color(0xFF7F1D1D),
 };
 
 /// Snap blocks together, then turn them into bot code.
@@ -127,7 +128,7 @@ class _BuilderPageState extends State<BuilderPage> {
     final type = await _pick(
       'ต่อบล็อกคำสั่ง',
       [
-        for (final a in trigger.type.actions)
+        for (final a in trigger.allowed)
           if (!_container(a) || depth < _maxDepth) a,
       ],
       (a) => a.label,
@@ -159,7 +160,7 @@ class _BuilderPageState extends State<BuilderPage> {
     Object data,
   ) => switch (data) {
     ActionType type =>
-      trigger.type.actions.contains(type) &&
+      trigger.allowed.contains(type) &&
           (!_container(type) || depth < _maxDepth),
     // A block cannot go inside itself.
     _Moving moving =>
@@ -183,7 +184,7 @@ class _BuilderPageState extends State<BuilderPage> {
   }
 
   bool _allowed(TriggerBlock trigger, ActionBlock block) =>
-      trigger.type.actions.contains(block.type) &&
+      trigger.allowed.contains(block.type) &&
       [...block.then, ...block.otherwise].every((a) => _allowed(trigger, a));
 
   bool _holds(ActionBlock block, List<ActionBlock> list) =>

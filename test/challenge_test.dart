@@ -10,7 +10,7 @@ Map<String, List<TriggerBlock>> _answers() => {
   'ping': [
     TriggerBlock(
       TriggerType.command,
-      value: '!ping',
+      value: '/ping',
       actions: [ActionBlock(ActionType.send, 'Pong!')],
     ),
   ],
@@ -24,7 +24,7 @@ Map<String, List<TriggerBlock>> _answers() => {
   'two-steps': [
     TriggerBlock(
       TriggerType.command,
-      value: '!hello',
+      value: '/hello',
       actions: [
         ActionBlock(ActionType.react, '👋'),
         ActionBlock(ActionType.send, 'hi'),
@@ -34,7 +34,7 @@ Map<String, List<TriggerBlock>> _answers() => {
   'coin': [
     TriggerBlock(
       TriggerType.command,
-      value: '!coin',
+      value: '/coin',
       actions: [ActionBlock(ActionType.random, 'หัว,ก้อย')],
     ),
   ],
@@ -53,7 +53,7 @@ Map<String, List<TriggerBlock>> _answers() => {
   'if-else': [
     TriggerBlock(
       TriggerType.command,
-      value: '!vip',
+      value: '/vip',
       actions: [
         ActionBlock.when(
           Condition.hasRole,
@@ -67,7 +67,7 @@ Map<String, List<TriggerBlock>> _answers() => {
   'admin-only': [
     TriggerBlock(
       TriggerType.command,
-      value: '!admin',
+      value: '/admin',
       actions: [
         ActionBlock.when(
           Condition.isAdmin,
@@ -81,21 +81,21 @@ Map<String, List<TriggerBlock>> _answers() => {
   'dice': [
     TriggerBlock(
       TriggerType.command,
-      value: '!roll',
+      value: '/roll',
       actions: [ActionBlock(ActionType.dice)],
     ),
   ],
   'members': [
     TriggerBlock(
       TriggerType.command,
-      value: '!members',
+      value: '/members',
       actions: [ActionBlock(ActionType.count)],
     ),
   ],
   'thread': [
     TriggerBlock(
       TriggerType.command,
-      value: '!talk',
+      value: '/talk',
       actions: [ActionBlock(ActionType.thread)],
     ),
   ],
@@ -136,9 +136,9 @@ void main() {
   });
 
   test('a wrong answer gets a hint that says what is missing', () {
-    expect(challenges[0].check([]), contains('!ping'));
+    expect(challenges[0].check([]), contains('/ping'));
     expect(
-      challenges[0].check([TriggerBlock(TriggerType.command, value: '!ping')]),
+      challenges[0].check([TriggerBlock(TriggerType.command, value: '/ping')]),
       contains('pong'),
     );
     expect(
@@ -162,7 +162,7 @@ void main() {
       challenges[0].check([
         TriggerBlock(
           TriggerType.command,
-          value: ' !ping ',
+          value: ' /ping ',
           actions: [ActionBlock(ActionType.reply, 'PONG')],
         ),
       ]),
