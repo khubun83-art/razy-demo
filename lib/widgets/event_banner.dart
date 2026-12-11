@@ -91,7 +91,7 @@ class _EventBannerState extends State<EventBanner>
     return GestureDetector(
       onTap: _openEvent,
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
         decoration: cardDecoration(context, border: AppColors.accent),
         child: ClipRect(
           child: LayoutBuilder(

@@ -58,22 +58,27 @@ class HomePage extends StatelessWidget {
         const SizedBox(height: 16),
         _Next(progress: progress),
         const SizedBox(height: 8),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        // Two halves, so they line up with the course boxes below.
+        Row(
           children: [
-            TextButton.icon(
-              onPressed: () =>
-                  Navigator.of(context)
-                      .push(SmoothPageRoute(const DevPortalPage())),
-              icon: const Icon(Icons.smart_toy_rounded, size: 18),
-              label: Text(tr(context, 'วิธีสร้างบอท', 'Make a bot')),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context)
+                        .push(SmoothPageRoute(const DevPortalPage())),
+                icon: const Icon(Icons.smart_toy_rounded, size: 18),
+                label: Text(tr(context, 'วิธีสร้างบอท', 'Make a bot')),
+              ),
             ),
-            TextButton.icon(
-              onPressed: () =>
-                  Navigator.of(context)
-                      .push(SmoothPageRoute(const TokenPage())),
-              icon: const Icon(Icons.key_rounded, size: 18),
-              label: Text(tr(context, 'ใส่ Token', 'Add token')),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.of(context)
+                        .push(SmoothPageRoute(const TokenPage())),
+                icon: const Icon(Icons.key_rounded, size: 18),
+                label: Text(tr(context, 'ใส่ Token', 'Add token')),
+              ),
             ),
           ],
         ),
@@ -201,7 +206,7 @@ class _Next extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
               child: Column(

@@ -232,24 +232,44 @@ class _DevApplyPageState extends State<DevApplyPage> {
       ),
       _field('dev-age', 'อายุ', (v) => _age = v, 3, number: true),
       _field('dev-about', 'อยากทำเทมเพลตอะไร', (v) => _about = v, 300),
-      const Text('วิธีจ่ายเงิน'),
-      Wrap(
-        spacing: 8,
-        children: [
-          for (final m in payMethods.entries)
-            ChoiceChip(
-              label: Text(m.value),
-              selected: _method == m.key,
-              onSelected: (_) => setState(() {
-                _method = m.key;
-                _proof = '';
-              }),
-            ),
-        ],
+      const Padding(
+        padding: EdgeInsets.only(top: 4, bottom: 8),
+        child: Text('วิธีจ่ายเงิน', style: TextStyle(fontSize: 17)),
       ),
+      for (final m in payMethods.entries)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Container(
+            decoration: cardDecoration(
+              context,
+              border: _method == m.key ? AppColors.accent : null,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
+                title: Text(m.value),
+                trailing: Icon(
+                  _method == m.key
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: _method == m.key
+                      ? AppColors.accent
+                      : context.colors.muted,
+                ),
+                onTap: () => setState(() {
+                  _method = m.key;
+                  _proof = '';
+                }),
+              ),
+            ),
+          ),
+        ),
       if (_method != 'angpao')
-        SelectableText(
-          _payment.isEmpty ? 'ผู้ดูแลยังไม่ได้ใส่ช่องทางรับเงิน' : _payment,
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 12),
+          child: SelectableText(
+            _payment.isEmpty ? 'ผู้ดูแลยังไม่ได้ใส่ช่องทางรับเงิน' : _payment,
+          ),
         ),
       _field(
         'dev-proof-$_method',
@@ -290,12 +310,16 @@ class _DevApplyPageState extends State<DevApplyPage> {
     ValueChanged<String> onChanged,
     int max, {
     bool number = false,
-  }) => TextFormField(
-    key: ValueKey(key),
-    maxLength: max,
-    keyboardType: number ? TextInputType.number : null,
-    // The parent consent box follows the age as it is typed.
-    onChanged: (v) => number ? setState(() => onChanged(v)) : onChanged(v),
-    decoration: InputDecoration(labelText: label),
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(
+      key: ValueKey(key),
+      maxLength: max,
+      keyboardType: number ? TextInputType.number : null,
+      // The parent consent box follows the age as it is typed.
+      onChanged: (v) => number ? setState(() => onChanged(v)) : onChanged(v),
+      // No counter, so every gap is the same.
+      decoration: InputDecoration(labelText: label, counterText: ''),
+    ),
   );
 }

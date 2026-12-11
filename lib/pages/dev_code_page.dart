@@ -63,7 +63,11 @@ class _DevCodePageState extends State<DevCodePage> {
           TextField(
             controller: _title,
             maxLength: 30,
-            decoration: const InputDecoration(labelText: 'ชื่อเทมเพลต'),
+            decoration: const InputDecoration(
+              labelText: 'ชื่อเทมเพลต',
+              counterText: '',
+              helperText: 'ไม่เกิน 30 ตัวอักษร',
+            ),
           ),
           TextField(
             controller: _code,
