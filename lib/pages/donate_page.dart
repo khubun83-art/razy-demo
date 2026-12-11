@@ -54,11 +54,14 @@ class _DonatePageState extends State<DonatePage> {
   Future<void> _attach() async {
     final slip = await pickPicture(1080);
     if (slip == null || !mounted) return;
+    final found = slip.length > 600000
+        ? 'รูปใหญ่เกินไป เลือกรูปอื่น'
+        : slipProblem(slip, _method);
     setState(() {
-      _slip = slip;
-      _message = slip.length > 600000
-          ? tr(context, 'รูปใหญ่เกินไป เลือกรูปอื่น', 'Picture too large')
-          : '';
+      _slip = found == null ? slip : null;
+      _message = found == null
+          ? ''
+          : tr(context, found, 'Not a transfer slip with a readable QR');
     });
   }
 
@@ -121,7 +124,10 @@ class _DonatePageState extends State<DonatePage> {
                     ButtonSegment(value: m.key, label: Text(m.value)),
                 ],
                 selected: {_method},
-                onSelectionChanged: (v) => setState(() => _method = v.first),
+                onSelectionChanged: (v) => setState(() {
+                  _method = v.first;
+                  _slip = null;
+                }),
               ),
               const SizedBox(height: 12),
               if (code == null)

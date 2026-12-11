@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/lang.dart';
+import '../data/en_ui.dart';
 import '../data/blocks.dart';
 import '../data/templates.dart';
 import '../state/progress.dart';
@@ -49,8 +51,10 @@ class _CombinePageState extends State<CombinePage> {
     ..showSnackBar(SnackBar(content: Text(text)));
 
   void _create() {
-    if (_on.isEmpty) return _say('เปิดอย่างน้อย 1 เทมเพลต');
-    if (_project.trim().isEmpty) return _say('ตั้งชื่อก่อนสร้าง');
+    if (_on.isEmpty) return _say(trData(context, 'เปิดอย่างน้อย 1 เทมเพลต'));
+    if (_project.trim().isEmpty) {
+      return _say(trData(context, 'ตั้งชื่อก่อนสร้าง'));
+    }
     final blocks = _build();
     if (!ProgressScope.read(context).saveProject(_project, blocks)) {
       return _say(
@@ -64,20 +68,20 @@ class _CombinePageState extends State<CombinePage> {
   Widget build(BuildContext context) {
     final progress = ProgressScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('รวมเทมเพลต')),
+      appBar: AppBar(title: Text(trData(context, 'รวมเทมเพลต'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             if (progress.projectNames.isNotEmpty) ...[
-              const Text('ที่สร้างไว้'),
+              Text(trData(context, 'ที่สร้างไว้')),
               for (final name in progress.projectNames)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.folder_rounded),
                   title: Text(name),
                   trailing: IconButton(
-                    tooltip: 'ลบ $name',
+                    tooltip: tr(context, 'ลบ $name', 'Delete $name'),
                     icon: const Icon(Icons.delete_outline_rounded),
                     onPressed: () => progress.deleteProject(name),
                   ),
@@ -91,14 +95,16 @@ class _CombinePageState extends State<CombinePage> {
               initialValue: _project,
               onChanged: (v) => _project = v,
               maxLength: 30,
-              decoration: const InputDecoration(labelText: 'ชื่อที่บันทึก'),
+              decoration: InputDecoration(
+                labelText: trData(context, 'ชื่อที่บันทึก'),
+              ),
             ),
             for (final field in TemplateField.values)
               if (field == TemplateField.role || field == TemplateField.devRole)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: RoleListField(
-                    label: field.label,
+                    label: trData(context, field.label),
                     initial: field.initial,
                     onChanged: (v) => _values[field] = v,
                   ),
@@ -109,15 +115,17 @@ class _CombinePageState extends State<CombinePage> {
                   child: TextFormField(
                     initialValue: _values[field] ?? field.initial,
                     onChanged: (v) => _values[field] = v,
-                    decoration: InputDecoration(labelText: field.label),
+                    decoration: InputDecoration(
+                      labelText: trData(context, field.label),
+                    ),
                   ),
                 ),
             for (final template in _templates)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(template.title),
+                title: Text(trData(context, template.title)),
                 subtitle: Text(
-                  template.text,
+                  trData(context, template.text),
                   style: TextStyle(color: context.colors.muted, fontSize: 12),
                 ),
                 value: _on.contains(template.title),
@@ -132,10 +140,10 @@ class _CombinePageState extends State<CombinePage> {
                   Navigator.of(context)
                       .push(SmoothPageRoute(BotLabPage(blocks: _build()))),
               icon: const Icon(Icons.chat_bubble_rounded),
-              label: const Text('ลองคุยก่อน'),
+              label: Text(trData(context, 'ลองคุยก่อน')),
             ),
             const SizedBox(height: 8),
-            PrimaryButton(label: 'สร้าง', onPressed: _create),
+            PrimaryButton(label: trData(context, 'สร้าง'), onPressed: _create),
           ],
         ),
       ),

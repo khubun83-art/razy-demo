@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/en_ui.dart';
 import '../data/error_help.dart';
 import '../data/slash_snippets.dart';
 import '../state/bot_token.dart';
@@ -128,7 +129,7 @@ class _RunPageState extends State<RunPage> {
     if (!mounted) return;
     setState(() {
       if (token == null) {
-        _output = 'รหัสผ่านไม่ถูกต้อง';
+        _output = trData(context, 'รหัสผ่านไม่ถูกต้อง');
       } else {
         botToken = token;
         _filled++;
@@ -187,7 +188,12 @@ class _RunPageState extends State<RunPage> {
       final names = await tokenVault.names();
       if (names.isEmpty) {
         if (mounted) {
-          setState(() => _output = 'ใส่ Token ของบอทในช่องด้านบนก่อนรัน');
+          setState(
+            () => _output = trData(
+              context,
+              'ใส่ Token ของบอทในช่องด้านบนก่อนรัน',
+            ),
+          );
         }
         return;
       }
@@ -197,16 +203,16 @@ class _RunPageState extends State<RunPage> {
       // Asked every time: a saved token is never kept unlocked.
       final password = await unlockTokens(context);
       if (password == null || !mounted) return;
-      setState(() => _output = 'กำลังปลดล็อก...');
+      setState(() => _output = trData(context, 'กำลังปลดล็อก...'));
       final saved = await tokenVault.read(name, password);
       if (!mounted) return;
       if (saved == null) {
-        setState(() => _output = 'รหัสผ่านไม่ถูกต้อง');
+        setState(() => _output = trData(context, 'รหัสผ่านไม่ถูกต้อง'));
         return;
       }
       token = saved;
     }
-    setState(() => _output = 'กำลังรัน...');
+    setState(() => _output = trData(context, 'กำลังรัน...'));
     await _call('run', arguments: {'code': _code.text, 'token': token});
   }
 
@@ -259,7 +265,7 @@ class _RunPageState extends State<RunPage> {
                   ListTile(
                     dense: true,
                     title: Text('/${s.name}'),
-                    subtitle: Text(s.hint),
+                    subtitle: Text(trData(context, s.hint)),
                     onTap: () => _useSlash(s),
                   ),
               ],
@@ -294,7 +300,7 @@ class _RunPageState extends State<RunPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('เขียนบอท discord.py')),
+    appBar: AppBar(title: Text(trData(context, 'เขียนบอท discord.py'))),
     body: SafeArea(
       child: Column(
         children: [
@@ -309,7 +315,7 @@ class _RunPageState extends State<RunPage> {
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
     children: [
       if (_saved.isNotEmpty) ...[
-        const Text('Token ที่บันทึกไว้ (แตะเพื่อใส่)'),
+        Text(trData(context, 'Token ที่บันทึกไว้ (แตะเพื่อใส่)')),
         Wrap(
           spacing: 8,
           children: [
@@ -330,9 +336,12 @@ class _RunPageState extends State<RunPage> {
         obscureText: true,
         autocorrect: false,
         enableSuggestions: false,
-        decoration: const InputDecoration(
-          labelText: 'Token ของบอท',
-          helperText: 'เว้นว่างไว้ถ้าให้แอปจำแล้ว (จะถามรหัสผ่าน)',
+        decoration: InputDecoration(
+          labelText: trData(context, 'Token ของบอท'),
+          helperText: trData(
+            context,
+            'เว้นว่างไว้ถ้าให้แอปจำแล้ว (จะถามรหัสผ่าน)',
+          ),
           prefixIcon: Icon(Icons.key_rounded),
         ),
       ),
@@ -347,19 +356,19 @@ class _RunPageState extends State<RunPage> {
               if (mounted) setState(() => _filled++);
             },
             icon: const Icon(Icons.lock_rounded),
-            label: const Text('Token ที่บันทึกไว้'),
+            label: Text(trData(context, 'Token ที่บันทึกไว้')),
           ),
           TextButton.icon(
             onPressed: () =>
                 Navigator.of(context)
                     .push(SmoothPageRoute(const DevPortalPage())),
             icon: const Icon(Icons.help_rounded),
-            label: const Text('หา Token ยังไง'),
+            label: Text(trData(context, 'หา Token ยังไง')),
           ),
         ],
       ),
       const SizedBox(height: 10),
-      const Text('แทรกโค้ด (หรือพิมพ์ / ที่ต้นบรรทัด)'),
+      Text(trData(context, 'แทรกโค้ด (หรือพิมพ์ / ที่ต้นบรรทัด)')),
       Wrap(
         spacing: 8,
         children: [
@@ -386,19 +395,21 @@ class _RunPageState extends State<RunPage> {
           smartQuotesType: SmartQuotesType.disabled,
           smartDashesType: SmartDashesType.disabled,
           keyboardType: TextInputType.multiline,
-          decoration: const InputDecoration.collapsed(hintText: 'โค้ด'),
+          decoration: InputDecoration.collapsed(
+            hintText: trData(context, 'โค้ด'),
+          ),
         ),
       ),
       const SizedBox(height: 12),
-      PrimaryButton(label: 'รันบอท', onPressed: _run),
+      PrimaryButton(label: trData(context, 'รันบอท'), onPressed: _run),
       const SizedBox(height: 8),
       OutlinedButton.icon(
         onPressed: _running ? () => _call('stop') : null,
         icon: const Icon(Icons.stop_rounded),
-        label: const Text('หยุด'),
+        label: Text(trData(context, 'หยุด')),
       ),
       const SizedBox(height: 12),
-      const Text('คอนโซลของบอท'),
+      Text(trData(context, 'คอนโซลของบอท')),
       const SizedBox(height: 6),
       _panel(SelectableText(_output.isEmpty ? '—' : _output, style: _mono)),
       for (final tip in explainErrors(_output))
@@ -426,7 +437,7 @@ class _RunPageState extends State<RunPage> {
           onSubmitted: (_) => _send(),
           autocorrect: false,
           decoration: InputDecoration(
-            hintText: 'พิมพ์ตอบ input()',
+            hintText: trData(context, 'พิมพ์ตอบ input()'),
             suffixIcon: IconButton(
               onPressed: _send,
               icon: const Icon(Icons.send_rounded),

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../data/en_ui.dart';
 import '../data/blocks.dart';
 import '../data/bot_sim.dart';
 import '../theme.dart';
@@ -45,7 +46,7 @@ class _BotLabPageState extends State<BotLabPage> {
 
   void _add(List<SimEvent> events) {
     for (final e in events) {
-      _lines.add(_Line('บอทของคุณ', e.text, kind: e.kind));
+      _lines.add(_Line(trData(context, 'บอทของคุณ'), e.text, kind: e.kind));
     }
   }
 
@@ -68,7 +69,11 @@ class _BotLabPageState extends State<BotLabPage> {
       _add(events);
       if (events.isEmpty) {
         _lines.add(
-          const _Line('', 'ไม่มีบล็อกไหนตอบข้อความนี้', kind: SimKind.action),
+          _Line(
+            '',
+            trData(context, 'ไม่มีบล็อกไหนตอบข้อความนี้'),
+            kind: SimKind.action,
+          ),
         );
       }
     });
@@ -150,7 +155,7 @@ class _BotLabPageState extends State<BotLabPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('ห้องทดลองบอท')),
+    appBar: AppBar(title: Text(trData(context, 'ห้องทดลองบอท'))),
     body: SafeArea(
       child: Column(
         children: [
@@ -167,20 +172,25 @@ class _BotLabPageState extends State<BotLabPage> {
                       onSelected: (_) => setState(() => _sim.room = room),
                     ),
                 FilterChip(
-                  label: const Text('ฉันเป็นแอดมิน'),
+                  label: Text(trData(context, 'ฉันเป็นแอดมิน')),
                   selected: _sim.isAdmin,
                   onSelected: (v) => setState(() => _sim.isAdmin = v),
                 ),
                 if (_has(TriggerType.join))
                   ActionChip(
-                    label: const Text('สมาชิกเข้า'),
-                    onPressed: () =>
-                        _event(TriggerType.join, 'มีสมาชิกใหม่เข้ามา'),
+                    label: Text(trData(context, 'สมาชิกเข้า')),
+                    onPressed: () => _event(
+                      TriggerType.join,
+                      trData(context, 'มีสมาชิกใหม่เข้ามา'),
+                    ),
                   ),
                 if (_has(TriggerType.leave))
                   ActionChip(
-                    label: const Text('สมาชิกออก'),
-                    onPressed: () => _event(TriggerType.leave, 'สมาชิกออกไป'),
+                    label: Text(trData(context, 'สมาชิกออก')),
+                    onPressed: () => _event(
+                      TriggerType.leave,
+                      trData(context, 'สมาชิกออกไป'),
+                    ),
                   ),
               ],
             ),
@@ -191,7 +201,10 @@ class _BotLabPageState extends State<BotLabPage> {
               padding: const EdgeInsets.all(16),
               children: [
                 Text(
-                  'ห้องจำลองในแอป ไม่ต่อ Discord และไม่ต้องใช้ token',
+                  trData(
+                    context,
+                    'ห้องจำลองในแอป ไม่ต่อ Discord และไม่ต้องใช้ token',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: context.colors.muted, fontSize: 12),
                 ),
@@ -225,9 +238,9 @@ class _BotLabPageState extends State<BotLabPage> {
               controller: _input,
               onSubmitted: _send,
               decoration: InputDecoration(
-                hintText: 'พิมพ์ข้อความ…',
+                hintText: trData(context, 'พิมพ์ข้อความ…'),
                 suffixIcon: IconButton(
-                  tooltip: 'ส่ง',
+                  tooltip: trData(context, 'ส่ง'),
                   onPressed: () => _send(_input.text),
                   icon: const Icon(Icons.send_rounded),
                 ),

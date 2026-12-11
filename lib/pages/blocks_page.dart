@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../data/lang.dart';
+import '../data/en_ui.dart';
 import '../data/blocks.dart';
 import '../state/progress.dart';
 import 'builder_page.dart';
@@ -43,32 +45,34 @@ class _BlocksPageState extends State<BlocksPage> {
     final chosen = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('บันทึกโปรเจกต์'),
+        title: Text(trData(context, 'บันทึกโปรเจกต์')),
         content: TextField(
           autofocus: true,
           maxLength: 30,
-          decoration: const InputDecoration(hintText: 'ชื่อโปรเจกต์'),
+          decoration: InputDecoration(
+            hintText: trData(context, 'ชื่อโปรเจกต์'),
+          ),
           onChanged: (value) => name = value,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('ยกเลิก'),
+            child: Text(trData(context, 'ยกเลิก')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(name),
-            child: const Text('บันทึก'),
+            child: Text(trData(context, 'บันทึก')),
           ),
         ],
       ),
     );
-    if (chosen == null) return;
+    if (chosen == null || !mounted) return;
     if (_progress.saveProject(chosen, widget.blocks)) {
-      _say('บันทึก "${chosen.trim()}" แล้ว');
+      _say(tr(context, 'บันทึกแล้ว', 'Saved'));
     } else {
       _say(
         chosen.trim().isEmpty
-            ? 'ตั้งชื่อก่อนบันทึก'
+            ? trData(context, 'ตั้งชื่อก่อนบันทึก')
             : 'เก็บได้สูงสุด ${LearnerProgress.maxProjects} โปรเจกต์ ลบอันเก่าก่อน',
       );
     }
@@ -81,9 +85,9 @@ class _BlocksPageState extends State<BlocksPage> {
       builder: (context) => StatefulBuilder(
         builder: (context, setSheet) => SafeArea(
           child: _progress.projectNames.isEmpty
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.all(24),
-                  child: Text('ยังไม่มีโปรเจกต์ที่บันทึกไว้'),
+                  child: Text(trData(context, 'ยังไม่มีโปรเจกต์ที่บันทึกไว้')),
                 )
               : ListView(
                   shrinkWrap: true,
@@ -93,7 +97,7 @@ class _BlocksPageState extends State<BlocksPage> {
                         leading: const Icon(Icons.folder_rounded),
                         title: Text(n),
                         trailing: IconButton(
-                          tooltip: 'ลบ $n',
+                          tooltip: tr(context, 'ลบ $n', 'Delete $n'),
                           icon: const Icon(Icons.delete_outline_rounded),
                           onPressed: () {
                             _progress.deleteProject(n);
@@ -121,15 +125,15 @@ class _BlocksPageState extends State<BlocksPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('ต่อบล็อก'),
+      title: Text(trData(context, 'ต่อบล็อก')),
       actions: [
         IconButton(
-          tooltip: 'เปิดโปรเจกต์',
+          tooltip: trData(context, 'เปิดโปรเจกต์'),
           onPressed: _open,
           icon: const Icon(Icons.folder_open_rounded),
         ),
         IconButton(
-          tooltip: 'บันทึกโปรเจกต์',
+          tooltip: trData(context, 'บันทึกโปรเจกต์'),
           onPressed: _save,
           icon: const Icon(Icons.save_rounded),
         ),

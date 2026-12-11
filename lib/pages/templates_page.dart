@@ -1,6 +1,8 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import '../data/lang.dart';
+import '../data/en_ui.dart';
 import '../data/blocks.dart';
 import '../data/key_hash.dart';
 import '../data/templates.dart';
@@ -21,7 +23,7 @@ class TemplatesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('เทมเพลตบอท')),
+    appBar: AppBar(title: Text(trData(context, 'เทมเพลตบอท'))),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -30,7 +32,7 @@ class TemplatesPage extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 16),
             child: OutlinedButton.icon(
               icon: const Icon(Icons.dashboard_customize_rounded),
-              label: const Text('รวมหลายเทมเพลต'),
+              label: Text(trData(context, 'รวมหลายเทมเพลต')),
               onPressed: () async {
                 final navigator = Navigator.of(context);
                 final blocks = await navigator.push<List<TriggerBlock>>(
@@ -49,8 +51,8 @@ class TemplatesPage extends StatelessWidget {
                   type: MaterialType.transparency,
                   child: ListTile(
                     leading: Icon(template.icon, color: AppColors.accent),
-                    title: Text(template.title),
-                    subtitle: Text(template.text),
+                    title: Text(trData(context, template.title)),
+                    subtitle: Text(trData(context, template.text)),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => _fill(context, template),
                   ),
@@ -64,12 +66,14 @@ class TemplatesPage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (snapshot.data?.isNotEmpty ?? false)
-                    const Text('จากนักพัฒนา'),
+                    Text(trData(context, 'จากนักพัฒนา')),
                   for (final t in snapshot.data ?? const <SharedTemplate>[])
                     ListTile(
                       leading: const Icon(Icons.people_rounded),
                       title: Text(t.title),
-                      subtitle: Text('โดย ${t.author}'),
+                      subtitle: Text(
+                        tr(context, 'โดย ${t.author}', 'by ${t.author}'),
+                      ),
                       onTap: () async {
                         if (t.code.isEmpty) {
                           return Navigator.of(context).pop(t.blocks);
@@ -78,7 +82,7 @@ class TemplatesPage extends StatelessWidget {
                           context,
                           t.title,
                           t.code,
-                          action: 'ไปหน้ารัน',
+                          action: trData(context, 'ไปหน้ารัน'),
                         );
                         if (run && context.mounted) {
                           Navigator.of(context)
@@ -195,13 +199,16 @@ class _TemplateSheetState extends State<_TemplateSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(template.title, style: const TextStyle(fontSize: 18)),
+          Text(
+            trData(context, template.title),
+            style: const TextStyle(fontSize: 18),
+          ),
           for (final field in template.fields)
             if (field == TemplateField.role || field == TemplateField.devRole)
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: RoleListField(
-                  label: field.label,
+                  label: trData(context, field.label),
                   initial: field.initial,
                   onChanged: (v) => _values[field] = v,
                 ),
@@ -217,14 +224,16 @@ class _TemplateSheetState extends State<_TemplateSheet> {
                   ),
                   initialValue: _values[field] ?? field.initial,
                   onChanged: (v) => _values[field] = v,
-                  decoration: InputDecoration(labelText: field.label),
+                  decoration: InputDecoration(
+                    labelText: trData(context, field.label),
+                  ),
                 ),
               ),
           if (template.fields.contains(TemplateField.image))
             OutlinedButton.icon(
               onPressed: _pickPicture,
               icon: const Icon(Icons.photo_rounded),
-              label: const Text('เลือกรูปจากเครื่อง'),
+              label: Text(trData(context, 'เลือกรูปจากเครื่อง')),
             ),
           if (_all().where((b) => b.isSlash && b.slashName != 'help').length >
               1)
@@ -244,13 +253,16 @@ class _TemplateSheetState extends State<_TemplateSheet> {
               ],
             ),
           if (template.title.contains('person/dev') && _keys.isEmpty)
-            const Text(
-              'ยังไม่มี dev key (ต้องเป็นผู้ดูแลและมีคนที่อนุมัติแล้ว)',
+            Text(
+              trData(
+                context,
+                'ยังไม่มี dev key (ต้องเป็นผู้ดูแลและมีคนที่อนุมัติแล้ว)',
+              ),
             ),
           for (final option in template.options)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(option.label),
+              title: Text(trData(context, option.label)),
               value: _on.contains(option),
               onChanged: (v) =>
                   setState(() => v ? _on.add(option) : _on.remove(option)),
@@ -261,11 +273,16 @@ class _TemplateSheetState extends State<_TemplateSheet> {
               initialValue: _question,
               onChanged: (v) => _question = v,
               maxLength: 45,
-              decoration: const InputDecoration(labelText: 'คำถามของฉัน'),
+              decoration: InputDecoration(
+                labelText: trData(context, 'คำถามของฉัน'),
+              ),
             ),
           if (_on.any((o) => o.isQuestion))
             Text(
-              'บอทแสดงคำตอบให้เฉพาะคนตอบ และไม่เก็บไว้ ถามเท่าที่จำเป็น',
+              trData(
+                context,
+                'บอทแสดงคำตอบให้เฉพาะคนตอบ และไม่เก็บไว้ ถามเท่าที่จำเป็น',
+              ),
               style: TextStyle(color: context.colors.muted, fontSize: 12),
             ),
           const SizedBox(height: 14),
@@ -274,11 +291,11 @@ class _TemplateSheetState extends State<_TemplateSheet> {
                 Navigator.of(context)
                     .push(SmoothPageRoute(BotLabPage(blocks: _build()))),
             icon: const Icon(Icons.chat_bubble_rounded),
-            label: const Text('ลองคุยก่อน'),
+            label: Text(trData(context, 'ลองคุยก่อน')),
           ),
           const SizedBox(height: 8),
           PrimaryButton(
-            label: 'ใช้เทมเพลตนี้',
+            label: trData(context, 'ใช้เทมเพลตนี้'),
             onPressed: () => Navigator.of(context).pop(_build()),
           ),
         ],

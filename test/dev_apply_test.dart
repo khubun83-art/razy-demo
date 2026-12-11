@@ -95,6 +95,17 @@ void main() {
     expect((await slipReference(plain)).hasQr, isFalse);
   });
 
+  test('only a picture with a slip code is accepted', () {
+    const body = '0041000600000101030040220TXN1234567890125102TH9104';
+    final real = '$body${crc16(body)}';
+    expect(crc16('123456789'), '29B1');
+    expect(slipProblem(_slip(real), 'promptpay'), isNull);
+    expect(slipProblem(_slip('hello'), 'promptpay'), isNotNull);
+    expect(slipProblem(_slip('00020101021129370016'), 'truemoney'), isNotNull);
+    final photo = img.encodePng(img.Image(width: 80, height: 80));
+    expect(slipProblem(photo, 'truemoney'), isNotNull);
+  });
+
   test('slips are checked in two rounds a day', () {
     String at(int hour) => reviewRound(DateTime(2026, 12, 13, hour));
     expect(at(8), contains('12:00 วันนี้'));

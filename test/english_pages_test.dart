@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:razybot/pages/blocks_page.dart';
 import 'package:razybot/pages/create_page.dart';
+import 'package:razybot/pages/run_page.dart';
+import 'package:razybot/pages/templates_page.dart';
 import 'package:razybot/pages/home_page.dart';
 import 'package:razybot/pages/lessons_page.dart';
 import 'package:razybot/pages/profile_page.dart';
@@ -12,6 +15,9 @@ import 'package:razybot/state/progress.dart';
 void main() {
   // English words are longer than Thai: nothing may overflow a small phone.
   final pages = <String, (Widget, String)>{
+    'blocks': (const BlocksPage(blocks: []), 'Add an event'),
+    'code': (const RunPage(), 'Run bot'),
+    'templates': (const TemplatesPage(), 'Help bot'),
     'register': (
       RegisterPage(firebaseReady: Future.value()),
       'Create an account',

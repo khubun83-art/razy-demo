@@ -62,12 +62,24 @@ class _RafflePageState extends State<RafflePage> {
     final odds = [
       for (final r in _odds)
         if (r.title.trim().isNotEmpty)
-          Odds(
-            r.title.trim(),
-            int.tryParse(r.percent.trim()) ?? 0,
-            money: r.money,
-          ),
+          if (r.kind == 'xp')
+            Odds(
+              '${int.tryParse(r.title.trim()) ?? 0} XP',
+              int.tryParse(r.percent.trim()) ?? 0,
+              xp: int.tryParse(r.title.trim()) ?? 0,
+            )
+          else
+            Odds(
+              r.title.trim(),
+              int.tryParse(r.percent.trim()) ?? 0,
+              money: r.kind == 'money',
+            ),
     ];
+    if (_odds.any(
+      (r) => r.kind == 'xp' && (int.tryParse(r.title.trim()) ?? 0) <= 0,
+    )) {
+      return _say('ช่อง XP ใส่เป็นตัวเลข เช่น 20');
+    }
     final total = odds.fold(0, (sum, o) => sum + o.percent);
     if (odds.isEmpty || total > 100 || odds.any((o) => o.percent <= 0)) {
       return _say('ใส่รางวัลกับ % ให้ครบ รวมกันไม่เกิน 100 (ตอนนี้ $total)');
@@ -85,6 +97,12 @@ class _RafflePageState extends State<RafflePage> {
     );
   }
 
+  void _giveXp(Raffle raffle, Spin spin) {
+    final wheel = wheelOf(raffle.odds);
+    final xp = wheel[landing(wheel, spin.roll)].xp;
+    if (xp > 0) ProgressScope.read(context).claimSpinXp(raffle.round, xp);
+  }
+
   Future<void> _load() async {
     try {
       final raffle = await widget.store.current();
@@ -97,10 +115,7 @@ class _RafflePageState extends State<RafflePage> {
           spun = await widget.store.spun(widget.uid, raffle.round);
           // A win interrupted before its code was made is finished here.
           if (spun != null) await widget.store.grant(raffle, spun);
-          if (spun != null && mounted && _target == null) {
-            ProgressScope.read(context)
-                .claimSpinXp(raffle.round, spinXp(spun.roll));
-          }
+          if (spun != null && mounted && _target == null) _giveXp(raffle, spun);
         }
       }
       if (!mounted) return;
@@ -232,7 +247,7 @@ class _RafflePageState extends State<RafflePage> {
 
   List<Widget> _wheel(Raffle raffle, TextStyle muted) {
     final wheel = wheelOf(raffle.odds);
-    String name(Odds o) => o.title.isEmpty ? 'ไม่ได้รางวัล' : o.title;
+    String name(Odds o) => o.title.isEmpty ? 'ขอบคุณที่ร่วมสนุก' : o.title;
     final spun = _spun;
     final won = spun == null ? null : wheel[landing(wheel, spun.roll)];
     // A spin from earlier shows its result at once.
@@ -243,10 +258,7 @@ class _RafflePageState extends State<RafflePage> {
         weights: [for (final o in wheel) o.percent],
         winner: _target,
         onStopped: () {
-          if (_spun != null) {
-            ProgressScope.read(context)
-                .claimSpinXp(raffle.round, spinXp(_spun!.roll));
-          }
+          if (_spun != null) _giveXp(raffle, _spun!);
           setState(() => _stopped = true);
         },
       ),
@@ -258,17 +270,14 @@ class _RafflePageState extends State<RafflePage> {
           label: 'หมุนวงล้อ (${raffle.cost} เหรียญ)',
           onPressed: _busy ? null : () => _spin(raffle),
         ),
-      if (show)
-        Text(
-          'ได้ ${spinXp(spun!.roll)} XP จากการหมุน',
-          style: const TextStyle(fontSize: 18),
-        ),
       if (show && won.title.isEmpty)
-        const Text(
-          'รอบนี้ไม่ได้รางวัล ขอบคุณที่ร่วมสนุก',
-          style: TextStyle(fontSize: 18),
+        const Text('ขอบคุณที่ร่วมสนุก', style: TextStyle(fontSize: 18)),
+      if (show && won.xp > 0)
+        Text(
+          'คุณได้ ${won.xp} XP เพิ่มให้แล้ว',
+          style: const TextStyle(fontSize: 20),
         ),
-      if (show && won.title.isNotEmpty) ...[
+      if (show && won.title.isNotEmpty && won.xp == 0) ...[
         Text('คุณได้ ${won.title}!', style: const TextStyle(fontSize: 20)),
         SelectableText(spun!.code, style: const TextStyle(fontSize: 22)),
         const SizedBox(height: 8),
@@ -299,7 +308,7 @@ class _RafflePageState extends State<RafflePage> {
             subtitle: Text(switch (wheelOf(
               raffle.odds,
             )[landing(wheelOf(raffle.odds), e.roll)].title) {
-              '' => 'ไม่ได้รางวัล',
+              '' => 'ขอบคุณที่ร่วมสนุก',
               final title => 'ได้ $title',
             }),
           ),
@@ -332,18 +341,30 @@ class _RafflePageState extends State<RafflePage> {
       const Padding(
         padding: EdgeInsets.only(top: 8),
         child: Text(
-          'รางวัลบนวงล้อและโอกาสออก ส่วนที่เหลือจาก 100% คือไม่ได้รางวัล',
+          'รางวัลบนวงล้อและโอกาสออก ที่เหลือจาก 100% คือ ขอบคุณที่ร่วมสนุก',
         ),
       ),
       for (final r in _odds)
         Row(
           key: ObjectKey(r),
           children: [
+            DropdownButton<String>(
+              value: r.kind,
+              items: const [
+                DropdownMenuItem(value: 'money', child: Text('เงิน')),
+                DropdownMenuItem(value: 'item', child: Text('ของ')),
+                DropdownMenuItem(value: 'xp', child: Text('XP')),
+              ],
+              onChanged: (v) => setState(() => r.kind = v!),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               flex: 4,
               child: TextFormField(
                 onChanged: (v) => r.title = v,
-                decoration: const InputDecoration(labelText: 'รางวัล'),
+                decoration: InputDecoration(
+                  labelText: r.kind == 'xp' ? 'จำนวน XP' : 'ชื่อรางวัล',
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -354,14 +375,6 @@ class _RafflePageState extends State<RafflePage> {
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: '%'),
               ),
-            ),
-            IconButton(
-              tooltip: 'เป็นเงิน',
-              icon: Icon(
-                Icons.payments_rounded,
-                color: r.money ? AppColors.accent : context.colors.muted,
-              ),
-              onPressed: () => setState(() => r.money = !r.money),
             ),
             IconButton(
               tooltip: 'เอารางวัลนี้ออก',
@@ -408,5 +421,7 @@ class _RafflePageState extends State<RafflePage> {
 class _Row {
   String title = '';
   String percent = '';
-  bool money = false;
+
+  /// money, item or xp.
+  String kind = 'money';
 }

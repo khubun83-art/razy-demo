@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/lang.dart';
+import '../data/en_ui.dart';
 import '../data/blocks.dart';
 import '../state/bot_picture.dart';
 import '../theme.dart';
@@ -99,10 +101,10 @@ class _BuilderPageState extends State<BuilderPage> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: const Text('ลบบล็อกแล้ว'),
+          content: Text(trData(context, 'ลบบล็อกแล้ว')),
           persist: false,
           action: SnackBarAction(
-            label: 'เลิกทำ',
+            label: trData(context, 'เลิกทำ'),
             onPressed: () {
               if (mounted) {
                 setState(() => list.insert(at.clamp(0, list.length), item));
@@ -115,9 +117,9 @@ class _BuilderPageState extends State<BuilderPage> {
 
   Future<void> _addTrigger() async {
     final type = await _pick(
-      'เลือกเหตุการณ์',
+      trData(context, 'เลือกเหตุการณ์'),
       TriggerType.values,
-      (t) => t.label,
+      (t) => trData(context, t.label),
       (t) => t.icon,
     );
     if (type != null && mounted) {
@@ -131,12 +133,12 @@ class _BuilderPageState extends State<BuilderPage> {
     int depth,
   ) async {
     final type = await _pick(
-      'ต่อบล็อกคำสั่ง',
+      trData(context, 'ต่อบล็อกคำสั่ง'),
       [
         for (final a in trigger.allowed)
           if (!_container(a) || depth < _maxDepth) a,
       ],
-      (a) => a.label,
+      (a) => trData(context, a.label),
       (a) => a.icon,
     );
     if (type != null && mounted) {
@@ -226,7 +228,7 @@ class _BuilderPageState extends State<BuilderPage> {
                   OutlinedButton.icon(
                     onPressed: _addTrigger,
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('เพิ่มเหตุการณ์'),
+                    label: Text(trData(context, 'เพิ่มเหตุการณ์')),
                   ),
                   const SizedBox(height: 14),
                   OutlinedButton.icon(
@@ -236,7 +238,7 @@ class _BuilderPageState extends State<BuilderPage> {
                             context,
                           ).push(SmoothPageRoute(BotLabPage(blocks: _blocks))),
                     icon: const Icon(Icons.chat_bubble_rounded),
-                    label: const Text('ลองคุยกับบอท'),
+                    label: Text(trData(context, 'ลองคุยกับบอท')),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
@@ -248,11 +250,11 @@ class _BuilderPageState extends State<BuilderPage> {
                             ),
                           ),
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('รันบอทจริง'),
+                    label: Text(trData(context, 'รันบอทจริง')),
                   ),
                   const SizedBox(height: 8),
                   PrimaryButton(
-                    label: 'ดูโค้ด',
+                    label: trData(context, 'ดูโค้ด'),
                     onPressed: _blocks.isEmpty
                         ? null
                         : () => Navigator.of(context)
@@ -284,9 +286,9 @@ class _BuilderPageState extends State<BuilderPage> {
       width: double.infinity,
       color: hovering.isEmpty ? context.colors.surface : AppColors.pink,
       child: hovering.isNotEmpty
-          ? const Center(
+          ? Center(
               child: Text(
-                'ปล่อยเพื่อลบ',
+                trData(context, 'ปล่อยเพื่อลบ'),
                 style: TextStyle(color: Colors.white, fontSize: 17),
               ),
             )
@@ -295,12 +297,17 @@ class _BuilderPageState extends State<BuilderPage> {
               children: [
                 _row([
                   for (final t in TriggerType.values)
-                    _source(t, t.label, t.icon, _triggerColor),
+                    _source(t, trData(context, t.label), t.icon, _triggerColor),
                 ]),
                 const SizedBox(height: 8),
                 _row([
                   for (final a in ActionType.values)
-                    _source(a, a.label, a.icon, _actionColors[a]!),
+                    _source(
+                      a,
+                      trData(context, a.label),
+                      a.icon,
+                      _actionColors[a]!,
+                    ),
                 ]),
               ],
             ),
@@ -350,7 +357,9 @@ class _BuilderPageState extends State<BuilderPage> {
                 borderRadius: BorderRadius.circular(10),
               )
             : null,
-        child: empty && !active ? const Text('วางบล็อกตรงนี้') : null,
+        child: empty && !active
+            ? Text(trData(context, 'วางบล็อกตรงนี้'))
+            : null,
       );
     },
   );
@@ -369,7 +378,7 @@ class _BuilderPageState extends State<BuilderPage> {
     Widget head = _Block(
       color: _triggerColor,
       icon: trigger.type.icon,
-      label: trigger.type.label,
+      label: trData(context, trigger.type.label),
       field: trigger.type.field,
       value: trigger.value,
       onChanged: (v) => trigger.value = v,
@@ -380,7 +389,7 @@ class _BuilderPageState extends State<BuilderPage> {
     head = LongPressDraggable<Object>(
       data: trigger,
       feedback: _Chip(
-        label: trigger.type.label,
+        label: trData(context, trigger.type.label),
         icon: trigger.type.icon,
         color: _triggerColor,
       ),
@@ -406,7 +415,7 @@ class _BuilderPageState extends State<BuilderPage> {
             child: TextButton.icon(
               onPressed: () => _addAction(trigger, trigger.actions, 0),
               icon: const Icon(Icons.add_circle_outline_rounded),
-              label: const Text('ต่อบล็อก'),
+              label: Text(trData(context, 'ต่อบล็อก')),
             ),
           ),
         ],
@@ -428,7 +437,7 @@ class _BuilderPageState extends State<BuilderPage> {
       key: ValueKey(action.condition),
       color: color,
       icon: action.type.icon,
-      label: action.type.label,
+      label: trData(context, action.type.label),
       field: isWhen ? action.condition.field : action.type.field,
       value: action.value,
       onChanged: (v) => action.value = v,
@@ -447,7 +456,7 @@ class _BuilderPageState extends State<BuilderPage> {
                 }
               },
               icon: const Icon(Icons.photo_rounded),
-              label: const Text('เลือกรูปจากเครื่อง'),
+              label: Text(trData(context, 'เลือกรูปจากเครื่อง')),
             )
           : isWhen
           ? DropdownButton<Condition>(
@@ -457,7 +466,10 @@ class _BuilderPageState extends State<BuilderPage> {
               style: const TextStyle(fontFamily: 'Mitr', color: Colors.white),
               items: [
                 for (final c in Condition.values)
-                  DropdownMenuItem(value: c, child: Text(c.label)),
+                  DropdownMenuItem(
+                    value: c,
+                    child: Text(trData(context, c.label)),
+                  ),
               ],
               onChanged: (c) => setState(() {
                 if (c == null || c == action.condition) return;
@@ -485,7 +497,7 @@ class _BuilderPageState extends State<BuilderPage> {
         child: LongPressDraggable<Object>(
           data: _Moving(list, action),
           feedback: _Chip(
-            label: action.type.label,
+            label: trData(context, action.type.label),
             icon: action.type.icon,
             color: color,
           ),
@@ -512,14 +524,19 @@ class _BuilderPageState extends State<BuilderPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (name, branch) in [
-                (isWhen ? 'ให้ทำ' : 'ทำสิ่งเหล่านี้ซ้ำ', action.then),
-                if (isWhen) ('ไม่งั้นให้ทำ', action.otherwise),
+                (
+                  isWhen
+                      ? trData(context, 'ให้ทำ')
+                      : trData(context, 'ทำสิ่งเหล่านี้ซ้ำ'),
+                  action.then,
+                ),
+                if (isWhen) (trData(context, 'ไม่งั้นให้ทำ'), action.otherwise),
               ]) ...[
                 Row(
                   children: [
                     Expanded(child: Text(name)),
                     IconButton(
-                      tooltip: 'เพิ่มใน "$name"',
+                      tooltip: tr(context, 'เพิ่มใน "$name"', 'Add to "$name"'),
                       onPressed: () => _addAction(trigger, branch, depth + 1),
                       icon: const Icon(Icons.add_circle_outline_rounded),
                     ),
@@ -677,7 +694,7 @@ class _Block extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(child: Text(label)),
                 IconButton(
-                  tooltip: 'ลบบล็อก',
+                  tooltip: trData(context, 'ลบบล็อก'),
                   onPressed: onDelete,
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
@@ -689,8 +706,8 @@ class _Block extends StatelessWidget {
                 child: TextFormField(
                   initialValue: room,
                   onChanged: onRoom,
-                  decoration: const InputDecoration(
-                    labelText: 'ห้อง (เว้นว่าง = ไม่จำกัด)',
+                  decoration: InputDecoration(
+                    labelText: trData(context, 'ห้อง (เว้นว่าง = ไม่จำกัด)'),
                     isDense: true,
                   ),
                 ),
@@ -714,7 +731,7 @@ class _Block extends StatelessWidget {
                     isDense: true,
                     filled: true,
                     fillColor: Colors.black26,
-                    labelText: field,
+                    labelText: trData(context, field!),
                     labelStyle: const TextStyle(color: Colors.white70),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -749,7 +766,7 @@ class _CodePageState extends State<CodePage> {
         ? generatePython(widget.blocks)
         : generateJavaScript(widget.blocks);
     return Scaffold(
-      appBar: AppBar(title: const Text('โค้ดบอทของคุณ')),
+      appBar: AppBar(title: Text(trData(context, 'โค้ดบอทของคุณ'))),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
@@ -799,18 +816,17 @@ class _CodePageState extends State<CodePage> {
                       Navigator.of(context)
                           .push(SmoothPageRoute(RunPage(code: code))),
                   icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('แก้และรัน'),
+                  label: Text(trData(context, 'แก้และรัน')),
                 ),
                 const SizedBox(height: 8),
               ],
               PrimaryButton(
-                label: 'คัดลอกโค้ด',
+                label: trData(context, 'คัดลอกโค้ด'),
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
+                  final copied = trData(context, 'คัดลอกโค้ดแล้ว');
                   await Clipboard.setData(ClipboardData(text: code));
-                  messenger.showSnackBar(
-                    const SnackBar(content: Text('คัดลอกโค้ดแล้ว')),
-                  );
+                  messenger.showSnackBar(SnackBar(content: Text(copied)));
                 },
               ),
             ],

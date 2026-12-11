@@ -45,7 +45,10 @@ class PrizeCode {
 
 /// A prize on the wheel and its chance, in percent.
 class Odds {
-  const Odds(this.title, this.percent, {this.money = false});
+  const Odds(this.title, this.percent, {this.money = false, this.xp = 0});
+
+  /// XP given at once; such a part has no prize code.
+  final int xp;
 
   /// Empty for the "no prize" part.
   final String title;
@@ -68,9 +71,6 @@ List<Odds> wheelOf(List<Odds> prizes) {
   final rest = 100 - prizes.fold<int>(0, (total, o) => total + o.percent);
   return [...prizes, if (rest > 0) Odds('', rest)];
 }
-
-/// The XP a spin earns, 5 to 25.
-int spinXp(int roll) => 5 + (roll * 7 % 5) * 5;
 
 /// The event on offer: every player spins once.
 class Raffle {
@@ -175,6 +175,7 @@ class FirestoreRaffle implements RaffleStore {
               o['title'] as String? ?? '',
               (o['percent'] as num?)?.toInt() ?? 0,
               money: o['money'] == true,
+              xp: (o['xp'] as num?)?.toInt() ?? 0,
             ),
       ],
     );
@@ -217,7 +218,8 @@ class FirestoreRaffle implements RaffleStore {
   Future<void> grant(Raffle raffle, Spin spin) async {
     final wheel = wheelOf(raffle.odds);
     final won = wheel[landing(wheel, spin.roll)];
-    if (won.title.isEmpty) return;
+    // XP and "thanks for spinning" need no code.
+    if (won.title.isEmpty || won.xp > 0) return;
     final code = _codes.doc(spin.code);
     if ((await code.get()).exists) return;
     await code.set(
@@ -248,10 +250,15 @@ class FirestoreRaffle implements RaffleStore {
       'needSurvey': next.needSurvey,
       'odds': [
         for (final o in next.odds)
-          {'title': o.title, 'percent': o.percent, 'money': o.money},
+          {
+            'title': o.title,
+            'percent': o.percent,
+            'money': o.money,
+            'xp': o.xp,
+          },
       ],
       // One entry per roll, so the rules can look a spin up.
-      'slots': [for (final p in parts) p.title],
+      'slots': [for (final p in parts) p.xp > 0 ? '' : p.title],
       'moneySlots': [for (final p in parts) p.money],
     });
   }

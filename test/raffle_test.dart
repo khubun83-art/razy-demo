@@ -19,8 +19,11 @@ class _Fake implements RaffleStore {
   int roll = 3;
 
   @override
-  Future<Raffle?> current() async =>
-      const Raffle(round: 1, title: 'รางวัล', odds: [Odds('ขนม', 10)]);
+  Future<Raffle?> current() async => const Raffle(
+    round: 1,
+    title: 'รางวัล',
+    odds: [Odds('ขนม', 10), Odds('20 XP', 10, xp: 20)],
+  );
   @override
   Future<Spin?> spun(String uid, int round) async => saved;
   @override
@@ -29,7 +32,8 @@ class _Fake implements RaffleStore {
   @override
   Future<void> grant(Raffle raffle, Spin spin) async {
     final wheel = wheelOf(raffle.odds);
-    if (wheel[landing(wheel, spin.roll)].title.isNotEmpty) granted = spin.code;
+    final won = wheel[landing(wheel, spin.roll)];
+    if (won.title.isNotEmpty && won.xp == 0) granted = spin.code;
   }
 
   @override
@@ -98,7 +102,8 @@ void main() {
 
   for (final (roll, text) in [
     (3, 'คุณได้ ขนม!'),
-    (50, 'ไม่ได้รางวัล ขอบคุณ'),
+    (15, 'คุณได้ 20 XP'),
+    (50, 'ขอบคุณที่ร่วมสนุก'),
   ]) {
     testWidgets('the player spins once, rolling $roll', (tester) async {
       _tall(tester);
@@ -115,10 +120,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('หมุนวงล้อ (30 เหรียญ)'));
       await tester.pumpAndSettle();
-      // Every spin earns XP, and XP earns coins.
-      expect(progress.xp, 30 + spinXp(roll));
-      expect(progress.coins, spinXp(roll));
-      expect(find.textContaining(text), findsOneWidget);
+      // Only an XP part changes the XP; 20 also meets the daily goal (+10).
+      expect(progress.xp, roll == 15 ? 60 : 30);
+      expect(find.textContaining(text), findsWidgets);
       expect(store.granted, roll == 3 ? 'CODE' : null);
       expect(find.text('หมุนวงล้อ (30 เหรียญ)'), findsNothing);
     });
