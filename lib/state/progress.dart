@@ -295,6 +295,40 @@ class LearnerProgress extends ChangeNotifier {
 
   ShopItem? equipped(ShopKind kind) => shopItem(_equipped[kind.name]);
 
+  /// Pays for an event ticket. False when there are not enough coins.
+  bool spendCoins(int amount) {
+    if (amount < 0 || _coins < amount) return false;
+    _coins -= amount;
+    _changed();
+    return true;
+  }
+
+  /// Gives a ticket's price back when entering failed.
+  void refundCoins(int amount) {
+    _coins += amount;
+    _changed();
+  }
+
+  static const welcomeBonus = 30;
+  bool _welcomed = false;
+  bool _acceptedTerms = false;
+  bool get acceptedTerms => _acceptedTerms;
+
+  /// Once per account: enough for one ticket.
+  void claimWelcome() {
+    if (_welcomed) return;
+    _welcomed = true;
+    _xp += welcomeBonus;
+    _coins += welcomeBonus;
+    _changed();
+  }
+
+  void acceptTerms() {
+    if (_acceptedTerms) return;
+    _acceptedTerms = true;
+    _changed();
+  }
+
   /// Buys [item] if there are enough coins and it is not owned yet.
   bool buy(ShopItem item) {
     if (owns(item.id) || _coins < item.price) return false;
@@ -604,6 +638,8 @@ class LearnerProgress extends ChangeNotifier {
     _themeMode = ThemeMode.system;
     _font = 'mix';
     _language = 'th';
+    _welcomed = false;
+    _acceptedTerms = false;
     _avatar = null;
     _photo = null;
     _showInRanking = true;
@@ -644,6 +680,8 @@ class LearnerProgress extends ChangeNotifier {
     'theme': _themeMode.name,
     'font': _font,
     'language': _language,
+    'welcomed': _welcomed,
+    'terms': _acceptedTerms,
     'avatar': _avatar,
     'soundOn': _soundOn,
     'vibrationOn': _vibrationOn,
@@ -725,7 +763,12 @@ class LearnerProgress extends ChangeNotifier {
     _themeMode =
         ThemeMode.values.asNameMap()[data['theme']] ?? ThemeMode.system;
     _font = appFontById(data['font'] as String?).id;
-    _language = data['language'] == 'en' ? 'en' : 'th';
+    // A save without it keeps what was picked on the first screen.
+    if (data['language'] != null) {
+      _language = data['language'] == 'en' ? 'en' : 'th';
+    }
+    _welcomed = data['welcomed'] == true;
+    _acceptedTerms = data['terms'] == true;
     _startAt.clear();
     _read
       ..clear()

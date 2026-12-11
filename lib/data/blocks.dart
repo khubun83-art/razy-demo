@@ -917,7 +917,10 @@ String generatePython(List<TriggerBlock> blocks) {
     'intents = discord.Intents.default()',
     if (messages.isNotEmpty || (setup?.moderates ?? false))
       'intents.message_content = True',
-    if (joins.isNotEmpty || leaves.isNotEmpty) 'intents.members = True',
+    if (joins.isNotEmpty ||
+        leaves.isNotEmpty ||
+        (setup?.welcomeRoom.isNotEmpty ?? false))
+      'intents.members = True',
     'client = discord.Client(intents=intents)',
     if (hasTree) ...[
       'tree = discord.app_commands.CommandTree(client)',
@@ -931,7 +934,22 @@ String generatePython(List<TriggerBlock> blocks) {
       '        await interaction.response.send_message(content, **kwargs)',
     ],
   ];
-  if (setup != null) out.addAll(setup.python());
+  if (setup != null) {
+    out.addAll(setup.python());
+    if (setup.welcomeRoom.isNotEmpty) {
+      out.addAll(setup.welcome);
+      // One join event per bot: reuse the block one when there is one.
+      if (joins.isEmpty) {
+        out.addAll([
+          '',
+          '',
+          '@client.event',
+          'async def on_member_join(member):',
+          '    await welcome(member)',
+        ]);
+      }
+    }
+  }
   if (readies.isNotEmpty || hasTree) {
     out.addAll([
       '',
@@ -1057,6 +1075,7 @@ String generatePython(List<TriggerBlock> blocks) {
       '',
       '@client.event',
       'async def on_member_join(member):',
+      if (setup?.welcomeRoom.isNotEmpty ?? false) '    await welcome(member)',
       ...indent(memberBody(joins), 1),
     ]);
   }

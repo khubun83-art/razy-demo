@@ -2,7 +2,7 @@ name: razybot
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 0.60.0+66
+version: 0.61.0+67
 
 environment:
   sdk: ^3.13.7
@@ -27,6 +27,7 @@ dependencies:
   cryptography: ^2.9.0
   local_auth: ^3.0.3
   flutter_secure_storage: ^11.2.0
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

@@ -13,6 +13,7 @@ import 'home_page.dart';
 import 'lessons_page.dart';
 import 'profile_page.dart';
 import 'rewards_page.dart';
+import 'terms_page.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.adminCheck});
@@ -65,6 +66,24 @@ class _AppShellState extends State<AppShell>
     _reminderSync = ReminderSync(ProgressScope.read(context), reminders)
       ..start();
     _checkAdmin();
+    if (Firebase.apps.isNotEmpty && FirebaseAuth.instance.currentUser != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
+    }
+  }
+
+  /// First time in: accept the terms, then get the starting bonus.
+  Future<void> _welcome() async {
+    if (!mounted) return;
+    final progress = ProgressScope.read(context);
+    if (!progress.acceptedTerms) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => TermsPage(onAccept: progress.acceptTerms),
+        ),
+      );
+    }
+    if (mounted) progress.claimWelcome();
   }
 
   @override

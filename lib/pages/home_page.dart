@@ -9,6 +9,7 @@ import '../widgets/lesson_path.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'dev_portal_page.dart';
+import '../widgets/event_banner.dart';
 import 'guide_page.dart';
 import 'token_page.dart';
 
@@ -50,7 +51,9 @@ class HomePage extends StatelessWidget {
             _Stat(Icons.bolt_rounded, AppColors.accent, '${progress.xp} XP'),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
+        const EventBanner(),
+        const SizedBox(height: 8),
         _Hero(progress: progress),
         const SizedBox(height: 12),
         _GoalCard(progress: progress),

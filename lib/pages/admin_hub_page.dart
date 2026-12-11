@@ -30,6 +30,7 @@ class _AdminReviewsState extends State<AdminReviews> {
   List<DevApplication> _applications = const [];
   List<SharedTemplate> _templates = const [];
   List<SharedTemplate> _published = const [];
+  String _payment = '';
   String? _error;
 
   @override
@@ -115,7 +116,7 @@ class _AdminReviewsState extends State<AdminReviews> {
             contentPadding: EdgeInsets.zero,
             title: Text('${a.name} • ${a.account}'),
             subtitle: SelectableText(
-              '${a.method == applyPay ? 'จ่าย $devPrice' : 'ยืนยันตัวตน'}: ${a.proof}',
+              '${payMethods[a.method] ?? a.method}: ${a.proof}\nติดต่อ ${a.contact} • อายุ ${a.age}\n${a.about}',
             ),
             trailing: _decide(
               (ok) => _do(() => widget.store.decide(a.uid, ok)),
@@ -151,6 +152,24 @@ class _AdminReviewsState extends State<AdminReviews> {
                         _do(() => widget.store.decideTemplate(t.id, false)),
                   ),
           ),
+        const Divider(height: 32),
+        TextField(
+          onChanged: (v) => _payment = v,
+          decoration: const InputDecoration(
+            labelText: 'ช่องทางรับเงินค่า Dev (พร้อมเพย์/บัญชี)',
+            helperText: 'ผู้สมัครจะเห็นข้อความนี้',
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () {
+              final text = _payment.trim();
+              if (text.isNotEmpty) _do(() => widget.store.setPayment(text));
+            },
+            child: const Text('บันทึกช่องทางรับเงิน'),
+          ),
+        ),
         if (_published.isNotEmpty) ...[
           const Divider(height: 32),
           Text('เทมเพลตที่เผยแพร่อยู่ (${_published.length})'),

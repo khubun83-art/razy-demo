@@ -39,6 +39,8 @@ class ServerSetup {
     this.badWords = const [],
     this.blockLinks = false,
     this.timeout = false,
+    this.welcomeRoom = '',
+    this.quietGeneral = false,
   });
 
   /// Empty means no room, and commands work everywhere.
@@ -66,6 +68,12 @@ class ServerSetup {
   /// Also mute for five minutes when a message is removed.
   final bool timeout;
 
+  /// Where new members are greeted; empty means no greeting.
+  final String welcomeRoom;
+
+  /// Turns off Discord's own "someone joined" lines.
+  final bool quietGeneral;
+
   /// Whether the bot has to read messages.
   bool get moderates => spamLimit > 0 || badWords.isNotEmpty || blockLinks;
 
@@ -86,6 +94,8 @@ class ServerSetup {
     'badWords': badWords,
     'blockLinks': blockLinks,
     'timeout': timeout,
+    'welcomeRoom': welcomeRoom,
+    'quietGeneral': quietGeneral,
   });
 
   /// Reads [encode] back; anything unreadable gives the defaults.
@@ -122,6 +132,8 @@ class ServerSetup {
         badWords: list(map['badWords'], 100),
         blockLinks: map['blockLinks'] == true,
         timeout: map['timeout'] == true,
+        welcomeRoom: map['welcomeRoom'] as String? ?? '',
+        quietGeneral: map['quietGeneral'] == true,
       );
     } catch (_) {
       return const ServerSetup();
@@ -164,6 +176,16 @@ class ServerSetup {
   List<String> get onReady => [
     if (buttons && roles.isNotEmpty) 'client.add_view(RolePanel())',
     if (ticket) 'client.add_view(CloseTicket())',
+  ];
+
+  /// Greets a newcomer; the join event calls it.
+  List<String> get welcome => [
+    '',
+    '',
+    'async def welcome(member):',
+    '    channel = discord.utils.get(member.guild.text_channels, name=${jsonEncode(_room(welcomeRoom))})',
+    '    if channel:',
+    '        await channel.send(f"ยินดีต้อนรับ {member.mention} 👋", allowed_mentions=discord.AllowedMentions(users=True))',
   ];
 
   /// discord.py code; needs `client` and `tree` above it.
@@ -314,6 +336,13 @@ class ServerSetup {
         '                await guild.create_role(name=name)',
       ],
       if (cmd.isNotEmpty) '        await room(guild, COMMAND_ROOM)',
+      if (welcomeRoom.isNotEmpty)
+        '        await room(guild, ${q(_room(welcomeRoom))})',
+      if (quietGeneral) ...[
+        '        flags = guild.system_channel_flags',
+        '        flags.join_notifications = False',
+        '        await guild.edit(system_channel_flags=flags)',
+      ],
       if (panel.isNotEmpty && roles.isNotEmpty) ...[
         '        locked = {',
         '            guild.default_role: discord.PermissionOverwrite(send_messages=False),',
@@ -335,7 +364,7 @@ class ServerSetup {
       ],
       '        pass',
       '    except discord.Forbidden:',
-      '        await interaction.followup.send("บอทไม่มีสิทธิ์พอ ต้องมี Manage Channels และ Manage Roles", ephemeral=True)',
+      '        await interaction.followup.send("บอทไม่มีสิทธิ์พอ ต้องมี Manage Channels, Manage Roles และ Manage Server", ephemeral=True)',
       '        return',
       '    await interaction.followup.send("ตั้งค่าเรียบร้อย", ephemeral=True)',
       '',

@@ -2,13 +2,15 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// The one prize on offer.
+/// The event on offer: one winner, picked by the wheel.
 class Raffle {
   const Raffle({
     required this.round,
     required this.title,
     required this.minXp,
     required this.drawn,
+    this.cost = 30,
+    this.choices = const [],
   });
 
   final int round;
@@ -17,21 +19,26 @@ class Raffle {
 
   /// The single winner has been picked; no more entries.
   final bool drawn;
+
+  /// Coins for one ticket.
+  final int cost;
+
+  /// Prizes a learner can ask for; empty means no choosing.
+  final List<String> choices;
 }
 
 class RaffleEntry {
-  const RaffleEntry(this.uid, this.name, this.phone, this.xp);
+  const RaffleEntry(this.uid, this.name, this.xp, {this.choice = ''});
 
   final String uid;
   final String name;
-  final String phone;
   final int xp;
+
+  /// The prize they asked for.
+  final String choice;
 }
 
-/// A Thai mobile number, digits only.
-bool validPhone(String text) => RegExp(r'^0[689]\d{8}$').hasMatch(text);
-
-/// Only a TrueMoney gift link may be handed to a winner.
+/// A TrueMoney gift link, for paying the developer fee.
 bool validGiftLink(String text) =>
     text.startsWith('https://gift.truemoney.com/');
 
@@ -40,13 +47,31 @@ abstract class RaffleStore {
   Future<bool> entered(String uid, int round);
   Future<void> enter(int round, RaffleEntry entry);
 
-  /// The gift link, when [uid] won [round].
+  /// The prize code, when [uid] won [round].
   Future<String?> prize(String uid, int round);
+
+  /// What the code is worth. Null when wrong or already taken by another.
+  Future<String?> redeem(String code, String uid);
+
+  /// The admin's announcement on the home page.
+  Future<String> news();
 
   // Admins only; the database rules enforce it.
   Future<List<RaffleEntry>> entries(int round);
-  Future<void> start(String title, int minXp);
-  Future<RaffleEntry> draw(Raffle raffle, String link);
+  Future<void> start(String title, int cost, List<String> choices);
+  Future<String> draw(Raffle raffle, RaffleEntry winner, String reward);
+  Future<String> createCode(String reward);
+  Future<void> setNews(String text);
+}
+
+/// Hard to guess, easy to type.
+String newPrizeCode() {
+  const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  final random = Random.secure();
+  return List.generate(
+    10,
+    (_) => letters[random.nextInt(letters.length)],
+  ).join();
 }
 
 class FirestoreRaffle implements RaffleStore {
@@ -64,6 +89,8 @@ class FirestoreRaffle implements RaffleStore {
       title: data['title'] as String? ?? '',
       minXp: (data['minXp'] as num?)?.toInt() ?? 0,
       drawn: data['drawn'] == true,
+      cost: (data['cost'] as num?)?.toInt() ?? 30,
+      choices: [...?(data['choices'] as List?)?.whereType<String>()],
     );
   }
 
@@ -77,14 +104,14 @@ class FirestoreRaffle implements RaffleStore {
       _db.collection('raffleEntries').doc(entry.uid).set({
         'round': round,
         'name': entry.name,
-        'phone': entry.phone,
         'xp': entry.xp,
+        'choice': entry.choice,
       });
 
   @override
   Future<String?> prize(String uid, int round) async {
     final data = (await _db.collection('raffleWins').doc(uid).get()).data();
-    return data?['round'] == round ? data!['link'] as String? : null;
+    return data?['round'] == round ? data!['code'] as String? : null;
   }
 
   @override
@@ -98,35 +125,75 @@ class FirestoreRaffle implements RaffleStore {
         RaffleEntry(
           d.id,
           d.data()['name'] as String? ?? '',
-          d.data()['phone'] as String? ?? '',
           (d.data()['xp'] as num?)?.toInt() ?? 0,
+          choice: d.data()['choice'] as String? ?? '',
         ),
     ];
   }
 
   @override
-  Future<void> start(String title, int minXp) async {
+  Future<void> start(String title, int cost, List<String> choices) async {
     final last = await current();
     await _doc.set({
       'round': (last?.round ?? 0) + 1,
       'title': title,
-      'minXp': minXp,
+      'minXp': 0,
+      'cost': cost,
+      'choices': choices,
       'drawn': false,
     });
   }
 
+  DocumentReference<Map<String, dynamic>> _code(String code) =>
+      _db.collection('prizeCodes').doc(code);
+
   @override
-  Future<RaffleEntry> draw(Raffle raffle, String link) async {
-    final all = await entries(raffle.round);
-    final winner = all[Random.secure().nextInt(all.length)];
-    // Both together, so there is never a second winner or a lost link.
+  Future<String> draw(Raffle raffle, RaffleEntry winner, String reward) async {
+    final code = newPrizeCode();
+    // All together, so there is never a second winner or a lost prize.
     final batch = _db.batch()
+      ..set(_code(code), {'reward': reward, 'claimedBy': ''})
       ..set(_db.collection('raffleWins').doc(winner.uid), {
         'round': raffle.round,
-        'link': link,
+        'code': code,
       })
       ..update(_doc, {'drawn': true});
     await batch.commit();
-    return winner;
+    return code;
   }
+
+  @override
+  Future<String> createCode(String reward) async {
+    final code = newPrizeCode();
+    await _code(code).set({'reward': reward, 'claimedBy': ''});
+    return code;
+  }
+
+  @override
+  Future<String?> redeem(String code, String uid) async {
+    try {
+      final data = (await _code(code).get()).data();
+      if (data == null) return null;
+      if (data['claimedBy'] == '') {
+        await _code(code).update({'claimedBy': uid});
+      } else if (data['claimedBy'] != uid) {
+        return null;
+      }
+      return data['reward'] as String?;
+    } on FirebaseException catch (e) {
+      // Another learner took it first.
+      if (e.code == 'permission-denied') return null;
+      rethrow;
+    }
+  }
+
+  DocumentReference<Map<String, dynamic>> get _news =>
+      _db.collection('config').doc('news');
+
+  @override
+  Future<String> news() async =>
+      (await _news.get()).data()?['text'] as String? ?? '';
+
+  @override
+  Future<void> setNews(String text) => _news.set({'text': text});
 }

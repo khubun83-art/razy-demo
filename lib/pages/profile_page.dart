@@ -17,6 +17,9 @@ import '../data/courses.dart';
 import '../main.dart';
 import '../state/leaderboard.dart';
 import '../data/lang.dart';
+import '../state/raffle.dart';
+import 'about_page.dart';
+import 'redeem_page.dart';
 import '../state/progress.dart';
 import '../state/bot_token.dart';
 import '../state/community.dart';
@@ -351,6 +354,22 @@ class _ProfilePageState extends State<ProfilePage> {
         ]),
         _title(tr(context, 'บัญชี', 'Account')),
         _group([
+          if (user != null)
+            _setting(
+              Icons.redeem_rounded,
+              tr(context, 'รับรางวัลด้วยโค้ด', 'Redeem a prize code'),
+              () => Navigator.of(context).push(
+                SmoothPageRoute(
+                  RedeemPage(store: FirestoreRaffle(), uid: user.uid),
+                ),
+              ),
+            ),
+          _setting(
+            Icons.qr_code_rounded,
+            tr(context, 'โหลดแอพและติดต่อ', 'Get the app and contact'),
+            () =>
+                Navigator.of(context).push(SmoothPageRoute(const AboutPage())),
+          ),
           if (user != null)
             _setting(
               Icons.badge_rounded,

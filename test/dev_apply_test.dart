@@ -21,6 +21,10 @@ class _Fake implements CommunityStore {
     String code = '',
   }) async {}
   @override
+  Future<String> payment() async => '';
+  @override
+  Future<void> setPayment(String text) async {}
+  @override
   Future<List<SharedTemplate>> approvedTemplates() async => [];
   @override
   Future<List<SharedTemplate>> waitingTemplates() async => [];
@@ -49,10 +53,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('จ่าย $devPrice'));
     await tester.pump();
-    await tester.enterText(find.byKey(const ValueKey('dev-name')), 'n');
-    final proof = find.byKey(const ValueKey('dev-proof-pay'));
+    for (final (key, text) in [
+      ('dev-name', 'n'),
+      ('dev-contact', 'n#1'),
+      ('dev-age', '20'),
+      ('dev-about', 'games'),
+    ]) {
+      await tester.enterText(find.byKey(ValueKey(key)), text);
+    }
+    await tester.pump();
+    final proof = find.byKey(const ValueKey('dev-proof-angpao'));
     await tester.enterText(proof, 'https://evil.example/pay');
     await tester.tap(find.byType(Checkbox));
     await tester.tap(find.text('ส่งใบสมัคร'));
@@ -61,7 +72,8 @@ void main() {
     await tester.enterText(proof, 'https://gift.truemoney.com/campaign/?v=x');
     await tester.tap(find.text('ส่งใบสมัคร'));
     await tester.pumpAndSettle();
-    expect(store.saved?.method, applyPay);
+    expect(store.saved?.method, 'angpao');
+    expect(store.saved?.age, 20);
     expect(find.textContaining('รออนุมัติ'), findsOneWidget);
   });
 }

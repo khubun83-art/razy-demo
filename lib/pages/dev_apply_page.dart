@@ -8,6 +8,7 @@ import '../widgets/primary_button.dart';
 import '../widgets/smooth_page_route.dart';
 import 'blocks_page.dart';
 import 'dev_code_page.dart';
+import 'terms_page.dart';
 
 /// Shown to approved developers: how each part works.
 const devGuide = [
@@ -51,10 +52,15 @@ class _DevApplyPageState extends State<DevApplyPage> {
   bool _loading = true;
   bool _failed = false;
   bool _busy = false;
-  String _method = applyVerify;
+  String _method = 'angpao';
   String _name = '';
+  String _contact = '';
+  String _age = '';
+  String _about = '';
   String _proof = '';
+  String _payment = '';
   bool _agreed = false;
+  bool _parent = false;
 
   @override
   void initState() {
@@ -70,7 +76,14 @@ class _DevApplyPageState extends State<DevApplyPage> {
     } catch (_) {
       failed = true;
     }
+    var payment = '';
+    try {
+      payment = await widget.store.payment();
+    } catch (_) {
+      // Not set up yet.
+    }
     if (!mounted) return;
+    _payment = payment;
     setState(() {
       _application = found;
       _failed = failed;
@@ -84,11 +97,16 @@ class _DevApplyPageState extends State<DevApplyPage> {
 
   Future<void> _send() async {
     final name = _name.trim(), proof = _proof.trim();
-    if (name.isEmpty || proof.isEmpty) return _say('กรอกให้ครบ');
-    if (_method == applyPay && !validGiftLink(proof)) {
+    final contact = _contact.trim(), about = _about.trim();
+    final age = int.tryParse(_age.trim()) ?? 0;
+    if ([name, contact, about, proof].any((v) => v.isEmpty) || age < 1) {
+      return _say('กรอกให้ครบ');
+    }
+    if (_method == 'angpao' && !validGiftLink(proof)) {
       return _say('ใส่ลิงก์อั่งเปา https://gift.truemoney.com/...');
     }
-    if (!_agreed) return _say('ติ๊กยอมรับก่อนส่ง');
+    if (age < 18 && !_parent) return _say('ต้องให้ผู้ปกครองยินยอมก่อน');
+    if (!_agreed) return _say('ติ๊กยอมรับข้อกำหนดก่อนส่ง');
     setState(() => _busy = true);
     try {
       await widget.store.apply(
@@ -98,6 +116,9 @@ class _DevApplyPageState extends State<DevApplyPage> {
           account: widget.account,
           method: _method,
           proof: proof,
+          contact: contact,
+          age: age,
+          about: about,
         ),
       );
       await _load();
@@ -194,55 +215,86 @@ class _DevApplyPageState extends State<DevApplyPage> {
           ),
       ];
     }
-    final pay = _method == applyPay;
     return [
       if (status == 'rejected')
         const Text('ใบสมัครก่อนหน้าไม่ผ่าน สมัครใหม่ได้'),
-      const Text('สมัครครั้งเดียว ใช้ได้ตลอด อนุมัติภายใน 3 วันทำการ'),
+      const Text(
+        'ค่าสมัคร $devPrice ครั้งเดียว ใช้ได้ตลอด อนุมัติภายใน 3 วันทำการ',
+      ),
       const SizedBox(height: 12),
-      SegmentedButton<String>(
-        segments: const [
-          ButtonSegment(value: applyVerify, label: Text('ยืนยันตัวตน')),
-          ButtonSegment(value: applyPay, label: Text('จ่าย $devPrice')),
+      _field('dev-name', 'ชื่อ', (v) => _name = v, 60),
+      _field(
+        'dev-contact',
+        'ติดต่อ (อีเมลหรือ Discord)',
+        (v) => _contact = v,
+        80,
+      ),
+      _field('dev-age', 'อายุ', (v) => _age = v, 3, number: true),
+      _field('dev-about', 'อยากทำเทมเพลตอะไร', (v) => _about = v, 300),
+      const Text('วิธีจ่ายเงิน'),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final m in payMethods.entries)
+            ChoiceChip(
+              label: Text(m.value),
+              selected: _method == m.key,
+              onSelected: (_) => setState(() {
+                _method = m.key;
+                _proof = '';
+              }),
+            ),
         ],
-        selected: {_method},
-        onSelectionChanged: (v) => setState(() {
-          _method = v.first;
-          _proof = '';
-        }),
       ),
-      const SizedBox(height: 12),
-      TextFormField(
-        key: const ValueKey('dev-name'),
-        initialValue: _name,
-        onChanged: (v) => _name = v,
-        maxLength: 60,
-        decoration: const InputDecoration(labelText: 'ชื่อ'),
-      ),
-      TextFormField(
-        key: ValueKey('dev-proof-$_method'),
-        onChanged: (v) => _proof = v,
-        maxLength: 200,
-        decoration: InputDecoration(
-          labelText: pay
-              ? 'ลิงก์อั่งเปา TrueMoney $devPrice'
-              : 'รหัสอ้างอิง (เช่น รหัสนักเรียน)',
+      if (_method != 'angpao')
+        SelectableText(
+          _payment.isEmpty ? 'ผู้ดูแลยังไม่ได้ใส่ช่องทางรับเงิน' : _payment,
         ),
+      _field(
+        'dev-proof-$_method',
+        _method == 'angpao'
+            ? 'ลิงก์อั่งเปา $devPrice'
+            : 'โอนเมื่อไร จากชื่อบัญชีอะไร',
+        (v) => _proof = v,
+        200,
       ),
-      Text(
-        pay
-            ? 'ผู้ดูแลจะรับเงินเมื่ออนุมัติเท่านั้น ถ้าไม่ผ่านจะไม่กดรับ อายุต่ำกว่า 18 ปีต้องขอผู้ปกครองก่อน'
-            : 'ห้ามใส่รหัสผ่านใด ๆ',
-        style: muted,
+      if ((int.tryParse(_age.trim()) ?? 18) < 18)
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _parent,
+          onChanged: (v) => setState(() => _parent = v ?? false),
+          title: const Text('ผู้ปกครองยินยอมให้สมัครและจ่ายเงิน'),
+        ),
+      TextButton(
+        onPressed: () =>
+            Navigator.of(context)
+                .push(SmoothPageRoute(const TermsPage(developer: true))),
+        child: const Text('อ่านข้อกำหนดนักพัฒนา'),
       ),
       CheckboxListTile(
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
         value: _agreed,
         onChanged: (v) => setState(() => _agreed = v ?? false),
-        title: Text('ยอมให้ผู้ดูแลเห็นข้อมูลนี้เพื่อตรวจใบสมัคร', style: muted),
+        title: Text('ยอมรับข้อกำหนด และให้ผู้ดูแลเห็นข้อมูลนี้', style: muted),
       ),
       PrimaryButton(label: 'ส่งใบสมัคร', onPressed: _busy ? null : _send),
     ];
   }
+
+  Widget _field(
+    String key,
+    String label,
+    ValueChanged<String> onChanged,
+    int max, {
+    bool number = false,
+  }) => TextFormField(
+    key: ValueKey(key),
+    maxLength: max,
+    keyboardType: number ? TextInputType.number : null,
+    // The parent consent box follows the age as it is typed.
+    onChanged: (v) => number ? setState(() => onChanged(v)) : onChanged(v),
+    decoration: InputDecoration(labelText: label),
+  );
 }

@@ -4,9 +4,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../data/blocks.dart';
 
-/// Ways to apply to be a template developer.
-const applyVerify = 'verify';
-const applyPay = 'pay';
+/// Ways to pay the developer fee.
+const payMethods = {
+  'angpao': 'อั่งเปา TrueMoney',
+  'promptpay': 'พร้อมเพย์',
+  'bank': 'โอนธนาคาร',
+};
 const devPrice = '49 บาท';
 
 class DevApplication {
@@ -16,6 +19,9 @@ class DevApplication {
     required this.account,
     required this.method,
     required this.proof,
+    this.contact = '',
+    this.age = 0,
+    this.about = '',
     this.status = 'pending',
     this.key = '',
   });
@@ -25,8 +31,13 @@ class DevApplication {
   final String account;
   final String method;
 
-  /// A reference code, or the gift link for the paid way. Never a password.
+  /// The gift link, or when and from whom a transfer was made.
   final String proof;
+  final String contact;
+  final int age;
+
+  /// What they want to build.
+  final String about;
 
   /// pending, approved or rejected.
   final String status;
@@ -73,7 +84,11 @@ abstract class CommunityStore {
   });
   Future<List<SharedTemplate>> approvedTemplates();
 
+  /// Where to send money, set by the admin.
+  Future<String> payment();
+
   // Admins only; the database rules enforce it.
+  Future<void> setPayment(String text);
   Future<List<DevApplication>> applications();
   Future<void> decide(String uid, bool approve);
   Future<List<String>> approvedKeys();
@@ -94,7 +109,10 @@ class FirestoreCommunity implements CommunityStore {
         uid: uid,
         name: d['name'] as String? ?? '',
         account: d['account'] as String? ?? '',
-        method: d['method'] as String? ?? applyVerify,
+        method: d['method'] as String? ?? 'angpao',
+        contact: d['contact'] as String? ?? '',
+        age: (d['age'] as num?)?.toInt() ?? 0,
+        about: d['about'] as String? ?? '',
         proof: d['proof'] as String? ?? '',
         status: d['status'] as String? ?? 'pending',
         key: d['key'] as String? ?? '',
@@ -112,6 +130,9 @@ class FirestoreCommunity implements CommunityStore {
     'account': a.account,
     'method': a.method,
     'proof': a.proof,
+    'contact': a.contact,
+    'age': a.age,
+    'about': a.about,
     'status': 'pending',
     'at': DateTime.now().toIso8601String(),
   });
@@ -155,6 +176,16 @@ class FirestoreCommunity implements CommunityStore {
 
   @override
   Future<List<SharedTemplate>> waitingTemplates() => _templates('pending');
+
+  @override
+  Future<String> payment() async =>
+      (await _db.collection('config').doc('payment').get()).data()?['text']
+          as String? ??
+      '';
+
+  @override
+  Future<void> setPayment(String text) =>
+      _db.collection('config').doc('payment').set({'text': text});
 
   @override
   Future<List<DevApplication>> applications() async {

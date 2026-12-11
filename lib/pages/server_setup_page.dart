@@ -67,6 +67,9 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
   late bool _words = widget.care;
   late bool _links = widget.care;
   bool _timeout = false;
+  bool _welcome = false;
+  bool _quiet = true;
+  String _welcomeRoom = 'welcome';
   bool _busy = false;
   String _commandRoom = 'bot-commands';
   String _roleRoom = 'รับยศ';
@@ -143,6 +146,8 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
             : const [],
         blockLinks: _links,
         timeout: _timeout,
+        welcomeRoom: _welcome ? _welcomeRoom : '',
+        quietGeneral: _welcome && _quiet,
       ).encode(),
     );
     final blocks = [
@@ -322,6 +327,26 @@ class _ServerSetupPageState extends State<ServerSetupPage> {
                 _commandRoom,
                 (v) => _commandRoom = v,
               ),
+            _switch(
+              'ทักคนเข้าใหม่',
+              'ต้องเปิด Server Members Intent ใน Developer Portal',
+              _welcome,
+              (v) => _welcome = v,
+            ),
+            if (_welcome) ...[
+              _field(
+                'welcome-room',
+                'ทักที่ห้องไหน',
+                _welcomeRoom,
+                (v) => _welcomeRoom = v,
+              ),
+              _switch(
+                'ปิดข้อความเข้าร่วมในห้องทั่วไป',
+                'ปิดข้อความของ Discord เอง (บอทต้องมี Manage Server)',
+                _quiet,
+                (v) => _quiet = v,
+              ),
+            ],
             _switch(
               'ห้องส่วนตัว /ticket',
               'เห็นเฉพาะคนเปิดและแอดมิน มีปุ่มปิด',

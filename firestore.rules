@@ -51,12 +51,13 @@ service cloud.firestore {
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow delete: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow create, update: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['round', 'name', 'phone', 'xp'])
+        && request.resource.data.keys().hasOnly(['round', 'name', 'xp', 'choice'])
         && request.resource.data.round == get(/databases/$(database)/documents/raffle/current).data.round
         && get(/databases/$(database)/documents/raffle/current).data.drawn == false
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 60
-        && request.resource.data.phone.matches('^0[689][0-9]{8}$')
+        && request.resource.data.choice is string
+        && request.resource.data.choice.size() <= 60
         && request.resource.data.xp is int;
     }
     // The gift link, readable by the winner alone.
@@ -64,15 +65,32 @@ service cloud.firestore {
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow write: if isAdmin();
     }
+    // A prize code: only someone holding it can open it, and only once.
+    match /prizeCodes/{code} {
+      allow get: if request.auth != null && (resource == null
+        || resource.data.claimedBy in ['', request.auth.uid] || isAdmin());
+      allow list, create, delete: if isAdmin();
+      allow update: if isAdmin() || (request.auth != null && resource.data.claimedBy == ''
+        && request.resource.data.claimedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy']));
+    }
+    // Announcement and where to pay: everyone reads, admins write.
+    match /config/{doc} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
     // Developer applications: sent by their owner, decided by admins only.
     match /devApplications/{userId} {
       allow read: if request.auth != null && (request.auth.uid == userId || isAdmin());
       allow create, update: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.keys().hasOnly(['name', 'account', 'method', 'proof', 'status', 'at'])
+        && request.resource.data.keys().hasOnly(['name', 'account', 'method', 'proof', 'contact', 'age', 'about', 'status', 'at'])
         && request.resource.data.status == 'pending'
         && request.resource.data.name.size() <= 60
         && request.resource.data.proof.size() <= 200
-        && request.resource.data.method in ['verify', 'pay']
+        && request.resource.data.method in ['angpao', 'promptpay', 'bank']
+        && request.resource.data.contact.size() <= 80
+        && request.resource.data.about.size() <= 300
+        && request.resource.data.age is int
         && (resource == null || resource.data.status != 'approved');
       allow update, delete: if isAdmin();
     }

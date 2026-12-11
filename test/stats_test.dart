@@ -157,6 +157,8 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(find.text('แสดงชื่อฉันในอันดับ'), 200);
+    await tester.ensureVisible(find.text('แสดงชื่อฉันในอันดับ'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('แสดงชื่อฉันในอันดับ'));
     await tester.pumpAndSettle();
     expect(progress.showInRanking, isFalse);

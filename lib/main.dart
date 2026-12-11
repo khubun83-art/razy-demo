@@ -1,3 +1,5 @@
+import 'data/lang.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -186,7 +188,11 @@ class WelcomePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'เรียนสร้าง Discord Bot\nทีละขั้น สนุกเหมือนเล่นเกม',
+                      tr(
+                        context,
+                        'เรียนสร้าง Discord Bot\nทีละขั้น สนุกเหมือนเล่นเกม',
+                        'Learn to build Discord bots\nstep by step, like a game',
+                      ),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: const Color(0xFF8A8A8A),
@@ -196,8 +202,19 @@ class WelcomePage extends StatelessWidget {
                       ),
                     ),
                     const Spacer(flex: 2),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'th', label: Text('ไทย')),
+                        ButtonSegment(value: 'en', label: Text('English')),
+                      ],
+                      showSelectedIcon: false,
+                      selected: {ProgressScope.of(context).language},
+                      onSelectionChanged: (v) =>
+                          ProgressScope.read(context).setLanguage(v.first),
+                    ),
+                    const SizedBox(height: 12),
                     PrimaryButton(
-                      label: 'เริ่มเลย',
+                      label: tr(context, 'เริ่มเลย', 'Get started'),
                       onPressed: () async {
                         final navigator = Navigator.of(context);
                         await firebaseReady;
